@@ -972,17 +972,19 @@ public final class GamesHubDialog extends Dialog {
 
     private void wordSearch() {
         WordSearch game = new WordSearch(seed, 4 + band(campaignLevel));
-        screen("Word Search", stage() + "\nSwipe from the first letter of a word to its last. Words run in any direction.", true);
+        screen("Word Search", stage() + "\nSwipe from the first letter of a word to its last. Or tap the first letter, then the last.", true);
         TextView status = text("Found 0 of " + game.words().size(), 16, true);
         TextView[][] cells = new TextView[WordSearch.SIZE][WordSearch.SIZE];
         Set<Integer> foundCells = new HashSet<>();
         // Swipe in progress: start row, start column, current row, current column. Row -1 when no swipe is active.
         int[] drag = {-1, -1, -1, -1};
+        // Tap fallback for TalkBack and touch-only use: the first letter a tap picked, waiting for the last. Row -1 when none.
+        int[] pick = {-1, -1};
         LinearLayout grid = new LinearLayout(activity);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setBackground(shape(PerazimTheme.COLOR_SURFACE_2));
         grid.setPadding(dp(6), dp(6), dp(6), dp(6));
-        grid.setContentDescription("Word search grid. Swipe across a word.");
+        grid.setContentDescription("Word search grid. Swipe across a word, or tap its first letter and then its last.");
         for (int r = 0; r < WordSearch.SIZE; r++) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1011,7 +1013,7 @@ public final class GamesHubDialog extends Dialog {
                     if (grid.getParent() != null) grid.getParent().requestDisallowInterceptTouchEvent(true);
                     drag[0] = at[0]; drag[1] = at[1]; drag[2] = at[0]; drag[3] = at[1];
                     feedback().gameCue(FeedbackManager.GameCue.PICK);
-                    paintWordSearch(cells, foundCells, drag);
+                    paintWordSearch(cells, foundCells, drag, pick);
                     return true;
                 }
                 case MotionEvent.ACTION_MOVE: {
@@ -1020,7 +1022,7 @@ public final class GamesHubDialog extends Dialog {
                     if (at != null && (at[0] != drag[2] || at[1] != drag[3])) {
                         drag[2] = at[0];
                         drag[3] = at[1];
-                        paintWordSearch(cells, foundCells, drag);
+                        paintWordSearch(cells, foundCells, drag, pick);
                     }
                     return true;
                 }
@@ -1032,32 +1034,32 @@ public final class GamesHubDialog extends Dialog {
                     drag[0] = -1;
                     v.performClick();
                     if (sr == er && sc == ec) {
-                        paintWordSearch(cells, foundCells, null);
-                        Toast.makeText(activity, "Swipe from a word's first letter to its last.", Toast.LENGTH_SHORT).show();
+                        // A tap, not a swipe. The first tap picks a first letter and the next tap picks the last.
+                        if (pick[0] < 0) {
+                            pick[0] = sr;
+                            pick[1] = sc;
+                            feedback().gameCue(FeedbackManager.GameCue.PICK);
+                            Toast.makeText(activity, "Now tap the last letter of the word.", Toast.LENGTH_SHORT).show();
+                        } else if (pick[0] == sr && pick[1] == sc) {
+                            pick[0] = -1;
+                            pick[1] = -1;
+                        } else {
+                            int pr = pick[0], pc = pick[1];
+                            pick[0] = -1;
+                            pick[1] = -1;
+                            wordSearchTry(game, cells, foundCells, status, pr, pc, er, ec);
+                        }
+                        paintWordSearch(cells, foundCells, null, pick);
                         return true;
                     }
-                    int[][] hit = game.select(sr, sc, er, ec);
-                    if (hit != null) {
-                        for (int[] p : hit) foundCells.add(p[0] * WordSearch.SIZE + p[1]);
-                        addStar();
-                        answerCue(cells[er][ec], true);
-                        status.setText("Found " + game.found().size() + " of " + game.words().size());
-                        paintWordSearch(cells, foundCells, null);
-                        if (game.complete()) {
-                            solvedOnce("WORD_SEARCH");
-                            feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
-                            solvedResultPaused(3, "All " + game.words().size() + " words found");
-                        }
-                    } else {
-                        answerCue(cells[er][ec], false);
-                        paintWordSearch(cells, foundCells, null);
-                        Toast.makeText(activity, "Not a word in that line. Try again.", Toast.LENGTH_SHORT).show();
-                    }
+                    pick[0] = -1;
+                    pick[1] = -1;
+                    wordSearchTry(game, cells, foundCells, status, sr, sc, er, ec);
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL: {
                     drag[0] = -1;
-                    paintWordSearch(cells, foundCells, null);
+                    paintWordSearch(cells, foundCells, null, pick);
                     return true;
                 }
                 default:
@@ -1068,8 +1070,30 @@ public final class GamesHubDialog extends Dialog {
         StringBuilder list = new StringBuilder("Find: ");
         for (String w : game.words()) list.append(w).append("   ");
         text(list.toString().trim(), 16, false);
-        addHelpTip("Pick a name from the list, then swipe from its first letter to its last.");
+        addHelpTip("Pick a name from the list, then swipe from its first letter to its last, or tap the first and last letters.");
         button("All levels", false).setOnClickListener(v -> showCampaign(campaignId));
+    }
+
+    /** Checks one selection from {@code (sr, sc)} to {@code (er, ec)}. Swipe and tap both use this. */
+    private void wordSearchTry(WordSearch game, TextView[][] cells, Set<Integer> foundCells, TextView status,
+                               int sr, int sc, int er, int ec) {
+        int[][] hit = game.select(sr, sc, er, ec);
+        if (hit != null) {
+            for (int[] p : hit) foundCells.add(p[0] * WordSearch.SIZE + p[1]);
+            addStar();
+            answerCue(cells[er][ec], true);
+            status.setText("Found " + game.found().size() + " of " + game.words().size());
+            paintWordSearch(cells, foundCells, null, null);
+            if (game.complete()) {
+                solvedOnce("WORD_SEARCH");
+                feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
+                solvedResultPaused(3, "All " + game.words().size() + " words found");
+            }
+        } else {
+            answerCue(cells[er][ec], false);
+            paintWordSearch(cells, foundCells, null, null);
+            Toast.makeText(activity, "Not a word in that line. Try again.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** The grid cell under a point in the grid's own coordinates, as {row, column}, or null between cells. */
@@ -1089,17 +1113,19 @@ public final class GamesHubDialog extends Dialog {
     }
 
     /**
-     * Paints the grid: found words in ghost purple, and the swipe in progress in soft purple. A swipe that is not
-     * a straight line only shows its start cell. Pass a null swipe to clear the preview.
+     * Paints the grid: found words in ghost purple, the tap-picked first letter and the swipe in progress in soft
+     * purple. A swipe that is not a straight line only shows its start cell. Pass null for a part that is not active.
      */
-    private void paintWordSearch(TextView[][] cells, Set<Integer> foundCells, int[] drag) {
+    private void paintWordSearch(TextView[][] cells, Set<Integer> foundCells, int[] swipe, int[] pick) {
         Set<Integer> live = new HashSet<>();
-        if (drag != null && drag[0] >= 0) {
-            int dr = Integer.signum(drag[2] - drag[0]), dc = Integer.signum(drag[3] - drag[1]);
-            int span = Math.max(Math.abs(drag[2] - drag[0]), Math.abs(drag[3] - drag[1]));
-            boolean straight = drag[0] == drag[2] || drag[1] == drag[3] || Math.abs(drag[2] - drag[0]) == Math.abs(drag[3] - drag[1]);
+        if (pick != null && pick[0] >= 0) live.add(pick[0] * WordSearch.SIZE + pick[1]);
+        if (swipe != null && swipe[0] >= 0) {
+            int dr = Integer.signum(swipe[2] - swipe[0]), dc = Integer.signum(swipe[3] - swipe[1]);
+            int span = Math.max(Math.abs(swipe[2] - swipe[0]), Math.abs(swipe[3] - swipe[1]));
+            boolean straight = swipe[0] == swipe[2] || swipe[1] == swipe[3]
+                    || Math.abs(swipe[2] - swipe[0]) == Math.abs(swipe[3] - swipe[1]);
             int steps = straight ? span + 1 : 1;
-            for (int i = 0; i < steps; i++) live.add((drag[0] + dr * i) * WordSearch.SIZE + (drag[1] + dc * i));
+            for (int i = 0; i < steps; i++) live.add((swipe[0] + dr * i) * WordSearch.SIZE + (swipe[1] + dc * i));
         }
         for (int r = 0; r < cells.length; r++) {
             for (int c = 0; c < cells[r].length; c++) {
