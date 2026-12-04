@@ -198,6 +198,9 @@ router.get('/connections/pending', requireAuth, async (req, res) => {
               requester.id AS peer_id,requester.name AS peer_name
          FROM connections c JOIN users requester ON requester.id=c.requester_id
         WHERE c.recipient_id=$1 AND c.status='PENDING' AND requester.is_active=TRUE
+          AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                           WHERE (b.blocker_id=$1 AND b.blocked_id=c.requester_id)
+                              OR (b.blocker_id=c.requester_id AND b.blocked_id=$1))
         ORDER BY c.created_at DESC`, [req.user.id]
     );
     return res.json({ requests: result.rows });
@@ -225,6 +228,13 @@ router.post('/connections', requireAuth, async (req, res) => {
       const peer = people.rows.find(row => row.id === peerId);
       if (!actor) return { status: 401, body: { error: 'Account is unavailable' } };
       if (!peer) return { status: 404, body: { error: 'Member account not found' } };
+      // A block in either direction hides the request. It answers as an unknown account, so the block is not revealed.
+      const blocked = await client.query(
+        `SELECT 1 FROM user_blocks
+          WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1`,
+        [req.user.id, peerId]
+      );
+      if (blocked.rows.length) return { status: 404, body: { error: 'Member account not found' } };
 
       const prior = await client.query(
         `SELECT id,requester_id,recipient_id,status,created_at FROM connections
@@ -287,7 +297,11 @@ router.post('/connections/:id/respond', requireAuth, async (req, res) => {
            FROM connections c
            JOIN users requester ON requester.id=c.requester_id
            JOIN users recipient ON recipient.id=c.recipient_id
-          WHERE c.id=$1 AND c.recipient_id=$2 FOR UPDATE OF c`, [req.params.id, req.user.id]
+          WHERE c.id=$1 AND c.recipient_id=$2
+            AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                             WHERE (b.blocker_id=$2 AND b.blocked_id=c.requester_id)
+                                OR (b.blocker_id=c.requester_id AND b.blocked_id=$2))
+          FOR UPDATE OF c`, [req.params.id, req.user.id]
       );
       if (!selected.rows.length) return { status: 404, body: { error: 'Pending connection request not found' } };
       const request = selected.rows[0];
@@ -340,18 +354,18 @@ router.delete('/connections/:id', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/community/profiles/:userId
-// Name and photo: any signed-in member. Bio and friends list: the member's own, or a friend's only.
+// GET /api/community/members/:userId (design artboard 12: "GET /members/:id")
+// Name, photo and campus: any signed-in member. Bio and friends list: the member's own, or a friend's only.
 // Friends who have blocked the viewer, or whom the viewer has blocked, are left out of the list.
 // A member who has blocked the viewer, or is blocked by the viewer, is not shown at all.
-router.get('/profiles/:userId', requireAuth, async (req, res) => {
+router.get('/members/:userId', requireAuth, async (req, res) => {
   try {
     const targetId = String(req.params.userId || '').trim();
     if (!targetId || targetId.length > 64) return res.status(404).json({ error: 'Member not found' });
     const isSelf = targetId === req.user.id;
 
     const targetRes = await query(
-      'SELECT id, name, avatar_url, bio FROM users WHERE id = $1 AND is_active = TRUE',
+      'SELECT id, name, avatar_url, bio, campus_id FROM users WHERE id = $1 AND is_active = TRUE',
       [targetId]
     );
     if (!targetRes.rows.length) return res.status(404).json({ error: 'Member not found' });
@@ -403,6 +417,7 @@ router.get('/profiles/:userId', requireAuth, async (req, res) => {
         id: target.id,
         name: target.name,
         avatar_url: target.avatar_url || '',
+        campus_id: target.campus_id || null,
         bio: canSeeDetails ? (target.bio || '') : null,
         friend_status: friendStatus,
         connection_id: connectionId,

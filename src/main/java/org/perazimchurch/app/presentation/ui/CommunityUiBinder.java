@@ -747,7 +747,7 @@ public final class CommunityUiBinder {
         loadProfile(memberId, fallbackName, dialog, photo, name, details, actions);
     }
     private void loadProfile(String memberId, String fallbackName, AlertDialog dialog, LinearLayout photo, TextView name, LinearLayout details, LinearLayout actions) {
-        get("api/community/profiles/" + encode(memberId), r -> {
+        get("api/community/members/" + encode(memberId), r -> {
             JSONObject profile = r.optJSONObject("profile");
             if (profile == null) return;
             Runnable reload = () -> loadProfile(memberId, fallbackName, dialog, photo, name, details, actions);

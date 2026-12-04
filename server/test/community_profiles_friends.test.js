@@ -91,24 +91,25 @@ async function runTests() {
 
     // --- 1. Name and photo to members, bio and friends to friends only -------------------
     await api('PUT', '/api/community/profile', bob.token, { bio: 'Serves with the Sunday school team' });
-    let view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, dana.token));
+    let view = profileOf(await api('GET', `/api/community/members/${bob.id}`, dana.token));
     assert.strictEqual(view.name, bob.name, 'a signed-in non-friend sees the name');
+    assert.strictEqual(view.campus_id, 'campus_embu', 'a member sees the campus, as the design shows');
     assert.strictEqual(view.bio, null, 'a non-friend does not see the bio');
     assert.strictEqual(view.friends, null, 'a non-friend does not see the friends list');
     assert.strictEqual(view.friend_status, 'NONE');
-    assert.strictEqual((await api('GET', `/api/community/profiles/${bob.id}`)).status, 401, 'profiles need sign-in');
-    assert.strictEqual((await api('GET', '/api/community/profiles/no_such_member', alice.token)).status, 404);
+    assert.strictEqual((await api('GET', `/api/community/members/${bob.id}`)).status, 401, 'profiles need sign-in');
+    assert.strictEqual((await api('GET', '/api/community/members/no_such_member', alice.token)).status, 404);
     console.log('Non-friends see name and photo only; signed-out and unknown requests are refused');
 
     // --- 2. Requests and acceptance ------------------------------------------------------
     const sent = await api('POST', '/api/community/connections', alice.token, { peer_id: bob.id });
     assert.strictEqual(sent.status, 201, `request: ${JSON.stringify(sent.body)}`);
     const requestId = sent.body.connection.id;
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, alice.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, alice.token));
     assert.strictEqual(view.friend_status, 'REQUEST_SENT');
     assert.strictEqual(view.connection_id, requestId);
     assert.strictEqual(view.bio, null, 'a pending request does not open the bio');
-    view = profileOf(await api('GET', `/api/community/profiles/${alice.id}`, bob.token));
+    view = profileOf(await api('GET', `/api/community/members/${alice.id}`, bob.token));
     assert.strictEqual(view.friend_status, 'REQUEST_RECEIVED');
     assert.strictEqual(view.connection_id, requestId);
     assert.strictEqual((await api('POST', `/api/community/connections/${requestId}/respond`, bob.token, { decision: 'ACCEPT' })).status, 200);
@@ -126,18 +127,18 @@ async function runTests() {
     assert.strictEqual((await api('POST', `/api/community/connections/${erinRequest.id}/respond`, bob.token, { decision: 'ACCEPT' })).status, 200);
 
     // --- 3. Bio and friends list to friends only ---------------------------------------------
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, alice.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, alice.token));
     assert.strictEqual(view.friend_status, 'FRIEND');
     assert.strictEqual(view.bio, 'Serves with the Sunday school team', 'a friend sees the bio');
     const aliceSeesFriends = view.friends.map((f) => f.id).sort();
     assert.deepStrictEqual(aliceSeesFriends, [alice.id, carol.id, erin.id].sort(), 'a friend sees the friends list');
     assert(view.friends.every((f) => !('phone' in f)), 'friend rows carry no phone number');
 
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, dana.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, dana.token));
     assert.strictEqual(view.bio, null, 'the bio stays hidden from a non-friend after friends are added');
     assert.strictEqual(view.friends, null);
 
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, bob.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, bob.token));
     assert.strictEqual(view.friend_status, 'SELF');
     assert.strictEqual(view.bio, 'Serves with the Sunday school team', 'a member sees their own bio');
     assert.strictEqual(view.friends.length, 3, 'a member sees their own friends');
@@ -145,14 +146,14 @@ async function runTests() {
 
     // --- 4. Blocks hide profiles and friends ---------------------------------------------
     assert.strictEqual((await api('POST', '/api/community/blocks', alice.token, { userId: erin.id })).status, 201);
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, alice.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, alice.token));
     assert(!view.friends.some((f) => f.id === erin.id), 'a friend the viewer has blocked is left out of the list');
-    const erinSeesBob = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, erin.token));
+    const erinSeesBob = profileOf(await api('GET', `/api/community/members/${bob.id}`, erin.token));
     assert(!erinSeesBob.friends.some((f) => f.id === alice.id), 'a friend who blocked the viewer is left out of the list');
-    assert.strictEqual((await api('GET', `/api/community/profiles/${erin.id}`, alice.token)).status, 404, 'a blocked member is not shown');
-    assert.strictEqual((await api('GET', `/api/community/profiles/${alice.id}`, erin.token)).status, 404, 'a member who blocked you is not shown');
+    assert.strictEqual((await api('GET', `/api/community/members/${erin.id}`, alice.token)).status, 404, 'a blocked member is not shown');
+    assert.strictEqual((await api('GET', `/api/community/members/${alice.id}`, erin.token)).status, 404, 'a member who blocked you is not shown');
     assert.strictEqual((await api('DELETE', `/api/community/blocks/${erin.id}`, alice.token)).status, 200);
-    assert.strictEqual((await api('GET', `/api/community/profiles/${erin.id}`, alice.token)).status, 200, 'unblocking restores the profile');
+    assert.strictEqual((await api('GET', `/api/community/members/${erin.id}`, alice.token)).status, 200, 'unblocking restores the profile');
     console.log('Blocks hide profiles in both directions and drop the blocked friend from lists');
 
     // --- 5. Removing a friend ------------------------------------------------------------
@@ -161,7 +162,7 @@ async function runTests() {
     assert.strictEqual(removed.status, 200, `remove friend: ${JSON.stringify(removed.body)}`);
     assert.strictEqual(removed.body.connection.status, 'REMOVED');
     assert.strictEqual((await api('DELETE', `/api/community/connections/${requestId}`, bob.token)).status, 404, 'a removed friendship cannot be removed twice');
-    view = profileOf(await api('GET', `/api/community/profiles/${bob.id}`, alice.token));
+    view = profileOf(await api('GET', `/api/community/members/${bob.id}`, alice.token));
     assert.strictEqual(view.friend_status, 'NONE');
     assert.strictEqual(view.bio, null, 'after removal the bio is hidden again');
     assert.strictEqual(view.friends, null);
@@ -186,9 +187,30 @@ async function runTests() {
     assert.strictEqual((await api('POST', `/api/community/connections/${toDana.body.connection.id}/respond`, dana.token, { decision: 'ACCEPT' })).status, 409, 'a withdrawn request cannot be accepted');
     console.log('A sent request can be withdrawn before it is answered');
 
+    // --- 6b. Blocks hide friend requests in both directions -------------------------------
+    assert.strictEqual((await api('POST', '/api/community/connections', erin.token, { peer_id: carol.id })).status, 201);
+    const erinToCarol = (await api('GET', '/api/community/connections/pending', carol.token)).body.requests.find((r) => r.peer_id === erin.id);
+    assert(erinToCarol, 'carol sees the request from erin before any block');
+    assert.strictEqual((await api('POST', '/api/community/blocks', carol.token, { userId: erin.id })).status, 201);
+    assert(!(await api('GET', '/api/community/connections/pending', carol.token)).body.requests.some((r) => r.peer_id === erin.id),
+      'a blocked request is hidden from the blocker');
+    assert.strictEqual((await api('POST', `/api/community/connections/${erinToCarol.id}/respond`, carol.token, { decision: 'ACCEPT' })).status, 404,
+      'a blocked request cannot be answered');
+    assert.strictEqual((await api('POST', '/api/community/connections', erin.token, { peer_id: carol.id })).status, 404,
+      'a member who is blocked cannot send a request');
+    assert.strictEqual((await api('POST', '/api/community/connections', carol.token, { peer_id: erin.id })).status, 404,
+      'a blocker cannot send a request either');
+    assert.strictEqual((await api('DELETE', `/api/community/blocks/${erin.id}`, carol.token)).status, 200);
+    assert(
+      (await api('GET', '/api/community/connections/pending', carol.token)).body.requests.some((r) => r.id === erinToCarol.id),
+      'unblocking brings the still-pending request back'
+    );
+    assert.strictEqual((await api('POST', `/api/community/connections/${erinToCarol.id}/respond`, carol.token, { decision: 'ACCEPT' })).status, 200);
+    console.log('Blocks hide friend requests in both directions and can be undone');
+
     // --- 7. Deactivated accounts are not shown -------------------------------------------
     await query('UPDATE users SET is_active = FALSE WHERE id = $1', [dana.id]);
-    assert.strictEqual((await api('GET', `/api/community/profiles/${dana.id}`, alice.token)).status, 404, 'a deactivated account is not shown');
+    assert.strictEqual((await api('GET', `/api/community/members/${dana.id}`, alice.token)).status, 404, 'a deactivated account is not shown');
     console.log('Deactivated accounts are not shown');
 
     console.log('\n======================================================');
