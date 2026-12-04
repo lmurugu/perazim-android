@@ -66,7 +66,9 @@ public final class DriftEvidence {
         for (int i = 0; anchors != null && i < anchors.length() && out.size() < MAX_ANCHORS; i++) {
             String ref = anchors.optString(i);
             if (!seen.add(ref)) continue;
-            JSONArray passage = LocalScriptureRetriever.retrieve(context, ref);
+            // These anchors come from the KJV bundle; keep this path independent of encrypted app databases so
+            // offline inference, PC validation and first-run devices use the same verified Scripture source.
+            JSONArray passage = LocalScriptureRetriever.retrieveVerifiedBundledKjv(context, ref);
             if (passage.length() > 0 && passage.optJSONObject(0) != null) out.add(passage.getJSONObject(0));
         }
         return out;

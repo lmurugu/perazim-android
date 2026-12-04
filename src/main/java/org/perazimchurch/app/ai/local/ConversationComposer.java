@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.perazimchurch.app.ai.guide.GuideBlock;
+import org.perazimchurch.app.ai.guide.GuideText;
 
 /**
  * Model-composed replies with sentence-level verification (Levi and the coordinator, 2026-11-25).
@@ -91,8 +93,14 @@ public final class ConversationComposer {
      */
     public static Result compose(Runner runner, String question, String approvedText, String previousReply,
                                  List<String> recentTurns, boolean requireSupport) {
+        return compose(runner, question, approvedText, previousReply, recentTurns, requireSupport, "");
+    }
+
+    /** As {@link #compose(Runner, String, String, String, List, boolean)}, with the locked runtime Markdown guide. */
+    public static Result compose(Runner runner, String question, String approvedText, String previousReply,
+                                 List<String> recentTurns, boolean requireSupport, String guideText) {
         if (runner == null || question == null || question.trim().isEmpty()) return new Result(null, null);
-        String raw = runner.generate(prompt(question, approvedText, recentTurns), MAX_TOKENS);
+        String raw = runner.generate(prompt(question, approvedText, recentTurns, guideText), MAX_TOKENS);
         if (raw == null) return new Result(null, null);
         String text = verify(raw, question, approvedText, requireSupport);
         if (text != null && previousReply != null && text.trim().equalsIgnoreCase(previousReply.trim())) {
@@ -102,14 +110,16 @@ public final class ConversationComposer {
     }
 
     static String prompt(String question, String approvedText, List<String> recentTurns) {
+        return prompt(question, approvedText, recentTurns, "");
+    }
+
+    static String prompt(String question, String approvedText, List<String> recentTurns, String guideText) {
         StringBuilder p = new StringBuilder();
         p.append("<|im_start|>system\n");
-        p.append("You are Perazim Guide, the digital assistant of Perazim Mission Church (PMCI). You are an AI, not a pastor, ");
-        p.append("bishop or counsellor. Reply in English, warmly and in plain words, in at most three short sentences. ");
-        p.append("Do not quote or cite Bible verses, do not name any book, chapter or verse, and do not say that God or the Bible ");
-        p.append("says anything. Do not give medical, legal or financial advice, do not name people, and do not judge anyone's ");
-        p.append("eternal destiny. You can help with Bible passages from the King James Version, prayer, questions of faith and ");
-        p.append("life, and the app. If you are unsure, say so and invite the member to say more.\n");
+        p.append("You are Perazim Guide. Follow the locked Markdown guide and conversation-composition instructions below. ");
+        p.append("For this turn, rephrase only the supplied approved material and the member's question; add no unsupported claim.\n");
+        String guide = GuideText.clean(guideText, GuideBlock.BUDGET_CHARS);
+        if (!guide.isEmpty()) p.append("LOCKED MARKDOWN GUIDE (follow for this answer):\n").append(guide).append('\n');
         if (approvedText != null && !approvedText.trim().isEmpty()) {
             p.append("Approved material for this answer (use only this for any teaching point, and do not add other claims):\n");
             p.append(approvedText.trim()).append("\n");

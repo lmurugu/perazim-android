@@ -39,7 +39,8 @@ public final class BibleOverviewSources implements SearchOverviewBuilder.Sources
     @Override
     public List<SearchOverviewBuilder.VerseHit> keywordVerses(String word) {
         List<SearchOverviewBuilder.VerseHit> out = new ArrayList<>();
-        List<BibleVerse> found = bibleRepo.searchScripture(TRANSLATION, word);
+        // Every KJV verse for the word, not the repository's capped list, so the overview's counts are complete.
+        List<BibleVerse> found = bibleRepo.searchScriptureAll(TRANSLATION, word);
         if (found == null) {
             return out;
         }

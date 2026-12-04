@@ -8,12 +8,12 @@
         android:strokeWidth="3"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FFD45A" android:endColor="#FF4E1A"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#F8C894" android:endColor="#FF4E1A"/>
         </aapt:attr>
     </path>
     <path android:pathData="M32,34 C36,40 42,42 42,50 C42,56 37,60 32,60 C27,60 22,56 22,50 C22,44 28,42 32,34 Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FFF6B0" android:endColor="#FFC02E"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FFF6B0" android:endColor="#E88636"/>
         </aapt:attr>
     </path>
 </vector>

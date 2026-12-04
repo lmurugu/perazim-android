@@ -12,7 +12,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /** Test helpers: the real bundled guide files, a temporary vault folder and an AES-GCM test cipher. */
-final class GuideTestSupport {
+public final class GuideTestSupport {
     private GuideTestSupport() {}
 
     static File guideFolder() {
@@ -21,7 +21,7 @@ final class GuideTestSupport {
         return f;
     }
 
-    static GuideDocs.Source bundled() {
+    public static GuideDocs.Source bundled() {
         return new GuideDocs.Source() {
             @Override public String read(String path) throws IOException {
                 return new String(Files.readAllBytes(new File(guideFolder(), path).toPath()), StandardCharsets.UTF_8);
@@ -29,8 +29,19 @@ final class GuideTestSupport {
         };
     }
 
-    static GuideDocs docs() throws IOException {
+    public static GuideDocs docs() throws IOException {
         return GuideDocs.load(bundled());
+    }
+
+    /** Produces the bounded prompt block as the runtime loader does, without opening the Android vault. */
+    public static GuideBlock promptBlock(String question) throws IOException {
+        GuideDocs docs = docs();
+        java.util.List<GuideDocs.SkillEntry> routed = GuideRouter.route(question, docs.index(), 1);
+        String playbook = routed.isEmpty() ? null : routed.get(0).playbook;
+        return GuideBlock.build(docs.core(), docs.hermeneutics(), playbook,
+                playbook == null ? null : docs.playbook(playbook), "",
+                java.util.Collections.<String>emptyList(), java.util.Collections.<String>emptyList(),
+                GuideBlock.BUDGET_CHARS);
     }
 
     static File tempDir() throws IOException {

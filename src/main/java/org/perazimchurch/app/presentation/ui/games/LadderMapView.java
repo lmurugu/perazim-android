@@ -143,11 +143,11 @@ final class LadderMapView extends View {
         boolean passed = r < current || (finished && r <= current);
         boolean here = r == current && !finished;
         int top, bottom;
-        if (passed) { top = 0xFF86EB94; bottom = 0xFF169A45; }
-        else if (here) { top = 0xFFFFC46B; bottom = 0xFFE0600A; }
+        if (passed) { top = 0xFFA67BB3; bottom = 0xFF681A7D; }
+        else if (here) { top = 0xFFF8C894; bottom = 0xFFE88636; }
         else { top = withAlpha(PerazimTheme.COLOR_TEXT_PRIMARY, 0x55); bottom = withAlpha(PerazimTheme.COLOR_TEXT_PRIMARY, 0x30); }
         if (here) {
-            ringPaint.setColor(0x55FFB25A);
+            ringPaint.setColor(0x55E88636);
             ringPaint.setStrokeWidth(dp(10));
             canvas.drawCircle(x, y, radius + dp(8), ringPaint);
         }

@@ -48,14 +48,25 @@ public final class SearchOverview {
     public final List<String> terms;
     public final List<RootNote> roots;
     public final List<VerseRef> verses;
-    /** Every verse that matched, including those not listed in {@link #verses}. */
+    /** Every verse that matched any search word, by KJV text or by original-word gloss, counted once each. */
     public final int totalVerses;
+    /** Verses where a search word appears in the KJV text. */
+    public final int kjvVerses;
+    /** Verses matched only through an original-language gloss, not through the KJV text. */
+    public final int glossOnlyVerses;
 
     public SearchOverview(List<String> terms, List<RootNote> roots, List<VerseRef> verses, int totalVerses) {
+        this(terms, roots, verses, totalVerses, totalVerses, 0);
+    }
+
+    public SearchOverview(List<String> terms, List<RootNote> roots, List<VerseRef> verses, int totalVerses,
+                          int kjvVerses, int glossOnlyVerses) {
         this.terms = Collections.unmodifiableList(terms);
         this.roots = Collections.unmodifiableList(roots);
         this.verses = Collections.unmodifiableList(verses);
         this.totalVerses = totalVerses;
+        this.kjvVerses = kjvVerses;
+        this.glossOnlyVerses = glossOnlyVerses;
     }
 
     public boolean isEmpty() {

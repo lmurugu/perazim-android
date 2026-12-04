@@ -127,7 +127,7 @@ public final class GameFx {
 
     /** Correct answer: a glow pulse and a bright chime and a voice line, plus a short haptic. */
     public static void correct(View view) {
-        pulse(view, Color.argb(160, 255, 170, 60));
+        pulse(view, Color.argb(160, 232, 134, 54));
         haptic(view, true);
         GameAudio.get(view.getContext()).answerFeedback(true);
     }
@@ -270,7 +270,7 @@ public final class GameFx {
 
         ParticleView(Context context) {
             super(context);
-            paint.setColor(Color.rgb(255, 180, 70));
+            paint.setColor(Color.rgb(232, 134, 54));
             sheet = GameArt.particles(context);
         }
 

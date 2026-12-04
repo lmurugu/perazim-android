@@ -92,6 +92,11 @@ public final class GameResults {
         return prefs.getString("games.lastResult." + storedId + "." + level, "");
     }
 
+    /** True when the level counts as cleared on this phone for a stored id. */
+    public static boolean isCleared(SharedPreferences prefs, String storedId, int level) {
+        return new LevelProgression(new PrefsKeyValueStore(prefs)).cleared(storedId, level);
+    }
+
     /** The highest level unlocked for a stored id (1 when nothing is unlocked yet). */
     public static int unlockedLevel(SharedPreferences prefs, String storedId) {
         return new LevelProgression(new PrefsKeyValueStore(prefs)).unlockedLevel(storedId);

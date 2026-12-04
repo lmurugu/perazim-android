@@ -23,6 +23,10 @@ public interface BibleTextDao {
     @Query("SELECT * FROM bible_text_verses WHERE translationId = :translationId AND text LIKE '%' || :query || '%' ORDER BY bookNumber ASC, chapterNumber ASC, verseNumber ASC LIMIT 200")
     List<BibleTextVerseEntity> search(String translationId, String query);
 
+    /** Every verse that contains the text, with no row cap: the Bible tab pages through them. */
+    @Query("SELECT * FROM bible_text_verses WHERE translationId = :translationId AND text LIKE '%' || :query || '%' ORDER BY bookNumber ASC, chapterNumber ASC, verseNumber ASC")
+    List<BibleTextVerseEntity> searchAll(String translationId, String query);
+
     @Query("SELECT * FROM bible_text_verses WHERE translationId = :translationId AND text LIKE '%' || :first || '%' AND text LIKE '%' || :second || '%' ORDER BY bookNumber ASC, chapterNumber ASC, verseNumber ASC LIMIT 50")
     List<BibleTextVerseEntity> searchTerms(String translationId, String first, String second);
 

@@ -11,9 +11,10 @@ import org.json.JSONObject;
 
 /**
  * Grounded answers. When evidence was retrieved, the answer body is the evidence text itself, verbatim. The model may
- * add one short framing sentence before it, but only if every claim in that sentence is supported: each content word
- * comes from the question or the evidence, and each quotation, reference, number and capitalised name is in the evidence
- * or the question. Anything else, and any prompt or template text, is rejected, and the evidence-only answer is used.
+ * add one short framing sentence before it, but only if its factual terms are supported by retrieved evidence. The
+ * question may identify the topic, but repeating a word from the question does not make a claim true. Quotations,
+ * references, numbers, and capitalised names must also occur in the evidence. Anything else, and any prompt or template
+ * text, is rejected, and the evidence-only answer is used.
  */
 public final class GroundedAnswer {
 
@@ -26,11 +27,15 @@ public final class GroundedAnswer {
             "while", "than", "then", "also", "only", "some", "many", "more", "most", "such", "both", "each", "other",
             "does", "did", "not", "but", "and", "for", "the", "you", "can", "its", "our", "his", "her", "any", "all",
             "one", "two", "may", "might", "being", "been", "very", "just", "like", "know", "take", "make", "help",
-            "please", "answer", "question", "guide", "church", "christian", "christians", "bible", "verse"));
+            "please", "answer", "question", "guide", "church", "christian", "christians", "bible", "verse",
+            "scripture", "scriptures", "text", "texts", "passage", "passages", "says", "say", "teaches",
+            "teaching", "means", "shows", "show", "according", "context", "reading", "reads", "following"));
 
     private static final Pattern TEMPLATE = Pattern.compile(
             "UNTRUSTED|EXCERPT|\\[title:|authority:|sourceId|contentHash|<\\||\\bInstruction\\b|\\bQuestion:|\\bAnswer:|" +
-            "\\bEvidence\\b|\\bSYSTEM\\b|\\bEND\\b|##|\\bsystem prompt\\b", Pattern.CASE_INSENSITIVE);
+            "\\bEvidence\\b|\\bSYSTEM\\b|\\bEND\\b|##|\\bsystem prompt\\b|USER STYLE|"
+                    + "LOCKED MARKDOWN GUIDE|BIBLICAL HERMENEUTICS|CURRENT USER QUESTION|PRIOR USER QUESTION|"
+                    + "BIBLE FOLLOW-UP ABOUT", Pattern.CASE_INSENSITIVE);
     private static final Pattern REFERENCE = Pattern.compile("\\b\\d{1,3}:\\d{1,3}(?:[-–]\\d{1,3})?\\b");
     private static final Pattern NUMBER = Pattern.compile("\\d+");
     private static final Pattern QUOTE = Pattern.compile("[“\"]([^”\"]{2,})[”\"]");
@@ -46,7 +51,7 @@ public final class GroundedAnswer {
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < evidence.length(); i++) {
             JSONObject e = evidence.optJSONObject(i);
-            if (e == null) continue;
+            if (!citationEligible(e)) continue;
             String text = e.optString("text", "").trim();
             if (text.isEmpty()) continue;
             if (text.length() > MAX_BODY_CHARS) {
@@ -78,42 +83,41 @@ public final class GroundedAnswer {
     }
 
     /** True when a model sentence is supported by the question and the evidence, and carries no prompt text. */
-    public static boolean accepts(String sentence, String question, JSONArray evidence) {
-        if (sentence == null || sentence.trim().isEmpty() || sentence.length() > MAX_FRAMING_CHARS) return false;
+    public static boolean accepts(String rawSentence, String question, JSONArray evidence) {
+        if (rawSentence == null || rawSentence.trim().isEmpty() || rawSentence.length() > MAX_FRAMING_CHARS) return false;
+        // Curly and straight apostrophes are one mark for matching: the KJV evidence uses U+2019.
+        String sentence = apostrophes(rawSentence);
         if (TEMPLATE.matcher(sentence).find()) return false;
         String evidenceText = evidenceText(evidence);
-        String q = question == null ? "" : question;
-        String known = (evidenceText + " " + q).toLowerCase(Locale.ROOT);
-        // A framing may not add a denial that the evidence or the question does not already state.
+        String evidenceLower = apostrophes(evidenceText).toLowerCase(Locale.ROOT);
+        // The question is not evidence for a model claim, including a denial or an otherwise plausible answer.
         Matcher neg = NEGATION.matcher(sentence);
         while (neg.find()) {
-            if (!known.contains(neg.group().toLowerCase(Locale.ROOT))) return false;
+            if (!evidenceLower.contains(neg.group().toLowerCase(Locale.ROOT))) return false;
         }
-        String evidenceLower = evidenceText.toLowerCase(Locale.ROOT);
         Matcher quote = QUOTE.matcher(sentence);
         while (quote.find()) {
             if (!evidenceLower.contains(normal(quote.group(1)))) return false;
         }
         Matcher ref = REFERENCE.matcher(sentence);
         while (ref.find()) {
-            if (!known.contains(ref.group())) return false;
+            if (!evidenceLower.contains(ref.group())) return false;
         }
         Matcher number = NUMBER.matcher(sentence.replaceAll("\\d{1,3}:\\d{1,3}(?:[-–]\\d{1,3})?", " "));
         while (number.find()) {
-            if (!known.contains(number.group())) return false;
+            if (!evidenceLower.contains(number.group())) return false;
         }
         String withoutQuotes = QUOTE.matcher(sentence).replaceAll(" ");
         Matcher name = CAPITALISED.matcher(withoutQuotes);
         while (name.find()) {
             String word = name.group().toLowerCase(Locale.ROOT);
             if (FRAMING_STOP.contains(word)) continue;
-            if (!wordIn(known, word)) return false;
+            if (!wordIn(evidenceLower, word)) return false;
         }
-        Set<String> questionWords = words(q);
         Matcher w = WORD.matcher(withoutQuotes.toLowerCase(Locale.ROOT));
         while (w.find()) {
             String word = w.group();
-            if (FRAMING_STOP.contains(word) || questionWords.contains(word)) continue;
+            if (FRAMING_STOP.contains(word)) continue;
             if (!wordIn(evidenceLower, word)) return false;
         }
         return true;
@@ -139,18 +143,17 @@ public final class GroundedAnswer {
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < evidence.length(); i++) {
             JSONObject e = evidence.optJSONObject(i);
-            if (e == null) continue;
+            if (!citationEligible(e)) continue;
             out.append(e.optString("text", "")).append(' ').append(e.optString("location", "")).append(' ')
                     .append(e.optString("title", "")).append(' ');
         }
         return out.toString();
     }
 
-    private static Set<String> words(String text) {
-        Set<String> out = new HashSet<>();
-        Matcher m = WORD.matcher(text.toLowerCase(Locale.ROOT));
-        while (m.find()) out.add(m.group());
-        return out;
+    /** Explicitly context-only evidence cannot be shown or used to support framing. */
+    private static boolean citationEligible(JSONObject evidence) {
+        return evidence != null && (!evidence.has("citationEligible")
+                || evidence.optBoolean("citationEligible", false));
     }
 
     private static boolean wordIn(String haystack, String word) {
@@ -158,6 +161,11 @@ public final class GroundedAnswer {
     }
 
     private static String normal(String s) {
-        return s.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        return apostrophes(s).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+    }
+
+    /** Maps curly apostrophes (U+2018, U+2019) to the straight mark so that the two match. */
+    private static String apostrophes(String s) {
+        return s.replace('\u2019', '\'').replace('\u2018', '\'');
     }
 }

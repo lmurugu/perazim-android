@@ -45,6 +45,10 @@ public final class LadderOfFaith {
     private boolean peeked;
     /** Set once the top rung has been answered, right or wrong; the run is then over. */
     private boolean topAnswered;
+    /** The checkpoint a lost run returns to: the last milestone rung (5, 10 or 15) passed, or 0 for none. */
+    private int restRung;
+    /** Correct answers banked up to {@link #restRung}. */
+    private int restScore;
 
     public LadderOfFaith() { this(System.nanoTime()); }
 
@@ -167,6 +171,31 @@ public final class LadderOfFaith {
         return false;
     }
 
+    /** A checkpoint is a milestone below the top: rungs 5, 10 and 15. */
+    public static boolean isCheckpoint(int position) {
+        return isMilestone(position) && position < RUNGS;
+    }
+
+    /** The checkpoint a lost run would return to: 0 for none, otherwise 5, 10 or 15. */
+    public int restRung() { return restRung; }
+
+    /** Correct answers banked up to {@link #restRung()}. */
+    public int restScore() { return restScore; }
+
+    /**
+     * Starts this run after a checkpoint. The first question is rung {@code rung + 1}, and {@code bankedScore}
+     * correct answers from the earlier climb count towards this run. Only a checkpoint rung is accepted, and only
+     * before the first answer. Returns false and changes nothing otherwise.
+     */
+    public boolean resumeFrom(int rung, int bankedScore) {
+        if (!isCheckpoint(rung) || index != 0 || answered || score != 0) return false;
+        index = rung;
+        score = Math.max(0, Math.min(rung, bankedScore));
+        restRung = rung;
+        restScore = score;
+        return true;
+    }
+
     /** Hides two wrong options. Only before answering, and only once per run. */
     public boolean useFiftyFifty() {
         if (!fiftyAvailable()) return false;
@@ -209,6 +238,10 @@ public final class LadderOfFaith {
             if (isMilestone(position())) {
                 milestone = true;
                 events.add(Event.MILESTONE);
+            }
+            if (isCheckpoint(position())) {
+                restRung = position();
+                restScore = score;
             }
         } else {
             lives--;

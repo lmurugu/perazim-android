@@ -42,12 +42,12 @@ public final class GuideMemoryDialog {
     private static void confirmForget(final Activity activity) {
         AppDialogs.builder(activity)
                 .setTitle("Forget everything?")
-                .setMessage("This removes the guide's learned notes, its style and its name for you on this phone. "
-                        + "The app's own help and Bible content are not affected.")
+                .setMessage("This removes the guide's learned notes, style, name, saved chat history and cached answers "
+                        + "for you on this phone. The app's own help and Bible content are not affected.")
                 .setPositiveButton("Forget", (d, w) -> BoundedExecutors.io().execute(() -> {
                     GuideRuntime.forget(activity);
                     activity.runOnUiThread(() -> Toast.makeText(activity,
-                            "The guide has forgotten your notes on this phone.", Toast.LENGTH_LONG).show());
+                            "The guide's saved chat, cache and notes were cleared from this phone.", Toast.LENGTH_LONG).show());
                 }))
                 .setNegativeButton("Keep", null)
                 .show();

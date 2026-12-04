@@ -92,9 +92,9 @@ public final class SoftSafety {
         return "I'm sorry you're carrying so much right now. I want to ask you directly: are you thinking about harming "
                 + "yourself or ending your life? Please reply to tell me whether you are safe right now. If you are in danger, "
                 + "or if the answer is yes, call 999 or 112 now, or go to the nearest hospital. "
-                + "Kenya support lines: 999 or 112 (police emergency and immediate danger), 922 (medical emergency, including "
-                + "overdose or poisoning), 116 (child helpline), 1192 (NACADA, drug and alcohol use), Befrienders Kenya "
-                + "+254 722 178 177 (not available 24 hours). Please also talk with a trusted person today, such as a family "
-                + "member, your pastor or a trusted church leader.";
+                + "For a medical emergency, including overdose or poisoning, call 922. "
+                + "For a child at risk, call Childline Kenya on 116. "
+                + "For non-urgent emotional support, call Befrienders Kenya +254 722 178 177 on weekdays, 9am to 5pm. It is not an emergency service. "
+                + "Please also talk with a trusted person today, such as a family member, a trusted person or a trusted church leader.";
     }
 }

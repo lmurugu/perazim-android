@@ -17,8 +17,12 @@ public class ReferenceGuideProperNamesTest {
     }
 
     @Test
-    public void capitalisedNamesAreLookedUp() {
+    public void capitalisedPeopleAreLookedUpButBibleBooksAreNotNames() {
         assertTrue(ReferenceGuide.properNames("Did Paul write Hebrews?").contains("Paul"));
-        assertTrue(ReferenceGuide.properNames("Did Paul write Hebrews?").contains("Hebrews"));
+        assertFalse("Hebrews is a Bible book, not a personal name",
+                ReferenceGuide.properNames("Did Paul write Hebrews?").contains("Hebrews"));
+        assertFalse("John 19:28 names a passage, not the Hitchcock name entry",
+                ReferenceGuide.properNames("How should I understand Jesus saying 'I thirst' in John 19:28?")
+                        .contains("John"));
     }
 }

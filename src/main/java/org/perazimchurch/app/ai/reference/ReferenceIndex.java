@@ -25,6 +25,8 @@ public final class ReferenceIndex {
 
     private static final String TAG = "ReferenceIndex";
     static final String ASSET = "reference/reference.db.gz";
+    /** The same database as packaged in the release APK, uncompressed. */
+    static final String PLAIN_ASSET = "reference/reference.db";
     /** Bump when the database format or contents change, so the unpacked copy is rebuilt. */
     static final String UNPACKED_NAME = "reference-v2.db";
     static final String CROSS_REFERENCE_SOURCE = "openbible-xrefs";
@@ -49,6 +51,9 @@ public final class ReferenceIndex {
         if (context == null) return null;
         try {
             File file = unpack(context, ASSET, UNPACKED_NAME);
+            // The release APK carries this database uncompressed (assets/reference/reference.db), so read the plain asset
+            // when the .gz form is absent. Only the main database falls back; the commentaries stay an optional download.
+            if (file == null) file = unpackPlain(context, PLAIN_ASSET, UNPACKED_NAME);
             if (file == null) return null;
             SQLiteDatabase db = openReadOnly(file);
             SQLiteDatabase commentaryDb = null;
@@ -76,6 +81,28 @@ public final class ReferenceIndex {
         if (!dir.isDirectory() && !dir.mkdirs()) return null;
         try (InputStream raw = context.getAssets().open(asset);
              InputStream in = new GZIPInputStream(new BufferedInputStream(raw))) {
+            File temp = new File(dir, unpackedName + ".tmp");
+            try (OutputStream out = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            }
+            if (!temp.renameTo(target)) {
+                throw new IllegalStateException("Could not place the reference database");
+            }
+        } catch (java.io.FileNotFoundException missingAsset) {
+            return null;
+        }
+        return target;
+    }
+
+    /** Copies an uncompressed asset into the unpacked location once; null when the asset is absent. */
+    private static File unpackPlain(Context context, String asset, String unpackedName) throws Exception {
+        File dir = new File(context.getFilesDir(), "reference");
+        File target = new File(dir, unpackedName);
+        if (target.isFile() && target.length() > 0) return target;
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+        try (InputStream in = new BufferedInputStream(context.getAssets().open(asset))) {
             File temp = new File(dir, unpackedName + ".tmp");
             try (OutputStream out = new FileOutputStream(temp)) {
                 byte[] buffer = new byte[64 * 1024];
