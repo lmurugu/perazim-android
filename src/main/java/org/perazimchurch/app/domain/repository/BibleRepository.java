@@ -78,6 +78,10 @@ public interface BibleRepository {
     /** Saves a note (id 0 creates one) and replaces its verse links. Returns the note id. */
     long saveNote(long id, String body, List<VerseLocation> links, List<String> topics);
 
+    /** Saves the four structured note sections and replaces their verse links. */
+    long saveNote(long id, String body, String topicHtml, String subtopicHtml, String verseReferences,
+                  List<VerseLocation> links, List<String> topics);
+
     /** Deletes a note and its links. */
     void deleteNote(long id);
 }

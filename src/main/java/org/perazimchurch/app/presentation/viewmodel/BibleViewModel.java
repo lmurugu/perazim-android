@@ -450,6 +450,25 @@ public class BibleViewModel extends ViewModel {
         });
     }
 
+    /** Saves topic, subtopic, verse references and body while keeping the note timestamp current. */
+    public void saveNote(long id, @NonNull String body, @NonNull String topicHtml,
+                         @NonNull String subtopicHtml, @NonNull String verseReferences,
+                         @NonNull List<VerseLocation> links, @NonNull List<String> topics,
+                         @Nullable Consumer<Long> callback) {
+        executor.execute(() -> {
+            long saved = 0L;
+            try {
+                saved = bibleRepo.saveNote(id, body, topicHtml, subtopicHtml, verseReferences, links, topics);
+            } catch (Exception e) {
+                Log.e(TAG, "Error saving note");
+            }
+            final long result = saved;
+            if (callback != null) {
+                postCallback(() -> callback.accept(result));
+            }
+        });
+    }
+
     /** Deletes a note, then calls back. */
     public void deleteNote(long id, @Nullable Runnable onDone) {
         executor.execute(() -> {

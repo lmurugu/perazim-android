@@ -586,34 +586,62 @@ public class RoomBibleRepository implements BibleRepository {
                     }
                 }
             }
-            notes.add(new BibleNote(note.getId(), note.getBody(), note.getUpdatedMillis(), links, topicNames));
+            notes.add(new BibleNote(note.getId(), note.getBody(), note.getTopicHtml(), note.getSubtopicHtml(),
+                    note.getVerseReferences(), note.getUpdatedMillis(), links, topicNames));
         }
         return notes;
     }
 
     @Override
     public long saveNote(long id, String body, List<VerseLocation> links, List<String> topics) {
-        if (noteDao == null) {
-            return 0L;
-        }
+        if (noteDao == null) return 0L;
         String text = body == null ? "" : body;
         long now = System.currentTimeMillis();
         String topicText = joinTopics(topics);
         long noteId = id;
         if (id == 0L) {
-            noteId = noteDao.insertNote(new BibleNoteEntity(0L, text, now, topicText));
+            noteId = noteDao.insertNote(new BibleNoteEntity(0L, text, "", "", "", now, topicText));
         } else {
-            noteDao.updateNote(id, text, now, topicText);
+            // Older callers update only the original fields; keep the newer structured sections intact.
+            noteDao.updateLegacyNote(id, text, now, topicText);
         }
+        replaceNoteLinks(noteId, links);
+        return noteId;
+    }
+
+    @Override
+    public long saveNote(long id, String body, String topicHtml, String subtopicHtml, String verseReferences,
+                         List<VerseLocation> links, List<String> topics) {
+        if (noteDao == null) {
+            return 0L;
+        }
+        String text = body == null ? "" : body;
+        String topicMarkup = topicHtml == null ? "" : topicHtml;
+        String subtopicMarkup = subtopicHtml == null ? "" : subtopicHtml;
+        String refs = verseReferences == null ? "" : verseReferences;
+        long now = System.currentTimeMillis();
+        String topicText = joinTopics(topics);
+        long noteId = id;
+        if (id == 0L) {
+            noteId = noteDao.insertNote(new BibleNoteEntity(0L, text, topicMarkup, subtopicMarkup, refs, now, topicText));
+        } else {
+            noteDao.updateNote(id, text, topicMarkup, subtopicMarkup, refs, now, topicText);
+        }
+        replaceNoteLinks(noteId, links);
+        return noteId;
+    }
+
+    private void replaceNoteLinks(long noteId, List<VerseLocation> links) {
         noteDao.deleteLinks(noteId);
         List<BibleNoteLinkEntity> rows = new ArrayList<>();
-        for (VerseLocation loc : links) {
-            rows.add(new BibleNoteLinkEntity(noteId, loc.bookNumber, loc.chapter, loc.verse));
+        if (links != null) {
+            for (VerseLocation loc : links) {
+                rows.add(new BibleNoteLinkEntity(noteId, loc.bookNumber, loc.chapter, loc.verse));
+            }
         }
         if (!rows.isEmpty()) {
             noteDao.insertLinks(rows);
         }
-        return noteId;
     }
 
     private static String joinTopics(List<String> topics) {
