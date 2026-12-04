@@ -136,3 +136,40 @@ Update after Levi's typed approvals (same day):
 - Flagged for Levi: `src/main/assets/reference/lexicon-core.db.gz` (7.86 MB, bundled lexicon asset, not user data) is included because the verified build loads it. It is a binary in git history.
 
 Not done yet: commit and push of the integration (allowlisted staging), the build from that pushed commit, the phone install, and the device smoke test. Cloudflare Quick Tunnel stays off until privacy notice 0.3 clears governance and effective-date review.
+
+## 2026-12-04 VINE WORDS FIX: validation versionCode 68, committed `b3cb4f6`, installed on the phone
+
+Scope: this entry covers the Vine Words fix, the focused regression, the version bump, and the v68 phone evidence. It does not mark the broader app task complete.
+
+- Fix: `src/main/java/org/perazimchurch/app/presentation/ui/games/vine/VineWordsDialog.java` creates Hint and Shuffle for their row without attaching them to the page first (`rowButton()`). The crash on v67 was `IllegalStateException: The specified child already has a parent` at `renderPlay` line 195, reached from `startLevel` line 156. Device evidence: scratchpad `logcat_crash.txt`.
+- Regression: `src/test/java/org/perazimchurch/app/presentation/ui/games/vine/VineWordsLevelOneTest.java`. It opens the picker, starts Level 1, and checks Hint and Shuffle. The fixture swaps in an in-memory `PerazimDatabase`, a fresh `SessionManager` and the token refresher, and an `@After` restores all three and closes the database. Red on HEAD: fails at `renderPlay:195` with the same exception. Green with the fix.
+- Version: `build.gradle` validation and debug `versionCodeOverride` 67 to 68, so the install upgrades v67 in place.
+
+| Run | Command | Result |
+|---|---|---|
+| Focused regression | `./gradlew --offline --no-daemon --tests 'org.perazimchurch.app.presentation.ui.games.vine.VineWordsLevelOneTest'` (with the ephemeral exclude init script) | 1 total, 0 failed, 0 errors, exit 0 |
+| Full suite, final source | `./gradlew --offline --no-daemon --max-workers=2 -I <exclude-screenshots.gradle> testValidationUnitTest` | `BUILD SUCCESSFUL in 5m 19s`, exit 0. 199 XML reports: 1,200 total, 1,193 passed, 0 failed, 0 errors, 7 skipped. The six screenshot tests are excluded and not in the XML. |
+
+The earlier full run stopped with exit 143 because it was interrupted by SIGTERM, so it is not counted.
+
+Build and install:
+- `./gradlew --offline --no-daemon --max-workers=2 assembleValidation`, exit 0.
+- APK: `build/outputs/apk/validation/app-validation.apk`, 75,380,660 bytes, versionCode 68 (`output-metadata.json` and `apkanalyzer`), version 2.2.1.
+- SHA-256: `c19693b387392dd59ae52b2af261c96a7a062d61b8c17deb44c06092e5f463ba`. Copy: `/home/murugu/perazim-phone-backups/perazim-validation-prototype-v68-20261204.apk`.
+- Install: `adb install -r` over v67, `Success`. `dumpsys` on the Infinix X689C (serial `0667737142100269`) reports versionCode 68, firstInstallTime 2026-11-28 05:00:14 (unchanged, so data kept), lastUpdateTime 2026-12-04 19:45:39. The installed base APK's SHA-256 matches the artifact.
+
+Phone checks on v68:
+- Vine Words, Level 1: opens with Hint, Shuffle and Tap letters in the row. Hint was tapped twice (header reads "Hints used 2"), and Shuffle was tapped. App PID 32365 stayed alive. No app crash. Screenshots: `v68_vine_level1.png`, `v68_vine_hint.png`, `v68_vine_hint2.png`, `v68_vine_shuffle.png`. Scoring through a completed word was not exercised on the phone.
+- Logcat at 19:47:09 shows one FATAL EXCEPTION, in PID 1890. That is the UIAutomator dump helper (`UiAutomationService already registered`), not Perazim.
+
+Phone smoke, v67, same day (for the record):
+- Pass: Bible Quiz, Who am I?, Verse Builder (levels cleared with correct, wrong and result screens). Pass for a representative flow only: Ladder of Faith, Word Search, Memory Match, Story Timeline, Who Said It?, Fill the Gap, Lamp Slide, Story Mosaic, Old or New?. Assistant "What is faith?" returned the grounded reply.
+- Vine Words: FAIL on v67, fixed in v68 as above.
+- Bible Search "Red Sea crossing": navigation PASS (tapping Psalms 136:13 opened Psalms 136, verse 13). Relevance OPEN: the query matched 4,145 verses by any word, and the visible results include loose matches (Job 28:27, 1 Timothy 4:2, Job 29:7, Ephesians 4:30). Not a full pass. Screenshots: `g15_bible_search_result.png`, `g15_bible_destination.png`.
+
+Open after this build:
+- Bible Search relevance for multi-word queries. OPEN.
+- Road to Jerusalem: on v67 the first roll tap did nothing and the second worked. OPEN, not investigated.
+- Community: not tested. The saved origin is a Tailscale address, and no signed-in session exists.
+- Cloudflare Quick Tunnel stays off until privacy notice 0.3 clears governance and effective-date review.
+- The broader app task is not complete.
