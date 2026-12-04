@@ -8,7 +8,7 @@
         android:strokeWidth="3"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FF7A8E" android:endColor="#D0103A"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#E88636" android:endColor="#D0103A"/>
         </aapt:attr>
     </path>
     <path android:pathData="M13,18 a6,4 0 1,0 12,0 a6,4 0 1,0 -12,0 Z"

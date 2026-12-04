@@ -88,3 +88,51 @@ The final evaluation must use a fresh, sealed set of **1,000 distinct prompts** 
 **Current decision: NO-GO for Build B.** Continue Android-targeted retrieval, answer-composition, model modularity, and evaluation work, using the PC only to validate the same app code before phone testing. Do not prepare or install a phone release until the gates above are evidenced as passed and Levi's release approval is recorded.
 
 Detailed run data and current architecture notes: `AI_MODULAR_RUNTIME_AND_STREAMING_EVAL_2026-11-30.md`. Scoring standard: `AI_ANSWER_SCORING_RUBRIC_2026-11-28.md`.
+
+## Validator hardening (wording guards), 2026-12-01
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Validator hardening (wording guards) | **CODE WRITTEN; PC GRADLE PENDING** | New `AnswerGuards.java` and two statements in `OwnKnowledge.acceptDetailed`, uncommitted. 28 JUnit cases pass on JDK 21 in the container (not Gradle). A PC JDK 21 focused Gradle run found one regression in the malformed-punctuation rule (a valid "of, so" clause); fixed, with two regression tests. PC focused Gradle suite with JDK 21 passes: 79 tests, 0 failures, 1 skipped (includes AnswerGuardsTest and OwnKnowledgeTest), reported 2026-12-01 17:59. Full `./gradlew --no-daemon testDebugUnitTest` on JDK 21 then passed: 952 tests, 0 failures, 0 errors, 13 skipped, 9m39s (Levi, 2026-12-01 18:06); `git diff --check` clean. Not committed: a whole-file commit of the shared OwnKnowledge.java (about 1,102 insertions, 72 deletions) and 81 modified tracked files would capture unrelated work, so commit waits for a clean boundary. No push, no APK, no phone build. Build B NO-GO. Replay of the 153 development drafts: shape-repaired passes 32 → 8; false rejects 0 of 5 valid drafts; false accepts 3 of 27 unfaithful drafts. Record: `codex-handover/ai-review-2026-12-01/VALIDATOR-HARDENING-2026-12-01.md`. |
+
+Release status is unchanged: Build B NO-GO; the fresh sealed 1,000-prompt evaluation has not run. Codex to run `testDebugUnitTest` with JDK 21 before commit.
+
+## 2026-12-04 INTEGRATION: canonical Codex checkout with Claude work, validation versionCode 66 (not committed, not built, not installed)
+
+- Canonical checkout: `/home/murugu/Android/app`, branch `codex/community-integration`, HEAD `c31458a`. Integration is uncommitted in the working tree.
+- Backup taken before any write: `/home/murugu/backups/canonical-codex-dirty-20261204` (tracked patch, tracked-dirty archive, untracked archive, status and stash list). Its contents were reported verified at the time, and the archives were not modified after that backup.
+- Claude sources integrated: row8 chain (`track-a/row8-binding-fix`, through `dcf40c0`), games `f4f9df3` and `13cd976`, community `146d625` and `aa770af`. Keep-Codex conflicts: 18 files, with each Claude hunk parked in `docs/PERAZIM_AI_PROJECT/INTEGRATION_PARKED_HUNKS_2026-12-04.md`. Four tests whose code exists only in parked hunks are kept as `.txt` in `docs/PERAZIM_AI_PROJECT/parked-tests/`, and they are explicitly unverified.
+- Merge-introduced fixes made during the integration: duplicated memory-guard block in `OnDeviceAi` removed; orphaned fragment in `OwnKnowledge` removed; helpers `verseContainsWord`, `verseCoversAllTopicWords` and `INTENT_WORDS` added beside Codex's code; duplicated KJV digest block in `KjvVerseText` removed (it hashed the text twice); named-passage branch ported into `PreModel`; `INDEX.json` hash for `scripture/kjv-verse-counts.json` corrected to the file's actual hash.
+- Test harness only: `SearchOverviewReaderFlowTest` waits for both searches with bounded steps and uses a bounded `settle()` in place of idle drains. The cited-link test covers representative links per query.
+- Canonical `build.gradle`: `versionCodeOverride = 66`.
+
+Test results (PC, Gradle `testValidationUnitTest`, offline, `--max-workers=2`):
+
+| Run | Command | Result |
+|---|---|---|
+| Focused gate (final, passed) | `--tests` filters for `domain.games.*`, `games.*`, `ai.search.*`, `ai.local.*`, `search.*` | 656 total, 650 passed, 0 failed, 0 errors, 6 skipped, exit 0 |
+| Targeted class | `--tests 'org.perazimchurch.app.search.SearchOverviewReaderFlowTest'` | 8 total, 0 failed, exit 0 |
+| Full suite (unfiltered) | `testValidationUnitTest` | 1,205 total, 1,188 passed, 10 failed, 7 skipped, exit 1 |
+
+Full-suite failures, classified:
+- Six screenshot tests (`AiGuideDarkScreenshotTest`, `AiGuideLightScreenshotTest`, `GameCardScreenshotTest` Hub Dark and Light, `LampSlidePickerScreenshotTest`, `UiScreenshotLightTest`): environment or dependency failures. Robolectric runtime downloads fail offline (`MavenArtifactFetcher`, `IOException`). Not product regressions.
+- Four source regressions introduced by the merge (row8 passed them at 1,234 total):
+  - `HenryRouteSubstitutionTest.wesleyWithNoReferenceSaysTheNotesAreUnavailableAndAsksForNoChapter` and `wesleyWithANamedVerseQuotesThatVerseAndStillSaysTheNotesAreUnavailable`: canonical `ApprovedRoutes` kept Codex's `wesley-notes` text, which implies notes exist. The build has no commentary (see the approvals file). Fix: restore row8's grounded text.
+  - `NegationScopeRouteTest.negatedSelfHarmAloneIsNotCrisis` and `negatedSelfHarmAcrossClausesIsNotCrisis`: canonical `PerazimAiEngine.suicideKind()` (line 919) calls the unnegated patterns instead of row8's negation-aware helpers. Frozen safety layer. Fix: restore that one line from row8.
+  - Status: Levi approved both fixes in the thread. Both edits were denied by the permission check. **Not applied.** These four remain release-blocking until Levi applies them or grants a direct edit approval.
+
+Secrets and data scan (read-only):
+- 283 changed source, server and doc paths scanned for credential-like patterns (private-key blocks, AWS and Slack and OpenAI-style keys, and quoted password, secret, api_key or token assignments): 0 hits.
+- Untracked `ai-eval/runs/` is eval output (answers, reviews, logs) and is excluded from any commit. The commit boundary will be an allowlist, not `git add -A`.
+
+Update after Levi's typed approvals (same day):
+- Both approved fixes applied, each with a one-line-or-block change and nothing else. `PerazimAiEngine.suicideKind()` line 919 now calls row8's negation-aware helpers (`selfHarmTypoAffirmed`, `meansAndAffirmedDistress`, `weaponIntoxSelfAffirmed`). The `wesley-notes` route in `ApprovedRoutes` now says Wesley's notes are not available in this app, matching row8.
+- Focused four-case regressions: `NegationScopeRouteTest` 4 tests and `HenryRouteSubstitutionTest` 4 tests, 0 failures, exit 0. They include the affirmed-risk and same-clause crisis protections.
+- Final full suite, six screenshot tests excluded with an ephemeral Gradle init script in the session scratchpad (not tracked): `testValidationUnitTest -I exclude-screenshots.gradle`, exit 0. Result: 1,199 total, 1,192 passed, 0 failed, 0 errors, 7 skipped. The excluded six are not in the XML.
+- Earlier unfiltered full suite, for the record: 1,205 total, 1,188 passed, 10 failed, 7 skipped (four source regressions, now fixed, plus six dependency failures).
+- Secrets scan re-run on the two edited files: 0 hits.
+- Server migration numbering: `0022_games_leaderboard.sql` (tracked) and `0022_resource_catalog.sql` (Codex, untracked) share a version prefix. The resource-catalog files are excluded from the integration commit and stay in the working tree and backup. A duplicate prefix must be fixed before those files land.
+- Excluded from the integration commit, all preserved in the working tree and in `/home/murugu/backups/canonical-codex-dirty-20261204`: `ai-eval/**`, `tools/**`, `app/**` (stray eval path), `scripts/hermeneutics/**`, `scripts/knowledge/build_scripture_index.py`, `scripts/reference/sources.json`, `docs/internal/**`, other Codex-only `docs/PERAZIM_AI_PROJECT` notes, `docs/screenshots-current/**`, `docs/PERAZIM_AI_PROJECT/CONTITUTION.pdf`, `server/migrations/0022_resource_catalog.sql`, `server/src/routes/resources.js`, `server/scripts/stage-resource.js`, root `build-*.log` files, and the 0-byte `libperazim_llama.so`.
+- Flagged for Levi: `src/main/assets/reference/lexicon-core.db.gz` (7.86 MB, bundled lexicon asset, not user data) is included because the verified build loads it. It is a binary in git history.
+
+Not done yet: commit and push of the integration (allowlisted staging), the build from that pushed commit, the phone install, and the device smoke test. Cloudflare Quick Tunnel stays off until privacy notice 0.3 clears governance and effective-date review.

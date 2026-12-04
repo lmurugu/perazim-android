@@ -28,6 +28,46 @@ public final class ScriptureReferenceNormalizer {
 
     /** Common alternative spellings mapped to the canonical name. */
     private static final String[][] ALIASES = {
+            // Standard English abbreviations (SBL and common usage) for every book (2 Dec, alias defect). Each form is only
+            // read when a chapter and verse follow it, so ordinary words are not treated as books.
+            {"gen", "Genesis"}, {"ge", "Genesis"}, {"gn", "Genesis"},
+            {"exod", "Exodus"}, {"exo", "Exodus"}, {"ex", "Exodus"}, {"exd", "Exodus"},
+            {"lev", "Leviticus"}, {"lv", "Leviticus"}, {"le", "Leviticus"},
+            {"num", "Numbers"}, {"nu", "Numbers"}, {"nm", "Numbers"}, {"nb", "Numbers"},
+            {"deut", "Deuteronomy"}, {"dt", "Deuteronomy"}, {"de", "Deuteronomy"},
+            {"josh", "Joshua"}, {"jos", "Joshua"}, {"judg", "Judges"}, {"jdg", "Judges"}, {"jg", "Judges"},
+            {"ru", "Ruth"}, {"rth", "Ruth"},
+            {"1 sam", "1 Samuel"}, {"1sam", "1 Samuel"}, {"1 sa", "1 Samuel"}, {"1sa", "1 Samuel"}, {"1 sm", "1 Samuel"},
+            {"2 sam", "2 Samuel"}, {"2sam", "2 Samuel"}, {"2 sa", "2 Samuel"}, {"2sa", "2 Samuel"}, {"2 sm", "2 Samuel"},
+            {"1 kgs", "1 Kings"}, {"1kgs", "1 Kings"}, {"1 ki", "1 Kings"}, {"1ki", "1 Kings"},
+            {"2 kgs", "2 Kings"}, {"2kgs", "2 Kings"}, {"2 ki", "2 Kings"}, {"2ki", "2 Kings"},
+            {"1 chron", "1 Chronicles"}, {"1 chr", "1 Chronicles"}, {"1chr", "1 Chronicles"}, {"1 ch", "1 Chronicles"},
+            {"2 chron", "2 Chronicles"}, {"2 chr", "2 Chronicles"}, {"2chr", "2 Chronicles"}, {"2 ch", "2 Chronicles"},
+            {"ezr", "Ezra"}, {"neh", "Nehemiah"}, {"esth", "Esther"}, {"est", "Esther"}, {"jb", "Job"},
+            {"psa", "Psalms"}, {"pss", "Psalms"}, {"psm", "Psalms"}, {"ps", "Psalms"},
+            {"prov", "Proverbs"}, {"prv", "Proverbs"}, {"pr", "Proverbs"},
+            {"eccl", "Ecclesiastes"}, {"ecc", "Ecclesiastes"}, {"qoh", "Ecclesiastes"},
+            {"sos", "Song of Solomon"}, {"song of solomon", "Song of Solomon"}, {"canticles", "Song of Solomon"},
+            {"isa", "Isaiah"}, {"jer", "Jeremiah"}, {"lam", "Lamentations"}, {"ezek", "Ezekiel"}, {"eze", "Ezekiel"},
+            {"dan", "Daniel"}, {"dn", "Daniel"}, {"hos", "Hosea"}, {"jl", "Joel"}, {"obad", "Obadiah"}, {"ob", "Obadiah"},
+            {"jnh", "Jonah"}, {"jon", "Jonah"}, {"mic", "Micah"}, {"mc", "Micah"}, {"nah", "Nahum"},
+            {"hab", "Habakkuk"}, {"hb", "Habakkuk"}, {"zeph", "Zephaniah"}, {"zep", "Zephaniah"}, {"zp", "Zephaniah"},
+            {"hag", "Haggai"}, {"hg", "Haggai"}, {"zech", "Zechariah"}, {"zec", "Zechariah"}, {"zc", "Zechariah"},
+            {"mal", "Malachi"}, {"ml", "Malachi"},
+            {"mt", "Matthew"}, {"mrk", "Mark"}, {"mk", "Mark"}, {"mr", "Mark"}, {"luk", "Luke"}, {"lk", "Luke"},
+            {"jhn", "John"}, {"joh", "John"}, {"act", "Acts"}, {"ac", "Acts"},
+            {"rom", "Romans"}, {"rm", "Romans"}, {"1 cor", "1 Corinthians"}, {"1cor", "1 Corinthians"},
+            {"2 cor", "2 Corinthians"}, {"2cor", "2 Corinthians"}, {"gal", "Galatians"}, {"ga", "Galatians"},
+            {"eph", "Ephesians"}, {"ephes", "Ephesians"}, {"phil", "Philippians"}, {"php", "Philippians"}, {"pp", "Philippians"},
+            {"col", "Colossians"}, {"1 thess", "1 Thessalonians"}, {"1 thes", "1 Thessalonians"}, {"1 th", "1 Thessalonians"},
+            {"2 thess", "2 Thessalonians"}, {"2 thes", "2 Thessalonians"}, {"2 th", "2 Thessalonians"},
+            {"1 tim", "1 Timothy"}, {"1 ti", "1 Timothy"}, {"2 tim", "2 Timothy"}, {"2 ti", "2 Timothy"},
+            {"tit", "Titus"}, {"phlm", "Philemon"}, {"phm", "Philemon"}, {"philem", "Philemon"},
+            {"heb", "Hebrews"}, {"jas", "James"}, {"jm", "James"},
+            {"1 pet", "1 Peter"}, {"1 pe", "1 Peter"}, {"1 pt", "1 Peter"}, {"2 pet", "2 Peter"}, {"2 pe", "2 Peter"}, {"2 pt", "2 Peter"},
+            {"1 jhn", "1 John"}, {"1 jo", "1 John"}, {"2 jhn", "2 John"}, {"2 jo", "2 John"},
+            {"3 jn", "3 John"}, {"3 jhn", "3 John"}, {"3 jo", "3 John"},
+            {"jud", "Jude"}, {"jd", "Jude"}, {"rev", "Revelation"}, {"re", "Revelation"}, {"rv", "Revelation"},
             {"psalm", "Psalms"}, {"song of songs", "Song of Solomon"}, {"songs", "Song of Solomon"},
             {"revelations", "Revelation"}, {"mathew", "Matthew"}, {"matt", "Matthew"}, {"phillipians", "Philippians"},
             {"ecclesiasties", "Ecclesiastes"}, {"jn", "John"}, {"1jn", "1 John"}, {"2jn", "2 John"}, {"3jn", "3 John"},
@@ -91,6 +131,24 @@ public final class ScriptureReferenceNormalizer {
         return null;
     }
 
+    /** True when the question names a book, by name or standard abbreviation, with a chapter and verse that resolve. */
+    public static boolean resolvesReference(String question) {
+        Result r = normalize(question);
+        return r != null && r.confident && r.normalized != null;
+    }
+
+    /** True when the question names a book and a chapter, with or without a verse (for example "Jn 3"). */
+    public static boolean resolvesBookChapter(String question) {
+        return bookAndChapter(question) != null;
+    }
+
+    /** The canonical book name for a book name or standard abbreviation, or null when the text is not one. */
+    public static String canonicalBookOf(String text) {
+        if (text == null || text.trim().isEmpty()) return null;
+        String[] words = text.toLowerCase(Locale.ROOT).trim().split("\\s+");
+        return exactBook(compact(words, 0));
+    }
+
     private static String compact(String[] words, int start) {
         StringBuilder sb = new StringBuilder();
         for (int i = start; i < words.length; i++) sb.append(words[i]);
@@ -113,7 +171,7 @@ public final class ScriptureReferenceNormalizer {
      * Returns the canonical book and the chapter number as the two entries, or null when no book is named.
      */
     public static String[] bookAndChapter(String question) {
-        if (question == null || question.length() > 80) return null;
+        if (question == null || question.length() > 300) return null;
         Matcher m = BOOK_CHAPTER.matcher(question);
         if (!m.find()) return null;
         String rawName = m.group(1).trim();

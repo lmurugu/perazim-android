@@ -40,7 +40,8 @@ public final class GuideVault {
                 out.flush();
                 out.getFD().sync();
             }
-            if (target.exists() && !target.delete()) throw new IOException("could not replace " + name);
+            // Both files share a directory, so rename replaces the old file atomically on Android's filesystem. Do not
+            // delete the previous transcript/cache first: a failed rename must leave the last good copy intact.
             if (!temp.renameTo(target)) throw new IOException("could not store " + name);
         } catch (java.security.GeneralSecurityException e) {
             throw new IOException("encryption unavailable", e);
@@ -53,6 +54,13 @@ public final class GuideVault {
         for (File f : files) {
             if (!f.delete()) f.deleteOnExit();
         }
+    }
+
+    public void delete(String name) {
+        File file = new File(dir, name);
+        if (file.exists() && !file.delete()) file.deleteOnExit();
+        File temp = new File(dir, name + ".tmp");
+        if (temp.exists() && !temp.delete()) temp.deleteOnExit();
     }
 
     private static byte[] readAll(InputStream in, int limit) throws IOException {

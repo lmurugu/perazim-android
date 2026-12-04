@@ -8,7 +8,7 @@
         android:strokeWidth="7"
         android:strokeLineCap="round"/>
     <path android:pathData="M6,50 C18,40 46,58 58,40 C62,34 56,20 50,22 C44,24 46,36 36,34 C26,32 22,14 12,16"
-        android:strokeColor="#F5C36A"
+        android:strokeColor="#F8C894"
         android:strokeWidth="3"
         android:strokeLineCap="round"/>
     <path android:pathData="M12,6 V20 L22,14 L12,8"

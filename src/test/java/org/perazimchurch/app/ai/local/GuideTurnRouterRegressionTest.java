@@ -125,8 +125,22 @@ public class GuideTurnRouterRegressionTest {
     public void unansweredDoctrineQuestionGetsScriptureOnlyReply() {
         String reply = OwnKnowledge.scriptureOnlyReply(context, "What is purgatory and does the Bible teach it?");
         assertNotNull(reply);
-        assertTrue(reply, reply.contains("fuller explanation is being prepared"));
+        assertTrue(reply, reply.contains("fully checked explanation"));
+        assertTrue(reply, reply.contains("verified King James Version passages"));
         assertTrue(reply, reply.contains("Hebrews 9:27") || reply.contains("1 John 1:7"));
         assertFalse(reply, reply.contains("verified approved source"));
+    }
+
+    @Test
+    public void safePronounFollowUpIsPassedToTheConversationalBiblePath() {
+        List<ConversationHistory.Turn> history = new ArrayList<>();
+        history.add(new ConversationHistory.Turn("user", "Why did Jesus weep in John 11?"));
+        history.add(new ConversationHistory.Turn("assistant", "John places Jesus' tears in a scene of grief and hope. "
+                + "The people connected his tears with his love for Lazarus (John 11:36). Read John 11:4, 11, 33–36."));
+
+        GuideTurnRouter.Turn turn = GuideTurnRouter.respond(context, engine, "What does that show?", history);
+
+        assertEquals("conversation:bible-follow-up", turn.status);
+        assertEquals(null, turn.response);
     }
 }

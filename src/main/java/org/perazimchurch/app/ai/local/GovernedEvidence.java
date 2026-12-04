@@ -140,12 +140,26 @@ final class GovernedEvidence {
     }
 
     static int overlap(String text, String question) {
+        if (text == null || question == null) return 0;
+        Set<String> documentTerms = normalizedContentTerms(text);
+        Set<String> queryTerms = normalizedContentTerms(question);
         int score = 0;
-        String normalized = text.toLowerCase(Locale.ROOT);
-        for (String term : question.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
-            if (term.length() >= 3 && !STOP_WORDS.contains(term) && normalized.contains(term)) score++;
-        }
+        for (String term : queryTerms) if (documentTerms.contains(term)) score++;
         return score;
+    }
+
+    /**
+     * Token-level matching avoids substring false positives (for example, "faith" in "faithful") and shares the
+     * conservative inflection handling used by KJV retrieval. This only ranks source text; it never expands authority.
+     */
+    private static Set<String> normalizedContentTerms(String text) {
+        Set<String> terms = new HashSet<>();
+        for (String raw : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (raw.length() < 3 || STOP_WORDS.contains(raw)) continue;
+            String normalized = org.perazimchurch.app.ai.library.KjvVerseText.normalizeSearchWord(raw);
+            if (normalized.length() >= 3 && !STOP_WORDS.contains(normalized)) terms.add(normalized);
+        }
+        return terms;
     }
 
     static String key(String sourceId, String version) {

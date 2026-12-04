@@ -13,9 +13,13 @@ public class GuideDocsRouterTest {
     @Test
     public void bundledOperatingFilesLoadWithVersionCoreAndPlaybooks() throws Exception {
         GuideDocs docs = GuideTestSupport.docs();
-        assertEquals("1.2.0", docs.version());
+        assertEquals("1.4.1", docs.version());
         assertTrue(docs.core().startsWith("RULES (locked):"));
         assertFalse("markers must not reach the prompt", docs.core().contains("CORE:"));
+        assertTrue("hermeneutics must be loaded from its runtime Markdown block",
+                docs.hermeneutics().contains("Let Scripture govern"));
+        assertTrue("conversation-composition policy must be loaded from Markdown",
+                docs.composition().contains("Add no new facts"));
         assertEquals(11, docs.index().size());
         for (GuideDocs.SkillEntry skill : docs.index()) {
             assertFalse("empty playbook " + skill.playbook, docs.playbook(skill.playbook).isEmpty());
@@ -24,10 +28,14 @@ public class GuideDocsRouterTest {
 
     @Test
     public void coreRulesKeepTheHardLines() throws Exception {
-        String core = GuideTestSupport.docs().core();
-        assertTrue(core.contains("Never ESV, NIV or NKJV"));
-        assertTrue(core.contains("999 or 112"));
-        assertTrue(core.contains("No verdict on anyone's salvation"));
+        GuideDocs docs = GuideTestSupport.docs();
+        String core = docs.core();
+        assertTrue(core.contains("Never quote another translation"));
+        assertTrue(core.contains("999/112"));
+        assertTrue(core.contains("personal salvation verdict"));
+        assertTrue(docs.hermeneutics().contains("Quote supplied, verified KJV only"));
+        assertTrue(docs.hermeneutics().contains("doctrine needs two passages"));
+        assertTrue(docs.hermeneutics().contains("other faiths do not establish doctrine"));
     }
 
     @Test

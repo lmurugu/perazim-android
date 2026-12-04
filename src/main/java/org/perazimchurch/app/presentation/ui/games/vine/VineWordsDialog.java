@@ -278,6 +278,7 @@ public final class VineWordsDialog extends Dialog implements GameChrome.Host {
         setContentView(scroll);
         ImageView back = new ImageView(activity);
         back.setImageResource(R.drawable.ic_back_round);
+        back.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         back.setContentDescription("Close Vine Words");
         GradientDrawable glass = new GradientDrawable();

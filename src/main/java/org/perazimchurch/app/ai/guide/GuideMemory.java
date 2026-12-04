@@ -34,7 +34,7 @@ public final class GuideMemory {
                 UserProfile.decode(vault.read(PROFILE_FILE)));
     }
 
-    /** Builds the prompt block for this question: the locked rules, one playbook, style and lessons. */
+    /** Builds the prompt block for this question from locked Markdown rules, hermeneutics, one playbook and style notes. */
     public synchronized GuideBlock contextFor(String question, long now) {
         List<GuideDocs.SkillEntry> routed = GuideRouter.route(question, docs.index(), 1);
         List<String> topics = new ArrayList<>();
@@ -48,7 +48,7 @@ public final class GuideMemory {
         for (Lesson l : chosen) { ids.add(l.id); texts.add(l.text); }
         lastInjected = ids;
         String style = profile.styleLine();
-        return GuideBlock.build(docs.core(), playbookId, playbookText, style, ids, texts,
+        return GuideBlock.build(docs.core(), docs.hermeneutics(), playbookId, playbookText, style, ids, texts,
                 GuideBlock.BUDGET_CHARS);
     }
 

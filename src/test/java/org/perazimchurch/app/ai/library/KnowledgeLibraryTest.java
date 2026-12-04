@@ -12,6 +12,8 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Host checks for the knowledge library: every file loads, hashes match, and fail-closed rules hold. */
 public class KnowledgeLibraryTest {
@@ -33,21 +35,30 @@ public class KnowledgeLibraryTest {
     public void everyFileInTheIndexLoadsAndHashesMatch() throws Exception {
         JSONObject index = new JSONObject(read(new File(LIB, "INDEX.json")));
         JSONArray parts = index.getJSONArray("parts");
-        int files = 0;
+        Set<String> indexedPaths = new HashSet<>();
         for (int p = 0; p < parts.length(); p++) {
             JSONArray list = parts.getJSONObject(p).getJSONArray("files");
             for (int i = 0; i < list.length(); i++) {
                 JSONObject entry = list.getJSONObject(i);
-                File file = new File(LIB, entry.getString("path"));
+                String relativePath = entry.getString("path");
+                assertTrue("duplicate index path " + relativePath, indexedPaths.add(relativePath));
+                File file = new File(LIB, relativePath);
                 assertTrue("missing " + file, file.isFile());
                 // Every knowledge file must parse as JSON.
                 String body = read(file);
                 if (body.trim().startsWith("{")) new JSONObject(body);
                 assertEquals("hash of " + file.getName(), entry.getString("sha256"), sha256(file));
-                files++;
             }
         }
-        assertEquals(10, files);
+        Set<String> actualPaths = new HashSet<>();
+        try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(LIB.toPath())) {
+            paths.filter(Files::isRegularFile)
+                    .map(LIB.toPath()::relativize)
+                    .map(path -> path.toString().replace(File.separatorChar, '/'))
+                    .filter(path -> !"INDEX.json".equals(path))
+                    .forEach(actualPaths::add);
+        }
+        assertEquals("every source library file must appear in the generated index", actualPaths, indexedPaths);
     }
 
     @Test
@@ -90,7 +101,9 @@ public class KnowledgeLibraryTest {
             if (s.getString("status").equals("APPROVED_FOR_GUIDE")) approved++;
             else assertFalse(s.getString("id"), s.getString("status").equals("APPROVED_FOR_GUIDE"));
         }
-        assertEquals(9, approved);
+        JSONArray approvedIds = new JSONObject(read(new File("src/main/assets/reference/approvals.json")))
+                .getJSONArray("approvedSourceIds");
+        assertEquals("the register and approval list must stay aligned", approvedIds.length(), approved);
     }
 
     @Test

@@ -52,6 +52,13 @@ public class ApprovedRoutesTest {
     }
 
     @Test
+    public void ageOfEarthQuestionDoesNotReceiveAnEndTimesPosition() throws Exception {
+        ApprovedRoutes.Answer a = route("Does the Bible say the earth is six thousand years old?");
+        assertTrue(a == null || !"israel-end-times".equals(a.routeId));
+        assertEquals("israel-end-times", route("What does the Bible say about Christ's thousand-year reign?").routeId);
+    }
+
+    @Test
     public void cessationismIsAnsweredOnlyWhenAskedAndNeverCallsCessationistsHeretics() throws Exception {
         ApprovedRoutes.Answer a = route("What do cessationists believe about the gifts of the Spirit?");
         assertNotNull(a);

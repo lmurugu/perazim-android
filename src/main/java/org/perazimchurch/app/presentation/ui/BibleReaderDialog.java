@@ -1107,7 +1107,7 @@ public class BibleReaderDialog extends Dialog {
             chapterNavBar.setVisibility(View.GONE);
             etSearchQuery.requestFocus();
             showKeyboard(etSearchQuery);
-            if (!searchResults.isEmpty()) {
+            if (!searchResults.isEmpty() || progress.isTabPending()) {
                 renderVerseList(searchResults, true);
             }
         } else {
@@ -1119,20 +1119,35 @@ public class BibleReaderDialog extends Dialog {
     }
 
     private String lastQuery = "";
+    /** Search results are listed this many at a time; "Show more" adds the next page. */
+    private static final int SEARCH_PAGE = 50;
+    /** How many search rows are listed now: the first page, plus one page for each "Show more" tap. */
+    private int searchVisibleCount = SEARCH_PAGE;
     /** AI overview for lastQuery, set once it is built; null while building or when there is none. */
     private org.perazimchurch.app.ai.search.SearchOverview searchOverview;
-    /** True once the results for lastQuery are on screen, so the overview is only ever added after them. */
-    private boolean searchResultsReady;
+    /** True from the start of a search until its overview is built or has failed; the reader shows a placeholder meanwhile. */
+    private boolean searchOverviewPending;
+    /** The Bible tab's search: its normal rows, and the meanings and shared matches that enrich them. */
+    private final org.perazimchurch.app.ai.search.SearchProgress progress = new org.perazimchurch.app.ai.search.SearchProgress();
+    /** After these budgets, a source that has not answered ends with a message instead of a spinner. */
+    private static final long SEARCH_TAB_BUDGET_MS = 20_000L;
+    private static final long SEARCH_SHARED_BUDGET_MS = 60_000L;
+    private static final long SEARCH_OVERVIEW_BUDGET_MS = 60_000L;
 
     private void performSearch(String query) {
         lastQuery = query;
-        searchOverview = null;
-        searchResultsReady = false;
         freshRender = true;
         if (TextUtils.isEmpty(query)) {
             Toast.makeText(getContext(), "Please enter a keyword to search", Toast.LENGTH_SHORT).show();
             return;
         }
+        // Answers from any earlier search are ignored from here on, including for a reference that opens below.
+        progress.clear();
+        searchVisibleCount = SEARCH_PAGE;
+        hideKeyboard(etSearchQuery);
+        searchOverview = null;
+        searchOverviewPending = false;
+        searchResults.clear();
 
         // A typed reference such as "John 3:16" opens the passage directly, offline.
         ScriptureReference reference = ScriptureReference.parse(query);
@@ -1147,28 +1162,128 @@ public class BibleReaderDialog extends Dialog {
         tvEmptyState.setVisibility(View.GONE);
         clearVerseViews();
 
-        bibleViewModel.searchScripture(currentTranslation, query, results -> {
-            loadingProgress.setVisibility(View.GONE);
-            searchResults.clear();
-            searchResultsReady = true;
-            if (results != null && !results.isEmpty()) {
-                searchResults.addAll(results);
-                renderVerseList(searchResults, true);
-            } else {
-                tvEmptyState.setText("No scripture verses found matching \"" + query + "\".");
-                tvEmptyState.setVisibility(View.VISIBLE);
-            }
-        });
-
-        // The overview is built after the results on the same background thread, and is added above them.
+        // The Bible tab's own search shows the rows, which appear as soon as it answers. The shared enrichment (meanings and shared
+        // KJV matches) runs alongside, shows as "checking meanings", and merges in when it finishes. The overview placeholder shows
+        // until the overview is built or has failed.
+        final int generation = progress.start();
         final String askedFor = query;
-        bibleViewModel.buildSearchOverview(getContext(), query, overview -> {
-            if (!askedFor.equals(lastQuery) || !isSearchMode || !searchResultsReady || overview == null) {
-                return;
+        searchOverviewPending = true;
+        final android.os.Handler mainThread = new android.os.Handler(android.os.Looper.getMainLooper());
+        renderVerseList(searchResults, true);
+
+        bibleViewModel.searchScripture(currentTranslation, query, results -> {
+            if (results == null) {
+                // The search failed: its spinner ends with a message rather than an empty result.
+                progress.tabFailed(generation, "The Bible search did not finish. Try the search again.");
+            } else {
+                progress.tabAnswered(generation, results);
             }
-            searchOverview = overview;
-            renderVerseList(searchResults, true);
+            onSearchSourceAnswered(generation);
         });
+        mainThread.postDelayed(() -> {
+            if (progress.tabFailed(generation, "The Bible search took too long. Try the search again.")) {
+                onSearchSourceAnswered(generation);
+            }
+        }, SEARCH_TAB_BUDGET_MS);
+
+        // The shared enrichment runs in the background and answers on the main thread through the Handler, because a dialog's
+        // context is a wrapper rather than the Activity. A routine failure is logged and ends the enrichment with a note.
+        final android.content.Context appContext = getContext().getApplicationContext();
+        try {
+            org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> {
+                final long startedAt = android.os.SystemClock.elapsedRealtime();
+                android.util.Log.i("BibleSearchTiming", "source=shared started generation=" + generation);
+                org.perazimchurch.app.ai.search.BibleSearchService.Result found = null;
+                String failure = null;
+                try {
+                    found = org.perazimchurch.app.ai.search.BibleSearchService.searchAll(appContext, askedFor);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("BibleReaderDialog", "Shared Bible search failed", e);
+                    failure = "Meanings could not be checked, so these are the Bible tab's matches only.";
+                }
+                android.util.Log.i("BibleSearchTiming", "source=shared finished generation=" + generation
+                        + " hits=" + (found == null ? -1 : found.hits.size())
+                        + " entries=" + (found == null ? -1 : found.entries.size())
+                        + " elapsedMs=" + (android.os.SystemClock.elapsedRealtime() - startedAt));
+                final org.perazimchurch.app.ai.search.BibleSearchService.Result answered = found;
+                final String note = failure;
+                mainThread.post(() -> {
+                    if (answered != null) {
+                        progress.sharedAnswered(generation, answered.entries, answered.hits);
+                    } else {
+                        progress.sharedFailed(generation, note);
+                    }
+                    onSearchSourceAnswered(generation);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            android.util.Log.w("BibleReaderDialog", "Shared Bible search was not queued", e);
+            progress.sharedFailed(generation, "Meanings could not be checked right now, so these are the Bible tab's matches only.");
+            onSearchSourceAnswered(generation);
+        }
+        mainThread.postDelayed(() -> {
+            if (progress.sharedFailed(generation, "Meanings did not finish in time, so these are the Bible tab's matches only.")) {
+                onSearchSourceAnswered(generation);
+            }
+        }, SEARCH_SHARED_BUDGET_MS);
+
+        // The overview has its own budget, so its placeholder cannot stay up indefinitely.
+        mainThread.postDelayed(() -> {
+            if (!progress.isCurrent(generation) || !searchOverviewPending) return;
+            searchOverviewPending = false;
+            if (isSearchMode) renderVerseList(searchResults, true);
+        }, SEARCH_OVERVIEW_BUDGET_MS);
+        bibleViewModel.buildSearchOverview(getContext(), query, overview -> {
+            if (!progress.isCurrent(generation) || !searchOverviewPending) return;
+            searchOverviewPending = false;
+            searchOverview = overview;
+            if (isSearchMode) renderVerseList(searchResults, true);
+        });
+    }
+
+    /** Redraws the one list from the answers so far. Ignored once a newer search has started. */
+    private void onSearchSourceAnswered(int generation) {
+        if (!progress.isCurrent(generation)) return;
+        searchResults.clear();
+        searchResults.addAll(progress.rows());
+        if (isSearchMode) renderVerseList(searchResults, true);
+    }
+
+    /** The overview's place while it is built: shown as soon as a search starts. */
+    private View createOverviewPendingCard() {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable frame = new GradientDrawable();
+        frame.setCornerRadius(dp(14));
+        frame.setStroke(dp(1), GlassKit.accent());
+        card.setBackground(frame);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = dp(12);
+        card.setLayoutParams(cardParams);
+        TextView title = GlassKit.text(getContext(), "AI OVERVIEW", 11, true, GlassKit.accent());
+        title.setLetterSpacing(0.06f);
+        card.addView(title);
+        card.addView(GlassKit.text(getContext(), "Preparing the overview from the sourced reference data…", 13, false, GlassKit.muted()));
+        return card;
+    }
+
+    /** Source-labelled meanings and definitions from the approved reference data; never generated text. */
+    private View createMeaningsCard(List<org.perazimchurch.app.ai.search.BibleSearchService.Entry> entries) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.addView(GlassKit.text(getContext(), "Meanings and definitions, from sources", 11, true, GlassKit.accent()));
+        if (entries == null || entries.isEmpty()) {
+            // Nothing sourced to show, so no card. The overview and the rows still show what the sources found.
+            return null;
+        }
+        for (org.perazimchurch.app.ai.search.BibleSearchService.Entry entry : entries) {
+            card.addView(GlassKit.text(getContext(), entry.label, 12, true, GlassKit.text()));
+            card.addView(GlassKit.text(getContext(), entry.text, 13, false, GlassKit.muted()));
+        }
+        return card;
     }
 
     /**
@@ -1221,9 +1336,10 @@ public class BibleReaderDialog extends Dialog {
             card.addView(rootView);
         }
 
-        String summary = overview.totalVerses > overview.verses.size()
-                ? "Showing " + overview.verses.size() + " of " + overview.totalVerses + " verses:"
-                : "Found in " + overview.totalVerses + (overview.totalVerses == 1 ? " verse:" : " verses:");
+        // The counts are split so they can be checked: gloss-only verses are counted here but are not in the Bible list below.
+        String summary = "Matched " + overview.totalVerses + " verses for any search word ("
+                + overview.kjvVerses + " with the word in KJV text, " + overview.glossOnlyVerses
+                + " by original-word gloss only). Showing " + overview.verses.size() + ":";
         TextView summaryView = GlassKit.text(getContext(), summary, 12, true, GlassKit.text());
         summaryView.setPadding(0, dp(10), 0, 0);
         card.addView(summaryView);
@@ -1312,29 +1428,81 @@ public class BibleReaderDialog extends Dialog {
     private boolean freshRender = false;
 
     private void renderVerseList(@NonNull List<BibleVerse> verses, boolean isSearchResult) {
+        // A search whose normal rows are still pending keeps the fresh flag, so its first page starts at the top.
+        boolean searchLoading = isSearchResult && progress.isTabPending();
         boolean fresh = freshRender;
-        freshRender = false;
+        freshRender = searchLoading && fresh;
         final int keepScrollY = versesScrollView != null ? versesScrollView.getScrollY() : 0;
         clearVerseViews();
-        if (isSearchResult && searchOverview != null && !searchOverview.isEmpty()) {
-            versesContainer.addView(createSearchOverviewCard(searchOverview));
-        }
         if (isSearchResult) {
-            TextView searchSummary = GlassKit.text(getContext(), "Found " + verses.size() + " verses", 11, true, GlassKit.accent());
-            searchSummary.setLetterSpacing(0.06f);
-            searchSummary.setPadding(0, 0, 0, dp(12));
-            versesContainer.addView(searchSummary);
+            loadingProgress.setVisibility(searchLoading ? View.VISIBLE : View.GONE);
+            if (!searchLoading) {
+                View meanings = createMeaningsCard(progress.entries());
+                if (meanings != null) {
+                    versesContainer.addView(meanings);
+                }
+                // The usable rows are already shown; this line says the meanings are still being checked, or why they are not.
+                if (progress.isSharedPending()) {
+                    versesContainer.addView(GlassKit.text(getContext(), "Checking meanings…", 12, false, GlassKit.muted()));
+                } else if (progress.sharedNote() != null) {
+                    versesContainer.addView(GlassKit.text(getContext(), progress.sharedNote(), 12, false, GlassKit.muted()));
+                }
+            }
+            if (searchOverviewPending) {
+                versesContainer.addView(createOverviewPendingCard());
+            } else if (searchOverview != null && !searchOverview.isEmpty()) {
+                versesContainer.addView(createSearchOverviewCard(searchOverview));
+            } else if (!searchLoading) {
+                versesContainer.addView(GlassKit.text(getContext(),
+                        "Overview: no sourced overview is available for this search.", 12, false, GlassKit.muted()));
+            }
+            // The empty state comes from the same progress the rows are built from: a note when the normal search failed, or the
+            // no-match message once it has finished with nothing and no enrichment is still running.
+            if (!searchLoading && progress.tabNote() != null) {
+                tvEmptyState.setText(progress.tabNote());
+                tvEmptyState.setVisibility(View.VISIBLE);
+            } else if (!searchLoading && progress.isEmptyResult()) {
+                tvEmptyState.setText("No scripture verses found matching \"" + lastQuery + "\".");
+                tvEmptyState.setVisibility(View.VISIBLE);
+            } else {
+                tvEmptyState.setVisibility(View.GONE);
+            }
+            if (!searchLoading) {
+                // Honest count: the rows shown, and every match behind them.
+                int shown = Math.min(verses.size(), searchVisibleCount);
+                String countLabel = shown == verses.size()
+                        ? "Found " + verses.size() + " verses"
+                        : "Showing " + shown + " of " + verses.size() + " verses";
+                TextView searchSummary = GlassKit.text(getContext(), countLabel, 11, true, GlassKit.accent());
+                searchSummary.setLetterSpacing(0.06f);
+                searchSummary.setPadding(0, 0, 0, dp(12));
+                versesContainer.addView(searchSummary);
+            }
         }
-        if (isSearchResult && !verses.isEmpty()) {
-            TextView saveAll = GlassKit.orangeButton(getContext(), "Save all to a topic", 12);
+        if (isSearchResult && !searchLoading && !verses.isEmpty()) {
+            TextView saveAll = GlassKit.orangeButton(getContext(), "Save all " + verses.size() + " to a topic", 12);
             saveAll.setPadding(dp(14), 0, dp(14), 0);
             saveAll.setOnClickListener(v -> showSaveAllToTopic(new ArrayList<>(verses)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
             lp.setMargins(0, 0, 0, dp(12));
             versesContainer.addView(saveAll, lp);
         }
-        for (final BibleVerse verse : verses) {
-            versesContainer.addView(createVerseRow(verse, isSearchResult));
+        // Search results load a page at a time; the count above says how many matches are listed.
+        int rowLimit = isSearchResult ? Math.min(verses.size(), searchVisibleCount) : verses.size();
+        for (int i = 0; i < rowLimit; i++) {
+            versesContainer.addView(createVerseRow(verses.get(i), isSearchResult));
+        }
+        if (isSearchResult && rowLimit < verses.size()) {
+            int next = Math.min(SEARCH_PAGE, verses.size() - rowLimit);
+            TextView more = GlassKit.orangeButton(getContext(),
+                    "Show " + next + " more (" + rowLimit + " of " + verses.size() + " shown)", 12);
+            more.setOnClickListener(v -> {
+                searchVisibleCount += SEARCH_PAGE;
+                renderVerseList(searchResults, true);
+            });
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(36));
+            moreParams.setMargins(0, 0, 0, dp(12));
+            versesContainer.addView(more, moreParams);
         }
         if (!fresh) {
             // In-place update (highlight, bookmark, focus): keep the reader where it was, no animation.
@@ -1476,6 +1644,13 @@ public class BibleReaderDialog extends Dialog {
             tvNoteContent.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
             row.addView(tvNoteContent, GlassKit.matchWrap(getContext(), 6));
         }
+        if (isSearchResult) {
+            // Clip this one verse to a topic, through the same topic storage as Save all.
+            TextView saveOne = GlassKit.text(getContext(), "Save to a topic", 12, true, GlassKit.accent());
+            saveOne.setPadding(0, dp(6), 0, 0);
+            saveOne.setOnClickListener(v -> showSaveAllToTopic(new ArrayList<>(java.util.Collections.singletonList(verse))));
+            row.addView(saveOne);
+        }
 
         LinearLayout.LayoutParams lpRow = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1490,7 +1665,10 @@ public class BibleReaderDialog extends Dialog {
                 row.setAlpha(0.35f);
             }
         }
-        row.setOnClickListener(v -> onVerseTapped(verse));
+        if (!isSearchResult) {
+            // A search result keeps the click set above, which opens its exact reference.
+            row.setOnClickListener(v -> onVerseTapped(verse));
+        }
         return row;
     }
 

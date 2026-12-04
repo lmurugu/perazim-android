@@ -29,6 +29,7 @@ import org.perazimchurch.app.domain.games.mosaic.MosaicBoard;
 import org.perazimchurch.app.domain.games.mosaic.MosaicPuzzles;
 import org.perazimchurch.app.domain.games.engine.GameSession;
 import org.perazimchurch.app.domain.games.mosaic.MosaicStars;
+import org.perazimchurch.app.ui.theme.PerazimTheme;
 
 import java.io.InputStream;
 import java.util.List;
@@ -221,7 +222,7 @@ public final class StoryMosaicDialog extends Dialog {
         column.addView(progress);
 
         TextView hint = text("Drag a piece, or tap it and then its slot.", 14, false);
-        hint.setTextColor(Color.parseColor("#F2C94C"));
+        hint.setTextColor(PerazimTheme.COLOR_ORANGE_SOFT);
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         column.addView(hint);
 

@@ -1,0 +1,53 @@
+package org.perazimchurch.app.ai.local;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+/**
+ * Assistant fallbacks when the model cannot answer: verified KJV hits from the shared search when Qwen is out of memory,
+ * and a verse-only model answer that keeps the scripture wording. Generic inputs; no per-term routes.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class AssistantFallbackTest {
+
+    @Test
+    public void verseOnlyAnswerIsDetected() {
+        assertTrue("positive control: quoted and cited verses only",
+                OnDeviceAi.isVerseOnly("\"For God so loved the world.\" (King James Version, John 3:16)"));
+    }
+
+    @Test
+    public void proseAnswerIsNotVerseOnly() {
+        assertFalse("negative control: a sentence of the answer's own prose",
+                OnDeviceAi.isVerseOnly("A wise person listens to counsel before acting on any plan that affects others."));
+    }
+
+    @Test
+    public void lowMemoryFallbackReturnsVerifiedKjvHitsWithTheScriptureLead() {
+        Context context = ApplicationProvider.getApplicationContext();
+        String reply = OnDeviceAi.verifiedVerseReply(context, "tares");
+        assertNotNull("positive control: the KJV holds verses with the word", reply);
+        assertTrue("the reply carries the scripture-only wording, not a model label",
+                reply.startsWith("I don't have a fully checked explanation of this yet"));
+        assertTrue("the matching Matthew 13 verses are listed", reply.contains("Matthew 13:"));
+    }
+
+    @Test
+    public void lowMemoryFallbackStaysSilentWhenNoSourceMatches() {
+        Context context = ApplicationProvider.getApplicationContext();
+        assertNull("negative control: nothing supports the word, so there is no verse reply",
+                OnDeviceAi.verifiedVerseReply(context, "zzqxvkw"));
+    }
+}

@@ -113,6 +113,8 @@ public final class SearchOverviewBuilder {
         // How many of the query's words each verse matches (a word counts once per verse).
         Map<Long, Integer> termsMatched = new HashMap<>();
         Map<Long, String> kjvText = new HashMap<>();
+        // Verses where a search word appears in the KJV text; the rest of termsMatched are gloss-only matches.
+        Set<Long> kjvKeys = new HashSet<>();
         List<SearchOverview.RootNote> roots = new ArrayList<>();
 
         for (String term : terms) {
@@ -120,6 +122,7 @@ public final class SearchOverviewBuilder {
             for (VerseHit hit : sources.keywordVerses(term)) {
                 long key = key(hit.bookNumber, hit.chapter, hit.verse);
                 keys.add(key);
+                kjvKeys.add(key);
                 if (hit.text != null && !hit.text.trim().isEmpty()) {
                     kjvText.putIfAbsent(key, hit.text.trim());
                 }
@@ -192,7 +195,8 @@ public final class SearchOverviewBuilder {
             }
         }
 
-        return new SearchOverview(terms, roots, cited, termsMatched.size());
+        int total = termsMatched.size();
+        return new SearchOverview(terms, roots, cited, total, kjvKeys.size(), total - kjvKeys.size());
     }
 
     /** A verse in one ranking tier, with its KJV text. */

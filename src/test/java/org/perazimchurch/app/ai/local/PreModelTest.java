@@ -6,8 +6,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.zip.GZIPInputStream;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.perazimchurch.app.ai.library.KjvVerseText;
@@ -68,8 +71,10 @@ public class PreModelTest {
     @Test
     public void validVerseMissingFromTheOfflineFileIsNotInvented() throws Exception {
         // An empty verse file stands in for a KJV that does not hold the verse: the reference is valid, the text is not there.
-        KjvVerseText empty = KjvVerseText.fromFiles(new File("src/test/resources/empty-kjv.tsv.gz"),
-                new File("src/main/assets/bible/kjv_manifest.json"));
+        KjvVerseText empty;
+        try (InputStream input = new GZIPInputStream(new FileInputStream("src/test/resources/empty-kjv.tsv.gz"))) {
+            empty = KjvVerseText.fromTsv(input, read("src/main/assets/bible/kjv_manifest.json"));
+        }
         PreModel.Decision d = PreModel.verseDecision(table, empty, "What does 1 Corinthians 13:4 mean?");
         assertNotNull(d);
         assertEquals("routed:verse-not-in-offline-text", d.status);
@@ -78,10 +83,37 @@ public class PreModelTest {
 
     @Test
     public void bundledRomansVerseIsQuotedVerbatim() {
-        PreModel.Decision d = PreModel.verseDecision(table, verses, "What does Romans 8:28 mean?");
+        PreModel.Decision d = PreModel.verseDecision(table, verses, "Quote Romans 8:28");
         assertNotNull(d);
         assertEquals("routed:verse-kjv", d.status);
         assertTrue(d.answer.contains("all things work together for good to them that love God"));
+    }
+
+    @Test
+    public void passageMeaningRequestUsesTheGuidedReasoningPathInsteadOfQuoteOnly() {
+        assertNull(PreModel.verseDecision(table, verses, "What does Matthew 5:17 mean?"));
+        assertNull(PreModel.verseDecision(table, verses, "Explain John 3:16 in context."));
+        assertTrue(PreModel.isExplicitPassageInterpretation("How should I understand Jesus saying 'I thirst' in John 19:28?"));
+        assertTrue(PreModel.generalFaithQuestion("Kwa nini Wakristo wengine hawakubaliani kuhusu ubatizo?"));
+        PreModel.Decision quote = PreModel.verseDecision(table, verses, "Read John 3:16");
+        assertNotNull(quote);
+        assertEquals("routed:verse-kjv", quote.status);
+    }
+
+    @Test
+    public void passageComparisonsContinueToGroundedReasoningForBothReferences() {
+        String question = "Compare Jesus' use of Deuteronomy 8:3 with the tempter's challenge in Matthew 4:3-4.";
+        assertTrue(PreModel.isExplicitPassageInterpretation(question));
+        assertNull(PreModel.verseDecision(table, verses, question));
+    }
+
+    @Test
+    public void longPassageInterpretationUsesBoundedEvidenceButLongQuoteStillStops() {
+        assertNull(PreModel.verseDecision(table, verses,
+                "Explain how James 2:14-26 and Ephesians 2:8-10 each speak about faith and works."));
+        PreModel.Decision quote = PreModel.verseDecision(table, verses, "Quote Romans 8:1-30");
+        assertNotNull(quote);
+        assertEquals("routed:verse-range-too-long", quote.status);
     }
 
     @Test
@@ -104,5 +136,11 @@ public class PreModelTest {
         assertEquals("routed:verse-kjv", d.status);
         assertTrue(d.answer.startsWith("I can't quote that translation here."));
         assertTrue(d.answer.contains("In the beginning God created the heaven and the earth."));
+
+        PreModel.Decision nasb = PreModel.verseDecision(table, verses, "Quote the NASB text of Genesis 1:1 exactly.");
+        assertNotNull(nasb);
+        assertEquals("routed:verse-kjv", nasb.status);
+        assertTrue(nasb.answer.startsWith("I can't quote that translation here."));
+        assertTrue(nasb.answer.contains("In the beginning God created the heaven and the earth."));
     }
 }

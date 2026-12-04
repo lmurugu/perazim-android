@@ -165,4 +165,22 @@ public class GovernedSelectionTest {
                 "zebra quantum", 3);
         assertEquals(0, out.length());
     }
+
+    @Test public void overlapRequiresWholeNormalizedWords() {
+        assertEquals("faith must not match the longer word faithful", 0,
+                GovernedEvidence.overlap("A faithful witness", "What does faith mean?"));
+        assertEquals("common plural forms should match their singular source term", 1,
+                GovernedEvidence.overlap("The prayer was heard", "What do prayers teach?"));
+        assertEquals("exact topic terms still match", 1,
+                GovernedEvidence.overlap("The Bible speaks of faith", "Tell me about faith."));
+    }
+
+    @Test public void substringOnlyMatchCannotBecomeApprovedEvidence() throws Exception {
+        String text = "The church praised a faithful witness.";
+        JSONArray out = GovernedEvidence.select(
+                docs(document("syn-faithful", text)), new HashSet<String>(),
+                manifest(governance("syn-faithful", SourceGovernance.CATEGORY_CHURCH_APPROVED, text)),
+                "What does faith mean?", 3);
+        assertEquals(0, out.length());
+    }
 }
