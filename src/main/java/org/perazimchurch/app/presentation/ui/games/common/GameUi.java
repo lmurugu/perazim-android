@@ -207,11 +207,16 @@ public final class GameUi implements GameChrome.Host {
 
     /** Adds a full-width button to the current page. Primary buttons use the orange brand fill. */
     @Override public Button button(String label, boolean primary) {
+        return button(page, label, primary);
+    }
+
+    /** A button added to the given container instead of the page, for choices inside a panel. */
+    public Button button(LinearLayout parent, String label, boolean primary) {
         Button view = new Button(activity);
         styleButton(view, label, primary);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(10);
-        page.addView(view, params);
+        parent.addView(view, params);
         GameFx.attachPress(view);
         return view;
     }
