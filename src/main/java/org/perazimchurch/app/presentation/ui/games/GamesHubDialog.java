@@ -34,6 +34,8 @@ import org.json.JSONObject;
 import androidx.annotation.NonNull;
 import org.perazimchurch.app.domain.games.AnswerTileStates;
 import org.perazimchurch.app.domain.games.BibleGames;
+import org.perazimchurch.app.domain.games.ContinueRule;
+import org.perazimchurch.app.domain.games.DailyVerse;
 import org.perazimchurch.app.domain.games.engine.GameDefinition;
 import org.perazimchurch.app.domain.games.engine.GameSession;
 import org.perazimchurch.app.presentation.ui.games.common.GameCatalog;
@@ -290,6 +292,33 @@ public final class GamesHubDialog extends Dialog {
         openRow = null;
         screen("Bible Games", "Learn, remember and play offline.", false);
         statsBar();
+        continueCard();
+        todayCard();
+        button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
+        leaderboardCard();
+        flushStars();
+        gameGroup("Knowledge", "bible_quiz", "who_am_i", "ladder_of_faith", "old_or_new", "who_said_it", "fill_the_gap");
+        gameGroup("Words & memory", "verse_builder", "word_search", "memory_match", "vine_words");
+        gameGroup("Story & adventure", "story_timeline", "road_to_jerusalem", "lamp_slide", "story_mosaic");
+        text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
+    }
+
+    // ---- Home: Continue and Today come first. Every game is still listed below in its group. ----
+
+    /** Campaign games in hub order for Continue. Vine Words, Lamp Slide and Story Mosaic open from their own screens. */
+    private static final List<String> CONTINUE_ORDER = Arrays.asList("bible_quiz", "who_am_i", "ladder_of_faith",
+            "old_or_new", "who_said_it", "fill_the_gap", "verse_builder", "word_search", "memory_match",
+            "story_timeline", "road_to_jerusalem");
+
+    private ContinueRule.Progress progressOnThisPhone() {
+        return new ContinueRule.Progress() {
+            @Override public int levelCount(String id) { return game(id).levelCount(); }
+            @Override public int unlockedLevel(String id) { return GameResults.unlockedLevel(scores, scorePrefix + id); }
+            @Override public boolean cleared(String id, int level) { return GameResults.isCleared(scores, scorePrefix + id, level); }
+        };
+    }
+
+    private void continueCard() {
         LinearLayout feature = ui.panel();
         ImageView art = new ImageView(activity);
         art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
@@ -298,18 +327,95 @@ public final class GamesHubDialog extends Dialog {
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         feature.addView(art, new LinearLayout.LayoutParams(-1, dp(104)));
-        addText(feature, "Quick play", 12, true);
-        Button quick = new Button(activity);
-        styleButton(quick, "Bible Quiz · Choose a level", true);
-        feature.addView(quick, wrapParams(0));
-        quick.setOnClickListener(v -> launchGame("bible_quiz"));
-        button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
-        leaderboardCard();
-        flushStars();
-        gameGroup("Knowledge", "bible_quiz", "who_am_i", "ladder_of_faith", "old_or_new", "who_said_it", "fill_the_gap");
-        gameGroup("Words & memory", "verse_builder", "word_search", "memory_match", "vine_words");
-        gameGroup("Story & adventure", "story_timeline", "road_to_jerusalem", "lamp_slide", "story_mosaic");
-        text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
+        ContinueRule.Target target = ContinueRule.pick(CONTINUE_ORDER,
+                scores.getString(scorePrefix + "lastGame", null), scores.getInt(scorePrefix + "lastLevel", 0),
+                progressOnThisPhone());
+        addText(feature, "Pick up where you left off", 12, true);
+        if (target == null) {
+            addText(feature, "Every open level is cleared. Choose any game below.", 14, false);
+            ui.button(feature, "Bible Quiz · Choose a level", true).setOnClickListener(v -> launchGame("bible_quiz"));
+        } else {
+            addText(feature, game(target.gameId).title() + " · Level " + target.level, 14, false);
+            ui.button(feature, "Continue", true).setOnClickListener(v -> playLevel(target.gameId, target.level));
+        }
+    }
+
+    private void todayCard() {
+        String date = org.perazimchurch.app.data.local.preference.GamificationStore.getTodayDateNairobi();
+        int stars = scores.getInt(dailyStarsKey(date), -1);
+        int days = scores.getInt(scorePrefix + "dailyDays", 0);
+        LinearLayout today = ui.panel();
+        addText(today, "Today's verse", 12, true);
+        addText(today, stars < 0
+                ? "One short verse puzzle, offline. It does not change your streak, XP, Grace points or the leaderboard."
+                : "Done today " + GameResults.starLine(stars) + " · " + days + (days == 1 ? " day" : " days") + " completed.",
+                14, false);
+        ui.button(today, stars < 0 ? "Play today's verse" : "Play again", stars < 0)
+                .setOnClickListener(v -> todaysVerse());
+    }
+
+    /** Today's stars are kept per date on this phone. They never reach the total, the streak or the leaderboard. */
+    private String dailyStarsKey(String date) { return scorePrefix + "daily." + date; }
+
+    // ---- Today's verse: one Fill the Gap set a day, offline. Own stars only; no streak, XP, Grace or total stars. ----
+
+    private void todaysVerse() {
+        if (!activeOwner()) return;
+        String date = org.perazimchurch.app.data.local.preference.GamificationStore.getTodayDateNairobi();
+        GameAudio.get(activity).startRound("fill_the_gap");
+        FillTheGap game = new FillTheGap(GameBanks.verses(activity, Levels.band(1)), DailyVerse.seed(date));
+        renderTodaysVerse(game, date, null);
+    }
+
+    private void renderTodaysVerse(FillTheGap game, String date, String feedback) {
+        screen("Today's verse", "Choose the missing word. One verse set a day, offline.", true);
+        if (game.finished()) {
+            finishTodaysVerse(game, date);
+            return;
+        }
+        FillTheGap.Question question = game.current();
+        text("Verse " + game.position() + " of " + game.size() + " · Score " + game.score(), 12, false);
+        ui.progress(game.position(), game.size(), "Today's progress");
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(14), dp(14));
+        card.setBackground(shape(PerazimTheme.COLOR_SURFACE));
+        addText(card, question.before + "_____" + question.after, 18, true);
+        page.addView(card, wrapParams(12));
+        if (feedback != null) text(feedback, 13, false);
+        pauseButton(() -> renderTodaysVerse(game, date, feedback));
+        List<Button> tiles = new ArrayList<>();
+        for (String choice : question.choices) {
+            Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
+            option.setOnClickListener(v -> {
+                if (!activeOwner()) return;
+                boolean right = game.answer(choice);
+                FillTheGap.Question answered = game.lastQuestion();
+                String line = (right ? "Correct. " : "Not quite. The word was " + answered.answer + ". ")
+                        + answered.reference + ".";
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderTodaysVerse(game, date, line));
+            });
+        }
+        addHelpTip("Read the verse with each choice in mind. Listen for the one you remember.");
+    }
+
+    private void finishTodaysVerse(FillTheGap game, String date) {
+        int stars = roundStars(game.score(), game.size());
+        String key = dailyStarsKey(date);
+        boolean firstToday = !scores.contains(key);
+        scores.edit().putInt(key, Math.max(scores.getInt(key, 0), stars))
+                .putInt(scorePrefix + "dailyDays", scores.getInt(scorePrefix + "dailyDays", 0) + (firstToday ? 1 : 0))
+                .apply();
+        screen("Today's verse", "Daily verse · Result saved on this phone", true);
+        text(GameResults.starLine(stars), 28, true);
+        text(game.score() + " / " + game.size() + " correct", 17, true);
+        text("Today's stars stay on this phone. They do not add to your total or the leaderboard.", 14, false);
+        button("Play again", false).setOnClickListener(v -> todaysVerse());
+        button("Back to Games", true).setOnClickListener(v -> hub());
     }
 
     private void gameGroup(String name, String... ids) {
@@ -376,6 +482,7 @@ public final class GamesHubDialog extends Dialog {
         seed = Levels.seed(level);
         if ("ladder_of_faith".equals(id) || "road_to_jerusalem".equals(id)) seed = System.nanoTime();
         recordPlay();
+        scores.edit().putString(scorePrefix + "lastGame", id).putInt(scorePrefix + "lastLevel", level).apply();
         GameAudio.get(activity).startRound(id);
         switch (id) {
             case "bible_quiz": startMode(Mode.QUIZ); break;
