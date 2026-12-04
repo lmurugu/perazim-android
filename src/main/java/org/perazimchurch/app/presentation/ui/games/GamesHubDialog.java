@@ -322,7 +322,7 @@ public final class GamesHubDialog extends Dialog {
 
     private void continueCard() {
         LinearLayout feature = new LinearLayout(activity);
-        feature.setOrientation(LinearLayout.VERTICAL);
+        feature.setOrientation(LinearLayout.HORIZONTAL);
         feature.setGravity(Gravity.CENTER_VERTICAL);
         feature.setPadding(dp(12), dp(12), dp(12), dp(12));
         GradientDrawable featureFill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
@@ -337,17 +337,16 @@ public final class GamesHubDialog extends Dialog {
         ImageView art = new ImageView(activity);
         int artId = target == null ? org.perazimchurch.app.R.drawable.game_art_quiz : game(target.gameId).iconResource();
         art.setImageResource(artId);
-        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        art.setBackground(artBackdrop());
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams artParams = new LinearLayout.LayoutParams(-1, dp(118));
-        artParams.bottomMargin = dp(10);
-        feature.addView(art, artParams);
+        feature.addView(art, new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout copy = new LinearLayout(activity);
         copy.setOrientation(LinearLayout.VERTICAL);
         copy.setGravity(Gravity.CENTER_VERTICAL);
-        feature.addView(copy, new LinearLayout.LayoutParams(-1, -2));
+        copy.setPadding(dp(12), 0, 0, 0);
+        feature.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
         copy.addView(pickerText("PICK UP WHERE YOU LEFT OFF", 10, true, PerazimTheme.COLOR_SUCCESS));
         if (target == null) {
             copy.addView(pickerText("Start a new challenge", 14, true, PerazimTheme.COLOR_TEXT_PRIMARY));
@@ -989,7 +988,7 @@ public final class GamesHubDialog extends Dialog {
         body.addView(name);
         TextView type = pickerText(family, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
         body.addView(type);
-        TextView saved = pickerText(progress, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
+        TextView saved = pickerText(progress, 8, false, PerazimTheme.COLOR_TEXT_SECONDARY);
         saved.setSingleLine(true);
         saved.setEllipsize(android.text.TextUtils.TruncateAt.END);
         body.addView(saved);
@@ -2158,7 +2157,6 @@ public final class GamesHubDialog extends Dialog {
         Card card = round.current();
         screen(modeTitle(), stage() + "\nQuestion " + round.position() + " of " + round.size() + " · Score " + round.score(), true);
         ui.progress(round.position(), round.size(), "Question progress");
-        if (mode == Mode.QUIZ) quizBanner();
         questionCard(mode == Mode.VERSE_ORDER ? card.reference : modeTitle(), card.prompt);
         Button hint = button("Show a hint", false);
         if (mode == Mode.WHO_AM_I && band(campaignLevel) == 2) hint.setVisibility(View.GONE);
@@ -2329,27 +2327,6 @@ public final class GamesHubDialog extends Dialog {
             quizChosen = null;
             if (round.next()) question();
         });
-    }
-
-    /** Dark purple backdrop for game art. The art is fitted whole, so nothing at the top or bottom is cropped away. */
-    private GradientDrawable artBackdrop() {
-        GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] {Color.parseColor("#4A1763"), Color.parseColor("#2A0F33"), Color.parseColor("#7A3513")});
-        backdrop.setCornerRadius(dp(16));
-        return backdrop;
-    }
-
-    /** Bible Quiz: the game art above the question. */
-    private void quizBanner() {
-        ImageView art = new ImageView(activity);
-        art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
-        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        art.setBackground(artBackdrop());
-        art.setClipToOutline(true);
-        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(118));
-        params.bottomMargin = dp(12);
-        page.addView(art, params);
     }
 
     /** After a result: the owner's page of levels, with cleared levels ticked and the next level marked. */
