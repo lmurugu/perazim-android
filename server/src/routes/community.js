@@ -6,28 +6,36 @@ const crypto = require('crypto');
 const { query, withTransaction, isPostgresActive } = require('../db');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { validateAndSanitizeImage } = require('../utils/mediaValidator');
+const groupRules = require('../community/groupPermissions');
 
 const UPLOADS_DIR = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
+// Group checks. The rules live in ../community/groupPermissions.js (approved matrix).
 // Group contents and rosters are private to current members (or the church admin).
 async function canAccessGroup(user, groupId) {
-  if (!user) return false;
-  const result = await query(`SELECT g.id FROM community_groups g
-    WHERE g.id = $1 AND g.is_active = TRUE AND
-    ($2 = 'ADMIN' OR g.created_by = $3 OR EXISTS
-      (SELECT 1 FROM group_memberships m WHERE m.group_id = g.id AND m.user_id = $3))`,
-    [groupId, user.role, user.id]);
-  return result.rows.length > 0;
+  const access = await groupRules.loadAccess(user, groupId);
+  return Boolean(access) && groupRules.can.seeGroup(access);
 }
+// Membership, offices and settings: the chair or leader, and the church admin.
 async function canManageGroup(user, groupId) {
-  const result = await query(`SELECT id FROM community_groups
-    WHERE id = $1 AND is_active = TRUE AND (created_by = $2 OR $3 = 'ADMIN')`,
-    [groupId, user.id, user.role]);
-  return result.rows.length > 0;
+  const access = await groupRules.loadAccess(user, groupId);
+  return Boolean(access) && groupRules.can.lead(access);
 }
+// Moderators (see MODERATOR_OFFICES) and the church admin may delete posts and comments.
+async function canModerateGroup(user, groupId) {
+  const access = await groupRules.loadAccess(user, groupId);
+  return Boolean(access) && groupRules.can.moderate(access);
+}
+// Ungrouped posts can be moderated by the church admin only.
+async function canModeratePost(user, post) {
+  if (!user) return false;
+  if (!post.group_id) return groupRules.isChurchAdmin(user);
+  return canModerateGroup(user, post.group_id);
+}
+
 async function canAccessPost(user, postId) {
   const result = await query('SELECT group_id FROM community_posts WHERE id = $1', [postId]);
   if (!result.rows.length) return false;
@@ -100,6 +108,20 @@ async function ensureSeedData() {
       );
       console.log("✅ Seeded default owner-managed groups");
     }
+
+    // Official fellowships and departments. Youth Fellowship is held back from the pilot until
+    // safeguarding and consent are settled (docs/community/GROUP_ROLES_AND_PERMISSIONS.md).
+    await query(
+      "INSERT INTO community_groups (id, name, description, created_by, is_active, created_at, group_type) VALUES " +
+      "  ('group_fellowship_ladies', 'Ladies Fellowship', 'Official fellowship of the church.', $1, TRUE, $2, 'FELLOWSHIP'), " +
+      "  ('group_fellowship_men', 'Men''s Fellowship', 'Official fellowship of the church.', $1, TRUE, $2, 'FELLOWSHIP'), " +
+      "  ('group_department_hospitality', 'Hospitality', 'Official department of the church.', $1, TRUE, $2, 'DEPARTMENT'), " +
+      "  ('group_department_sunday_school', 'Sunday School', 'Official department of the church.', $1, TRUE, $2, 'DEPARTMENT'), " +
+      "  ('group_department_ushering', 'Ushering and Protocol', 'Official department of the church.', $1, TRUE, $2, 'DEPARTMENT'), " +
+      "  ('group_department_choir', 'Choir', 'Official department of the church.', $1, TRUE, $2, 'DEPARTMENT') " +
+      "ON CONFLICT (id) DO NOTHING",
+      [creatorId, Date.now()]
+    );
 
     const today = getNairobiDateString();
     const chalRes = await query("SELECT COUNT(*) FROM daily_challenges WHERE date = $1", [today]);
@@ -341,6 +363,11 @@ router.get('/posts', optionalAuth, async (req, res) => {
       params.push(currentUserId);
     }
 
+    if (currentUserId) {
+      conditions.push(`NOT EXISTS (SELECT 1 FROM user_post_hides h WHERE h.post_id = p.id AND h.user_id = $${userParamIndices[0]})`);
+      conditions.push(`NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $${userParamIndices[0]} AND b.blocked_id = p.author_id)`);
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     params.push(parsedLimit + 1);
     const limitParamIndex = paramIndex++;
@@ -397,9 +424,10 @@ router.post('/posts', requireAuth, async (req, res) => {
     }
 
     if (groupId) {
-      const memberCheck = await query('SELECT 1 FROM group_memberships WHERE group_id = $1 AND user_id = $2', [groupId, req.user.id]);
-      if (memberCheck.rows.length === 0 && (req.user.role !== 'ADMIN')) {
-        return res.status(403).json({ error: 'You must be a member of this group to post.' });
+      const access = await groupRules.loadAccess(req.user, groupId);
+      if (!access) return res.status(404).json({ error: 'Group not found' });
+      if (!groupRules.can.post(access)) {
+        return res.status(403).json({ error: access.isMember ? 'Only the group leaders can post here.' : 'You must be a member of this group to post.' });
       }
     }
 
@@ -498,17 +526,55 @@ router.delete('/posts/:id', requireAuth, async (req, res) => {
     }
 
     const post = postRes.rows[0];
-    if (post.author_id !== req.user.id && (req.user.role !== 'ADMIN')) {
+    const moderator = await canModeratePost(req.user, post);
+    if (post.author_id !== req.user.id && !moderator) {
       return res.status(403).json({ error: 'Unauthorized to delete this post' });
     }
 
     await query('DELETE FROM community_posts WHERE id = $1', [id]);
     await query('DELETE FROM prayers WHERE id = $1', [id]);
+    if (post.group_id && post.author_id !== req.user.id) {
+      await groupRules.audit(query, { groupId: post.group_id, actorId: req.user.id, action: 'POST_DELETED', targetType: 'POST', targetId: id });
+    }
 
     res.json({ success: true, message: 'Post deleted successfully' });
   } catch (err) {
     console.error('Error deleting post');
     res.status(500).json({ error: 'Failed to delete post' });
+  }
+});
+
+// DELETE /api/community/posts/:id/comments/:commentId
+// The comment's author, a moderator of the post's group, or the church admin.
+router.delete('/posts/:id/comments/:commentId', requireAuth, async (req, res) => {
+  try {
+    const { id, commentId } = req.params;
+    const postRes = await query('SELECT id, author_id, group_id FROM community_posts WHERE id = $1', [id]);
+    if (!postRes.rows.length) return res.status(404).json({ error: 'Post not found' });
+    const commentRes = await query('SELECT id, author_id FROM post_comments WHERE id = $1 AND post_id = $2', [commentId, id]);
+    if (!commentRes.rows.length) return res.status(404).json({ error: 'Comment not found' });
+    const comment = commentRes.rows[0];
+    const isAuthor = comment.author_id === req.user.id;
+    if (!isAuthor && !await canModeratePost(req.user, postRes.rows[0])) {
+      return res.status(403).json({ error: 'Unauthorized to delete this comment' });
+    }
+    await withTransaction(async (client) => {
+      await client.query('DELETE FROM post_comments WHERE id = $1', [commentId]);
+      await client.query('UPDATE community_posts SET comment_count = GREATEST(comment_count - 1, 0) WHERE id = $1', [id]);
+      if (!isAuthor && postRes.rows[0].group_id) {
+        await groupRules.audit((text, params) => client.query(text, params), {
+          groupId: postRes.rows[0].group_id,
+          actorId: req.user.id,
+          action: 'COMMENT_DELETED',
+          targetType: 'COMMENT',
+          targetId: commentId,
+        });
+      }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting comment');
+    res.status(500).json({ error: 'Failed to delete comment' });
   }
 });
 
@@ -561,8 +627,9 @@ router.get('/posts/:id/comments', optionalAuth, async (req, res) => {
        FROM post_comments c
        LEFT JOIN users u ON c.author_id = u.id
        WHERE c.post_id = $1
+         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2 AND b.blocked_id = c.author_id)
        ORDER BY c.created_at ASC`,
-      [id]
+      [id, req.user ? req.user.id : '']
     );
 
     res.json({ comments: result.rows });
@@ -583,12 +650,20 @@ router.post('/posts/:id/comments', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Comment content cannot be empty' });
     }
 
-    const postCheck = await query('SELECT author_id, title FROM community_posts WHERE id = $1', [id]);
+    const postCheck = await query('SELECT author_id, title, group_id FROM community_posts WHERE id = $1', [id]);
     if (postCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Post not found' });
     }
 
     const post = postCheck.rows[0];
+    if (post.group_id) {
+      const access = await groupRules.loadAccess(req.user, post.group_id);
+      if (!access || !groupRules.can.comment(access)) {
+        return res.status(403).json({ error: 'Comments in this group are limited to its leaders.' });
+      }
+    }
+    const blockedAuthor = await query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.user.id, post.author_id]);
+    if (blockedAuthor.rows.length) return res.status(404).json({ error: 'Post unavailable' });
     const commentId = suppliedId || `comm_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const previous = await query('SELECT * FROM post_comments WHERE id = $1', [commentId]);
     if (previous.rows.length) {
@@ -639,43 +714,60 @@ router.post('/posts/:id/comments', requireAuth, async (req, res) => {
 // 2. OWNER-MANAGED GROUPS
 // ============================================================================
 
-// GET /api/community/groups
+// GET /api/community/groups: groups the caller belongs to (the church admin sees all).
 router.get('/groups', requireAuth, async (req, res) => {
   await ensureSeedData();
   try {
     const result = await query(
       `SELECT g.id, g.name, g.description, g.created_by, g.is_active, g.created_at,
+              g.group_type, g.post_policy, g.comment_policy,
               (SELECT COUNT(*) FROM group_memberships gm WHERE gm.group_id = g.id) AS member_count,
-              (EXISTS (SELECT 1 FROM group_memberships gm WHERE gm.group_id = g.id AND gm.user_id = $1)) AS is_member
+              (EXISTS (SELECT 1 FROM group_memberships gm WHERE gm.group_id = g.id AND gm.user_id = $1)) AS is_member,
+              COALESCE(
+                (SELECT gm.role FROM group_memberships gm WHERE gm.group_id = g.id AND gm.user_id = $1),
+                CASE WHEN g.group_type = 'PRIVATE' AND g.created_by = $1 THEN 'LEADER' END
+              ) AS my_role
        FROM community_groups g
-       WHERE g.is_active = TRUE AND ($2 = 'ADMIN' OR g.created_by = $1 OR EXISTS
+       WHERE g.is_active = TRUE AND ($2 = 'ADMIN' OR (g.group_type = 'PRIVATE' AND g.created_by = $1) OR EXISTS
          (SELECT 1 FROM group_memberships x WHERE x.group_id = g.id AND x.user_id = $1))
        ORDER BY g.created_at ASC`,
       [req.user.id, req.user.role]
     );
-
-    res.json({ groups: result.rows });
+    res.json({ groups: result.rows, viewer_is_admin: groupRules.isChurchAdmin(req.user) });
   } catch (err) {
     console.error('Error fetching groups');
     res.status(500).json({ error: 'Failed to fetch groups' });
   }
 });
 
-// GET /api/community/groups/:id/members
+// GET /api/community/discover: official groups for signed-in members. Name, description and type only (D5).
+router.get('/discover', requireAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT id, name, description, group_type FROM community_groups
+       WHERE is_active = TRUE AND group_type IN ('FELLOWSHIP', 'DEPARTMENT')
+       ORDER BY group_type, name`
+    );
+    res.json({ groups: result.rows });
+  } catch (err) {
+    console.error('Error loading discover');
+    res.status(500).json({ error: 'Failed to load groups' });
+  }
+});
+
+// GET /api/community/groups/:id/members: the roster, for members and the church admin only.
 router.get('/groups/:id/members', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     if (!await canAccessGroup(req.user, id)) return res.status(403).json({ error: 'This group is private' });
     const result = await query(
-      `SELECT gm.group_id, gm.user_id, gm.role, gm.joined_at,
-              u.name, u.avatar_url
+      `SELECT gm.group_id, gm.user_id, gm.role, gm.joined_at, u.name, u.avatar_url
        FROM group_memberships gm
        JOIN users u ON gm.user_id = u.id
        WHERE gm.group_id = $1
        ORDER BY gm.joined_at ASC`,
       [id]
     );
-
     res.json({ members: result.rows });
   } catch (err) {
     console.error('Error fetching group members');
@@ -683,12 +775,41 @@ router.get('/groups/:id/members', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/community/groups (Admin only)
+// Gives an office inside a transaction. Fellowship and department offices are unique,
+// so the previous holder becomes a plain member (the handover case).
+async function assignOffice(client, { group, actorId, userId, role }) {
+  const exec = (text, params) => client.query(text, params);
+  const now = Date.now();
+  const previous = await client.query(
+    'SELECT user_id FROM group_memberships WHERE group_id = $1 AND role = $2 AND user_id <> $3',
+    [group.id, role, userId]
+  );
+  for (const row of previous.rows) {
+    await client.query(
+      `UPDATE group_memberships SET role = 'MEMBER', assigned_by = $3, role_changed_at = $4
+       WHERE group_id = $1 AND user_id = $2`,
+      [group.id, row.user_id, actorId, now]
+    );
+    await groupRules.audit(exec, { groupId: group.id, actorId, action: 'OFFICE_REMOVED', targetType: 'USER', targetId: row.user_id, detail: `was ${role}, replaced` });
+  }
+  await client.query(
+    `UPDATE group_memberships SET role = $3, assigned_by = $4, role_changed_at = $5
+     WHERE group_id = $1 AND user_id = $2`,
+    [group.id, userId, role, actorId, now]
+  );
+  await groupRules.audit(exec, { groupId: group.id, actorId, action: 'OFFICE_ASSIGNED', targetType: 'USER', targetId: userId, detail: role });
+}
+
+// POST /api/community/groups { name, description?, groupType?, id? }
+// Any member may create a private group. Fellowships and departments are church-admin only.
 router.post('/groups', requireAuth, async (req, res) => {
   try {
     const { id, name, description = '' } = req.body;
-    if (!name || !name.trim()) {
-      return res.status(400).json({ error: 'Group name is required' });
+    const groupType = req.body.groupType || 'PRIVATE';
+    if (!name || !name.trim()) return res.status(400).json({ error: 'Group name is required' });
+    if (!groupRules.GROUP_TYPES.includes(groupType)) return res.status(400).json({ error: 'Choose a valid group type' });
+    if (groupRules.OFFICIAL_TYPES.includes(groupType) && !groupRules.isChurchAdmin(req.user)) {
+      return res.status(403).json({ error: 'Only the church administrator can create fellowships and departments' });
     }
 
     const groupId = id || `group_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
@@ -696,17 +817,19 @@ router.post('/groups', requireAuth, async (req, res) => {
 
     const group = await withTransaction(async (client) => {
       const groupRes = await client.query(
-        `INSERT INTO community_groups (id, name, description, created_by, is_active, created_at)
-         VALUES ($1, $2, $3, $4, TRUE, $5)
+        `INSERT INTO community_groups (id, name, description, created_by, is_active, created_at, group_type)
+         VALUES ($1, $2, $3, $4, TRUE, $5, $6)
          RETURNING *`,
-        [groupId, name.trim(), description.trim(), req.user.id, now]
+        [groupId, name.trim(), description.trim(), req.user.id, now, groupType]
       );
-
-      await client.query(
-        `INSERT INTO group_memberships (group_id, user_id, role, joined_at)
-         VALUES ($1, $2, 'LEADER', $3)`,
-        [groupId, req.user.id, now]
-      );
+      if (groupType === 'PRIVATE') {
+        await client.query(
+          `INSERT INTO group_memberships (group_id, user_id, role, joined_at, assigned_by, role_changed_at)
+           VALUES ($1, $2, 'LEADER', $3, $2, $3)`,
+          [groupId, req.user.id, now]
+        );
+      }
+      await groupRules.audit((text, params) => client.query(text, params), { groupId, actorId: req.user.id, action: 'GROUP_CREATED', detail: groupType });
       return groupRes.rows[0];
     });
 
@@ -717,30 +840,211 @@ router.post('/groups', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/community/groups/:id/members (Admin only)
+// POST /api/community/groups/:id/members { userId, role? }
+// Only the chair or leader adds members; the church admin may do so for recovery, and each change
+// is recorded. Adding someone who is already a member never changes their office.
 router.post('/groups/:id/members', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    if (!await canManageGroup(req.user, id)) return res.status(403).json({ error: 'Only this group owner or an administrator can manage members' });
+    const access = await groupRules.loadAccess(req.user, id);
+    if (!access) return res.status(404).json({ error: 'Group not found' });
+    if (!groupRules.can.lead(access)) return res.status(403).json({ error: 'Only the chair or leader can add members' });
     const { userId } = req.body;
-    const role = 'MEMBER';
-
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
+    const role = req.body.role || groupRules.MEMBER;
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!groupRules.isValidRole(access.group.group_type, role)) return res.status(400).json({ error: 'That office does not exist in this group' });
+    if (access.group.group_type === 'PRIVATE' && role !== groupRules.MEMBER) {
+      return res.status(400).json({ error: 'Private groups have one leader, their creator' });
     }
+    if (role !== groupRules.MEMBER) {
+      const leaderExists = await groupRules.hasLeadingHolder(id, access.group.group_type);
+      if (!groupRules.canAssignOffice(access, role, leaderExists)) {
+        return res.status(403).json({ error: 'Only the chair or leader can give this office' });
+      }
+    }
+    const target = await query('SELECT id FROM users WHERE id = $1', [userId]);
+    if (!target.rows.length) return res.status(404).json({ error: 'Member not found' });
 
-    const now = Date.now();
-    await query(
-      `INSERT INTO group_memberships (group_id, user_id, role, joined_at)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (group_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-      [id, userId, role, now]
-    );
+    const outcome = await withTransaction(async (client) => {
+      const inserted = await client.query(
+        `INSERT INTO group_memberships (group_id, user_id, role, joined_at, assigned_by, role_changed_at)
+         VALUES ($1, $2, 'MEMBER', $3, $4, $3)
+         ON CONFLICT (group_id, user_id) DO NOTHING
+         RETURNING role`,
+        [id, userId, Date.now(), req.user.id]
+      );
+      if (!inserted.rows.length) return 'existing';
+      await groupRules.audit((text, params) => client.query(text, params), { groupId: id, actorId: req.user.id, action: 'MEMBER_ADDED', targetType: 'USER', targetId: userId });
+      if (role !== groupRules.MEMBER) await assignOffice(client, { group: access.group, actorId: req.user.id, userId, role });
+      return 'added';
+    });
 
-    res.json({ success: true, message: 'Member added to group successfully' });
+    if (outcome === 'existing') {
+      if (role !== groupRules.MEMBER) return res.status(409).json({ error: 'Already a member. Use the office control to change their office.' });
+      return res.json({ success: true, added: false, message: 'Already a member of this group' });
+    }
+    res.json({ success: true, added: true, message: 'Member added to group successfully' });
   } catch (err) {
     console.error('Error adding member to group');
     res.status(500).json({ error: 'Failed to add member to group' });
+  }
+});
+
+// PUT /api/community/groups/:id/members/:userId/role { role }
+// The chair or leader assigns offices. The church admin may make only the first chair or leader.
+router.put('/groups/:id/members/:userId/role', requireAuth, async (req, res) => {
+  try {
+    const { id, userId } = req.params;
+    const access = await groupRules.loadAccess(req.user, id);
+    if (!access) return res.status(404).json({ error: 'Group not found' });
+    const { group } = access;
+    const role = req.body.role;
+    if (group.group_type === 'PRIVATE') return res.status(400).json({ error: 'Private groups have one leader, their creator' });
+    if (!groupRules.isValidRole(group.group_type, role)) return res.status(400).json({ error: 'That office does not exist in this group' });
+
+    const current = await query('SELECT role FROM group_memberships WHERE group_id = $1 AND user_id = $2', [id, userId]);
+    if (!current.rows.length) return res.status(404).json({ error: 'Member not found in this group' });
+    const previousRole = current.rows[0].role;
+    const leading = groupRules.LEADING_OFFICE[group.group_type];
+    const leaderExists = await groupRules.hasLeadingHolder(id, group.group_type);
+    if (!groupRules.canAssignOffice(access, role, leaderExists)) {
+      return res.status(403).json({ error: 'Only the chair or leader can change offices' });
+    }
+    if (previousRole === leading && role !== leading) {
+      return res.status(409).json({ error: 'Name another chair or leader first, so this office is never empty' });
+    }
+    if (previousRole === role) return res.json({ success: true, role });
+
+    await withTransaction(async (client) => {
+      if (role === groupRules.MEMBER) {
+        await client.query(
+          `UPDATE group_memberships SET role = 'MEMBER', assigned_by = $3, role_changed_at = $4
+           WHERE group_id = $1 AND user_id = $2`,
+          [id, userId, req.user.id, Date.now()]
+        );
+        await groupRules.audit((text, params) => client.query(text, params), { groupId: id, actorId: req.user.id, action: 'OFFICE_REMOVED', targetType: 'USER', targetId: userId, detail: `was ${previousRole}` });
+      } else {
+        await assignOffice(client, { group, actorId: req.user.id, userId, role });
+      }
+    });
+    res.json({ success: true, role });
+  } catch (err) {
+    console.error('Error changing office');
+    res.status(500).json({ error: 'Failed to change office' });
+  }
+});
+
+// PUT /api/community/groups/:id/settings { postPolicy?, commentPolicy?, name?, description? }
+// The chair or leader, and the church admin. The secretary cannot edit (D3).
+router.put('/groups/:id/settings', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const access = await groupRules.loadAccess(req.user, id);
+    if (!access) return res.status(404).json({ error: 'Group not found' });
+    if (!groupRules.can.lead(access)) return res.status(403).json({ error: 'Only the chair or leader can change these settings' });
+    const { group } = access;
+    const body = req.body || {};
+    if (body.postPolicy !== undefined && !groupRules.POLICIES.includes(body.postPolicy)) {
+      return res.status(400).json({ error: 'Posting must be for all members or for admins only' });
+    }
+    if (body.commentPolicy !== undefined && !groupRules.POLICIES.includes(body.commentPolicy)) {
+      return res.status(400).json({ error: 'Commenting must be for all members or for admins only' });
+    }
+    const name = body.name === undefined ? group.name : String(body.name).trim();
+    if (!name || name.length > 128) return res.status(400).json({ error: 'Group name must be 1 to 128 characters' });
+    const description = body.description === undefined ? group.description : String(body.description).trim().slice(0, 2000);
+    const postPolicy = body.postPolicy === undefined ? group.post_policy : body.postPolicy;
+    const commentPolicy = body.commentPolicy === undefined ? group.comment_policy : body.commentPolicy;
+
+    const changes = [];
+    if (name !== group.name) changes.push(`name: ${group.name} -> ${name}`);
+    if (description !== group.description) changes.push('description changed');
+    if (postPolicy !== group.post_policy) changes.push(`posting: ${group.post_policy} -> ${postPolicy}`);
+    if (commentPolicy !== group.comment_policy) changes.push(`comments: ${group.comment_policy} -> ${commentPolicy}`);
+
+    await withTransaction(async (client) => {
+      await client.query(
+        'UPDATE community_groups SET name = $2, description = $3, post_policy = $4, comment_policy = $5 WHERE id = $1',
+        [id, name, description, postPolicy, commentPolicy]
+      );
+      if (changes.length) {
+        await groupRules.audit((text, params) => client.query(text, params), { groupId: id, actorId: req.user.id, action: 'SETTINGS_CHANGED', detail: changes.join('; ') });
+      }
+    });
+    res.json({
+      success: true,
+      group: { id, name, description, group_type: group.group_type, post_policy: postPolicy, comment_policy: commentPolicy },
+    });
+  } catch (err) {
+    console.error('Error saving group settings');
+    res.status(500).json({ error: 'Failed to save settings' });
+  }
+});
+
+// GET /api/community/groups/:id/audit: the group's log, for moderators and the church admin.
+router.get('/groups/:id/audit', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const access = await groupRules.loadAccess(req.user, id);
+    if (!access) return res.status(404).json({ error: 'Group not found' });
+    if (!groupRules.can.moderate(access)) return res.status(403).json({ error: 'Only moderators can read this log' });
+    const result = await query(
+      `SELECT a.id, a.action, a.target_type, a.target_id, a.detail, a.created_at, a.actor_id, u.name AS actor_name
+       FROM group_audit_log a
+       LEFT JOIN users u ON u.id = a.actor_id
+       WHERE a.group_id = $1
+       ORDER BY a.created_at DESC
+       LIMIT 200`,
+      [id]
+    );
+    res.json({ entries: result.rows });
+  } catch (err) {
+    console.error('Error reading group log');
+    res.status(500).json({ error: 'Failed to load the log' });
+  }
+});
+
+// DELETE /api/community/groups/:id/members/:userId
+// A member may leave. Anyone else is removed by the chair or leader (or the church admin).
+// A chair or leader must hand the office over before leaving or being removed.
+router.delete('/groups/:id/members/:userId', requireAuth, async (req, res) => {
+  try {
+    const { id, userId } = req.params;
+    const access = await groupRules.loadAccess(req.user, id);
+    if (!access) return res.status(404).json({ error: 'Group not found' });
+    const { group } = access;
+    const isSelf = userId === req.user.id;
+    if (!isSelf && !groupRules.can.lead(access)) return res.status(403).json({ error: 'Only the chair or leader can remove members' });
+    if (group.group_type === 'PRIVATE' && group.created_by === userId) return res.status(400).json({ error: 'The owner cannot be removed' });
+
+    const current = await query('SELECT role FROM group_memberships WHERE group_id = $1 AND user_id = $2', [id, userId]);
+    if (!current.rows.length) return res.status(404).json({ error: 'Member not found in this group' });
+    const leading = groupRules.LEADING_OFFICE[group.group_type];
+    if (current.rows[0].role === leading) {
+      const others = await query(
+        'SELECT COUNT(*)::int AS n FROM group_memberships WHERE group_id = $1 AND role = $2 AND user_id <> $3',
+        [id, leading, userId]
+      );
+      if (others.rows[0].n === 0) {
+        return res.status(409).json({ error: 'Hand the chair or leader office to another member first' });
+      }
+    }
+
+    await withTransaction(async (client) => {
+      await client.query('DELETE FROM group_memberships WHERE group_id = $1 AND user_id = $2', [id, userId]);
+      await groupRules.audit((text, params) => client.query(text, params), {
+        groupId: id,
+        actorId: req.user.id,
+        action: isSelf ? 'MEMBER_LEFT' : 'MEMBER_REMOVED',
+        targetType: 'USER',
+        targetId: userId,
+        detail: `was ${current.rows[0].role}`,
+      });
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error removing member');
+    res.status(500).json({ error: 'Could not remove member' });
   }
 });
 
@@ -838,6 +1142,8 @@ router.post('/messages', requireAuth, async (req, res) => {
     }
 
     if (receiverId === req.user.id) return res.status(400).json({ error: 'Choose another member' });
+    const blockedPair = await query('SELECT 1 FROM user_blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1) LIMIT 1', [req.user.id, receiverId]);
+    if (blockedPair.rows.length) return res.status(403).json({ error: 'You cannot message this member.' });
     const convId = getConversationId(req.user.id, receiverId);
     const msgId = id || `msg_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const previous = await query('SELECT * FROM messages WHERE id = $1', [msgId]);
@@ -1237,15 +1543,204 @@ router.get('/members', requireAuth, async (req, res) => {
   } catch (error) { res.status(500).json({ error: 'Could not load members' }); }
 });
 
-router.delete('/groups/:id/members/:userId', requireAuth, async (req, res) => {
+// ============================================================================
+// 2b. REPORTS, BLOCKS AND HIDDEN POSTS
+// ============================================================================
+
+const REPORT_TARGETS = ['POST', 'COMMENT', 'MEMBER'];
+
+// POST /api/community/reports { targetType, targetId, reason, groupId? }
+// Reports go to the group's moderators and the church admin. Reporting the same thing twice is a no-op.
+router.post('/reports', requireAuth, async (req, res) => {
   try {
-    if (!await canManageGroup(req.user, req.params.id)) return res.status(403).json({ error: 'Only the group owner can remove members' });
-    const owner = await query('SELECT created_by FROM community_groups WHERE id = $1', [req.params.id]);
-    if (owner.rows[0].created_by === req.params.userId) return res.status(400).json({ error: 'The owner cannot be removed' });
-    await query('DELETE FROM group_memberships WHERE group_id = $1 AND user_id = $2', [req.params.id, req.params.userId]);
-    res.json({ success: true });
-  } catch (error) { res.status(500).json({ error: 'Could not remove member' }); }
+    const { targetType, targetId } = req.body;
+    const reason = String(req.body.reason || '').trim();
+    if (!REPORT_TARGETS.includes(targetType) || !targetId) return res.status(400).json({ error: 'Choose what you are reporting' });
+    if (!reason) return res.status(400).json({ error: 'Tell us briefly why you are reporting this' });
+    if (reason.length > 500) return res.status(400).json({ error: 'Keep the reason under 500 characters' });
+
+    let groupId = null;
+    if (targetType === 'MEMBER') {
+      if (targetId === req.user.id) return res.status(400).json({ error: 'You cannot report yourself' });
+      const member = await query('SELECT id FROM users WHERE id = $1', [targetId]);
+      if (!member.rows.length) return res.status(404).json({ error: 'Member not found' });
+      if (req.body.groupId) {
+        const access = await groupRules.loadAccess(req.user, req.body.groupId);
+        if (!access || !access.isMember) return res.status(403).json({ error: 'You can only report from a group you belong to' });
+        groupId = req.body.groupId;
+      }
+    } else {
+      const found = targetType === 'POST'
+        ? await query('SELECT id AS post_id, group_id FROM community_posts WHERE id = $1', [targetId])
+        : await query(
+          'SELECT c.post_id, p.group_id FROM post_comments c JOIN community_posts p ON p.id = c.post_id WHERE c.id = $1',
+          [targetId]
+        );
+      if (!found.rows.length) return res.status(404).json({ error: 'Not found' });
+      if (!await canAccessPost(req.user, found.rows[0].post_id)) return res.status(404).json({ error: 'Not found' });
+      groupId = found.rows[0].group_id || null;
+    }
+
+    const inserted = await query(
+      `INSERT INTO community_reports (id, reporter_id, target_type, target_id, group_id, reason, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', $7)
+       ON CONFLICT (reporter_id, target_type, target_id) DO NOTHING
+       RETURNING id`,
+      [`report_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`, req.user.id, targetType, targetId, groupId, reason, Date.now()]
+    );
+    res.status(inserted.rows.length ? 201 : 200).json({ success: true, duplicate: inserted.rows.length === 0 });
+  } catch (err) {
+    console.error('Error saving report');
+    res.status(500).json({ error: 'Failed to send report' });
+  }
 });
+
+// GET /api/community/reports: open reports the caller can decide (group moderators and the church admin).
+router.get('/reports', requireAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT r.id, r.target_type, r.target_id, r.group_id, r.reason, r.created_at, r.reporter_id,
+              g.name AS group_name, u.name AS reporter_name,
+              COALESCE(p.content, c.content) AS target_text
+       FROM community_reports r
+       LEFT JOIN community_groups g ON g.id = r.group_id
+       LEFT JOIN users u ON u.id = r.reporter_id
+       LEFT JOIN community_posts p ON r.target_type = 'POST' AND p.id = r.target_id
+       LEFT JOIN post_comments c ON r.target_type = 'COMMENT' AND c.id = r.target_id
+       WHERE r.status = 'OPEN' AND (
+         $1::boolean
+         OR EXISTS (SELECT 1 FROM group_memberships gm
+                    WHERE gm.group_id = r.group_id AND gm.user_id = $2 AND gm.role = ANY($3::text[]))
+         OR EXISTS (SELECT 1 FROM community_groups pg
+                    WHERE pg.id = r.group_id AND pg.group_type = 'PRIVATE' AND pg.created_by = $2)
+       )
+       ORDER BY r.created_at DESC
+       LIMIT 100`,
+      [groupRules.isChurchAdmin(req.user), req.user.id, [...groupRules.MODERATOR_OFFICES]]
+    );
+    res.json({ reports: result.rows });
+  } catch (err) {
+    console.error('Error loading reports');
+    res.status(500).json({ error: 'Failed to load reports' });
+  }
+});
+
+// POST /api/community/reports/:id/resolve { action: 'DISMISS' | 'REMOVE_CONTENT' }
+router.post('/reports/:id/resolve', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const action = req.body.action;
+    if (!['DISMISS', 'REMOVE_CONTENT'].includes(action)) return res.status(400).json({ error: 'Choose dismiss or remove' });
+    const found = await query('SELECT * FROM community_reports WHERE id = $1', [id]);
+    if (!found.rows.length) return res.status(404).json({ error: 'Report not found' });
+    const report = found.rows[0];
+    if (report.status !== 'OPEN') return res.status(409).json({ error: 'This report is already decided' });
+    if (action === 'REMOVE_CONTENT' && report.target_type === 'MEMBER') {
+      return res.status(400).json({ error: 'A member report can only be dismissed here' });
+    }
+    const allowed = groupRules.isChurchAdmin(req.user) || (report.group_id && await canModerateGroup(req.user, report.group_id));
+    if (!allowed) return res.status(403).json({ error: 'Only moderators can decide this report' });
+
+    const newStatus = action === 'REMOVE_CONTENT' ? 'REMOVED' : 'DISMISSED';
+    await withTransaction(async (client) => {
+      if (action === 'REMOVE_CONTENT' && report.target_type === 'POST') {
+        await client.query('DELETE FROM community_posts WHERE id = $1', [report.target_id]);
+        await client.query('DELETE FROM prayers WHERE id = $1', [report.target_id]);
+      }
+      if (action === 'REMOVE_CONTENT' && report.target_type === 'COMMENT') {
+        const removed = await client.query('DELETE FROM post_comments WHERE id = $1 RETURNING post_id', [report.target_id]);
+        if (removed.rows.length) {
+          await client.query('UPDATE community_posts SET comment_count = GREATEST(comment_count - 1, 0) WHERE id = $1', [removed.rows[0].post_id]);
+        }
+      }
+      await client.query(
+        `UPDATE community_reports SET status = $3, resolved_by = $4, resolved_at = $5
+         WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'`,
+        [report.target_type, report.target_id, newStatus, req.user.id, Date.now()]
+      );
+      await groupRules.audit((text, params) => client.query(text, params), {
+        groupId: report.group_id,
+        actorId: req.user.id,
+        action: 'REPORT_RESOLVED',
+        targetType: report.target_type,
+        targetId: report.target_id,
+        detail: newStatus,
+      });
+    });
+    res.json({ success: true, status: newStatus });
+  } catch (err) {
+    console.error('Error resolving report');
+    res.status(500).json({ error: 'Failed to resolve report' });
+  }
+});
+
+// GET /api/community/blocks: members the caller has blocked.
+router.get('/blocks', requireAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT u.id, u.name, u.avatar_url FROM user_blocks b
+       JOIN users u ON u.id = b.blocked_id
+       WHERE b.blocker_id = $1
+       ORDER BY u.name`,
+      [req.user.id]
+    );
+    res.json({ blocked: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load blocked members' });
+  }
+});
+
+// POST /api/community/blocks { userId }: hides their posts and comments from the caller and stops direct messages.
+router.post('/blocks', requireAuth, async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!userId || userId === req.user.id) return res.status(400).json({ error: 'Choose another member' });
+    const target = await query('SELECT id FROM users WHERE id = $1', [userId]);
+    if (!target.rows.length) return res.status(404).json({ error: 'Member not found' });
+    await query(
+      'INSERT INTO user_blocks (blocker_id, blocked_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [req.user.id, userId, Date.now()]
+    );
+    res.status(201).json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to block member' });
+  }
+});
+
+// DELETE /api/community/blocks/:userId
+router.delete('/blocks/:userId', requireAuth, async (req, res) => {
+  try {
+    await query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.user.id, req.params.userId]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to unblock member' });
+  }
+});
+
+// POST /api/community/posts/:id/hide: removes the post from the caller's own feed only.
+router.post('/posts/:id/hide', requireAuth, async (req, res) => {
+  try {
+    if (!await canAccessPost(req.user, req.params.id)) return res.status(404).json({ error: 'Post unavailable' });
+    await query(
+      'INSERT INTO user_post_hides (user_id, post_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [req.user.id, req.params.id, Date.now()]
+    );
+    res.status(201).json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to hide post' });
+  }
+});
+
+// DELETE /api/community/posts/:id/hide
+router.delete('/posts/:id/hide', requireAuth, async (req, res) => {
+  try {
+    await query('DELETE FROM user_post_hides WHERE user_id = $1 AND post_id = $2', [req.user.id, req.params.id]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to show post again' });
+  }
+});
+
 
 router.get('/classes', requireAuth, async (req, res) => {
   try {
