@@ -618,6 +618,7 @@ public final class CommunityUiBinder {
         LinearLayout body = column();
         body.addView(text("Fellowships and departments are church groups. The chair or leader adds members. Private groups are yours to run.", 14));
         body.addView(button("+ Create a private group", this::createGroup));
+        body.addView(button("My profile and friends", () -> showProfile(owner, "My profile")));
         LinearLayout list = column(); body.addView(list); panel("Groups", body);
         getCached("groups", "api/community/groups", response -> {
             churchAdmin = response.optBoolean("viewer_is_admin", churchAdmin);
@@ -715,6 +716,7 @@ public final class CommunityUiBinder {
                 memberHead.addView(memberAvatar(m.optString("avatar_url"), memberId), new LinearLayout.LayoutParams(dp(44), dp(44)));
                 memberHead.addView(text(memberName + " · " + officeLabel(m.optString("role")), 16), new LinearLayout.LayoutParams(0, -2, 1));
                 card.addView(memberHead);
+                card.addView(button("View profile", () -> showProfile(memberId, memberName)));
                 if (!isMe) card.addView(button("Message", () -> showConversation(memberId, memberName)));
                 if (!isMe) card.addView(button("Block", () -> blockMember(memberId, memberName)));
                 if (lead && official && !isMe) card.addView(button("Change office", () -> chooseOffice(group, memberId, memberName)));
@@ -725,6 +727,94 @@ public final class CommunityUiBinder {
                         .show()));
             }
         }, this::showError);
+    }
+    /** A member's profile. Name and photo show to members; bio and friends list show to friends only (approved 2026-12-04). */
+    private void showProfile(String memberId, String fallbackName) {
+        if (!signedIn()) return;
+        LinearLayout body = column();
+        LinearLayout head = new LinearLayout(activity);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout photo = new LinearLayout(activity);
+        TextView name = text(fallbackName, 20);
+        head.addView(photo, new LinearLayout.LayoutParams(dp(64), dp(64)));
+        head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(head);
+        LinearLayout details = column();
+        body.addView(details);
+        LinearLayout actions = column();
+        body.addView(actions);
+        AlertDialog dialog = panel(fallbackName, body);
+        loadProfile(memberId, fallbackName, dialog, photo, name, details, actions);
+    }
+    private void loadProfile(String memberId, String fallbackName, AlertDialog dialog, LinearLayout photo, TextView name, LinearLayout details, LinearLayout actions) {
+        get("api/community/profiles/" + encode(memberId), r -> {
+            JSONObject profile = r.optJSONObject("profile");
+            if (profile == null) return;
+            Runnable reload = () -> loadProfile(memberId, fallbackName, dialog, photo, name, details, actions);
+            String profileName = profile.optString("name", fallbackName);
+            name.setText(profileName);
+            photo.removeAllViews();
+            photo.addView(memberAvatar(profile.optString("avatar_url"), memberId), new LinearLayout.LayoutParams(dp(64), dp(64)));
+            details.removeAllViews();
+            actions.removeAllViews();
+            String status = profile.optString("friend_status");
+            String connectionId = profile.isNull("connection_id") ? "" : profile.optString("connection_id");
+            boolean self = "SELF".equals(status);
+            if (self) {
+                details.addView(text("This is your profile. Members see your name and photo. Only your friends see your bio and friends list.", 14));
+            }
+            if (!self && profile.isNull("bio")) {
+                details.addView(text("The bio and friends list are shown to friends only.", 13));
+            }
+            if (!profile.isNull("bio")) {
+                String bio = profile.optString("bio");
+                details.addView(text(bio.isEmpty() ? "No bio yet." : bio, 15));
+            }
+            if (!profile.isNull("friends")) {
+                JSONArray friends = profile.optJSONArray("friends");
+                int count = friends == null ? 0 : friends.length();
+                details.addView(text("Friends · " + count, 16));
+                if (count == 0) details.addView(text("No friends yet.", 14));
+                for (int i = 0; i < count; i++) {
+                    JSONObject friend = friends.optJSONObject(i);
+                    if (friend == null) continue;
+                    String friendId = friend.optString("id");
+                    String friendName = friend.optString("name");
+                    details.addView(button(friendName, () -> { dialog.dismiss(); showProfile(friendId, friendName); }));
+                }
+            }
+            if (self) {
+                actions.addView(button("Edit my profile", this::editProfile));
+                return;
+            }
+            actions.addView(button("Message", () -> { dialog.dismiss(); showConversation(memberId, profileName); }));
+            if ("FRIEND".equals(status)) {
+                actions.addView(button("Remove friend", () -> AppDialogs.builder(activity)
+                        .setTitle("Remove " + profileName + " as a friend?")
+                        .setMessage("Neither of you will be told. You will no longer see their bio or friends list.")
+                        .setNegativeButton("Keep", null)
+                        .setPositiveButton("Remove", (d, w) -> request("DELETE", "api/community/connections/" + encode(connectionId), null,
+                                x -> { toast("Friend removed"); reload.run(); }, this::showError))
+                        .show()));
+            } else if ("REQUEST_RECEIVED".equals(status)) {
+                row(actions, button("Accept", () -> respondToRequest(connectionId, "ACCEPT", reload)),
+                        button("Decline", () -> respondToRequest(connectionId, "REJECT", reload)));
+            } else if ("REQUEST_SENT".equals(status)) {
+                actions.addView(button("Withdraw request", () -> request("DELETE", "api/community/connections/" + encode(connectionId), null,
+                        x -> { toast("Request withdrawn"); reload.run(); }, this::showError)));
+            } else {
+                actions.addView(button("Add friend", () -> {
+                    JSONObject value = new JSONObject(); postSafe(value, "peer_id", memberId);
+                    post("api/community/connections", value, x -> { toast("Friend request sent"); reload.run(); }, this::showError);
+                }));
+            }
+            actions.addView(button("Block", () -> { dialog.dismiss(); blockMember(memberId, profileName); }));
+        }, this::showError);
+    }
+    private void respondToRequest(String connectionId, String decision, Runnable reload) {
+        JSONObject value = new JSONObject(); postSafe(value, "decision", decision);
+        post("api/community/connections/" + encode(connectionId) + "/respond", value,
+                x -> { toast("ACCEPT".equals(decision) ? "Friend added" : "Request declined"); reload.run(); }, this::showError);
     }
     private void chooseOffice(JSONObject group, String memberId, String memberName) {
         String[] offices = "FELLOWSHIP".equals(str(group, "group_type")) ? FELLOWSHIP_OFFICES : DEPARTMENT_OFFICES;

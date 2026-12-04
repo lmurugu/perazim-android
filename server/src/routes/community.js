@@ -320,6 +320,101 @@ router.post('/connections/:id/respond', requireAuth, async (req, res) => {
   }
 });
 
+// DELETE /api/community/connections/:id
+// Either member of the connection may end it: a friend is removed, or a sent request is withdrawn.
+// The row is kept with status REMOVED (as a declined request is), so a later request can reuse it.
+// Nobody is notified, so the change stays private.
+router.delete('/connections/:id', requireAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `UPDATE connections SET status = 'REMOVED'
+        WHERE id = $1 AND (requester_id = $2 OR recipient_id = $2) AND status IN ('ACCEPTED', 'PENDING')
+        RETURNING id, requester_id, recipient_id, status`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Connection not found' });
+    return res.json({ success: true, connection: result.rows[0] });
+  } catch (error) {
+    console.error('Error removing member connection:');
+    return res.status(500).json({ error: 'Failed to remove connection' });
+  }
+});
+
+// GET /api/community/profiles/:userId
+// Name and photo: any signed-in member. Bio and friends list: the member's own, or a friend's only.
+// Friends who have blocked the viewer, or whom the viewer has blocked, are left out of the list.
+// A member who has blocked the viewer, or is blocked by the viewer, is not shown at all.
+router.get('/profiles/:userId', requireAuth, async (req, res) => {
+  try {
+    const targetId = String(req.params.userId || '').trim();
+    if (!targetId || targetId.length > 64) return res.status(404).json({ error: 'Member not found' });
+    const isSelf = targetId === req.user.id;
+
+    const targetRes = await query(
+      'SELECT id, name, avatar_url, bio FROM users WHERE id = $1 AND is_active = TRUE',
+      [targetId]
+    );
+    if (!targetRes.rows.length) return res.status(404).json({ error: 'Member not found' });
+    const target = targetRes.rows[0];
+
+    if (!isSelf) {
+      const blocked = await query(
+        `SELECT 1 FROM user_blocks
+          WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1) LIMIT 1`,
+        [req.user.id, targetId]
+      );
+      if (blocked.rows.length) return res.status(404).json({ error: 'Member not found' });
+    }
+
+    const linkRes = await query(
+      `SELECT id, requester_id, recipient_id, status FROM connections
+        WHERE (requester_id = $1 AND recipient_id = $2) OR (requester_id = $2 AND recipient_id = $1)
+        ORDER BY created_at DESC`,
+      [req.user.id, targetId]
+    );
+    const accepted = linkRes.rows.find(row => row.status === 'ACCEPTED');
+    const pending = linkRes.rows.find(row => row.status === 'PENDING');
+    let friendStatus = 'NONE';
+    let connectionId = null;
+    if (isSelf) friendStatus = 'SELF';
+    else if (accepted) { friendStatus = 'FRIEND'; connectionId = accepted.id; }
+    else if (pending && pending.requester_id === req.user.id) { friendStatus = 'REQUEST_SENT'; connectionId = pending.id; }
+    else if (pending) { friendStatus = 'REQUEST_RECEIVED'; connectionId = pending.id; }
+
+    const canSeeDetails = isSelf || friendStatus === 'FRIEND';
+    let friends = null;
+    if (canSeeDetails) {
+      const friendsRes = await query(
+        `SELECT u.id, u.name, u.avatar_url
+           FROM connections c
+           JOIN users u ON u.id = CASE WHEN c.requester_id = $1 THEN c.recipient_id ELSE c.requester_id END
+          WHERE (c.requester_id = $1 OR c.recipient_id = $1) AND c.status = 'ACCEPTED' AND u.is_active = TRUE
+            AND NOT EXISTS (
+              SELECT 1 FROM user_blocks b
+               WHERE (b.blocker_id = $2 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $2))
+          ORDER BY u.name, u.id`,
+        [targetId, req.user.id]
+      );
+      friends = friendsRes.rows;
+    }
+
+    return res.json({
+      profile: {
+        id: target.id,
+        name: target.name,
+        avatar_url: target.avatar_url || '',
+        bio: canSeeDetails ? (target.bio || '') : null,
+        friend_status: friendStatus,
+        connection_id: connectionId,
+        friends,
+      },
+    });
+  } catch (error) {
+    console.error('Error loading member profile:');
+    return res.status(500).json({ error: 'Failed to load profile' });
+  }
+});
+
 // ============================================================================
 // 1. COMMUNITY FEED & POSTS
 // ============================================================================
