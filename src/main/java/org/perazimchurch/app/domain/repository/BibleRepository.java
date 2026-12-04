@@ -20,6 +20,10 @@ public interface BibleRepository {
     List<BibleVerse> getVersesForChapter(String translationId, String bookId, int chapterNumber);
     BibleVerse getVerse(String translationId, String bookId, int chapterNumber, int verseNumber);
     List<BibleVerse> searchScripture(String translationId, String query);
+    /** Every matching verse, for the Bible tab's paged list. Defaults to {@link #searchScripture}, which is capped. */
+    default List<BibleVerse> searchScriptureAll(String translationId, String query) {
+        return searchScripture(translationId, query);
+    }
     List<BibleVerse> getBookmarkedVerses();
     void bookmarkVerse(String verseId, boolean isFavorite);
     void saveVerseNote(String verseId, String note);

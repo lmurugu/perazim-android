@@ -22,25 +22,31 @@ public final class LexiconGuide {
 
     public static JSONArray augment(Context context, JSONArray evidence, String question) {
         try {
-            List<LexiconKeys.Key> keys = LexiconKeys.parse(question);
-            if (keys.isEmpty()) return evidence;
-            ReferenceApprovals approvals = ReferenceGuide.approvals(context);
-            if (approvals.isEmpty()) return evidence;
-            LexiconIndex index = LexiconIndex.open(context);
-            if (index == null) return evidence;
-            try {
-                List<ReferenceHit> hits = new ArrayList<>();
-                for (LexiconKeys.Key key : keys) {
-                    if (hits.size() >= MAX_CARDS) break;
-                    hits.addAll(index.lookup(key, approvals, 1));
-                }
-                return LexiconEvidence.append(evidence, hits, MAX_CARDS);
-            } finally {
-                index.close();
-            }
+            return LexiconEvidence.append(evidence, lookup(context, question, MAX_CARDS), MAX_CARDS);
         } catch (Exception e) {
             Log.w(TAG, "Lexicon evidence skipped", e);
             return evidence;
         }
+    }
+
+    /** Searches only approved lexicon entries for the keys explicitly identified in the question. */
+    public static List<ReferenceHit> lookup(Context context, String question, int limit) {
+        List<ReferenceHit> hits = new ArrayList<>();
+        if (context == null || limit <= 0) return hits;
+        List<LexiconKeys.Key> keys = LexiconKeys.parse(question);
+        if (keys.isEmpty()) return hits;
+        ReferenceApprovals approvals = ReferenceGuide.approvals(context);
+        if (approvals.isEmpty()) return hits;
+        LexiconIndex index = LexiconIndex.open(context);
+        if (index == null) return hits;
+        try {
+            for (LexiconKeys.Key key : keys) {
+                if (hits.size() >= limit) break;
+                hits.addAll(index.lookup(key, approvals, 1));
+            }
+        } finally {
+            index.close();
+        }
+        return hits;
     }
 }

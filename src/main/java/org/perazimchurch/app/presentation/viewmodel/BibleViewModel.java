@@ -140,6 +140,10 @@ public class BibleViewModel extends ViewModel {
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Search overview skipped", e);
+                // Tell the reader the overview will not come, so its placeholder is replaced by a note.
+                if (callback != null) {
+                    postCallback(() -> callback.accept(null));
+                }
             }
         });
     }
@@ -155,18 +159,23 @@ public class BibleViewModel extends ViewModel {
      * Searches Holy Scripture for matching keywords in a specific translation.
      */
     public void searchScripture(@NonNull String translationId, @NonNull String query, @Nullable Consumer<List<BibleVerse>> callback) {
+        final long requestedAt = android.os.SystemClock.elapsedRealtime();
         executor.execute(() -> {
             try {
                 String trans = (translationId != null && !translationId.trim().isEmpty()) ? translationId.trim() : "KJV";
-                List<BibleVerse> results = bibleRepo.searchScripture(trans, query);
+                List<BibleVerse> results = bibleRepo.searchScriptureAll(trans, query);
                 if (callback != null) {
                     final List<BibleVerse> res = results != null ? results : Collections.emptyList();
+                    // Timing for the phone check: the normal source's own rows and elapsed time, separate from the enrichment.
+                    Log.i("BibleSearchTiming", "source=tab rows=" + res.size()
+                            + " elapsedMs=" + (android.os.SystemClock.elapsedRealtime() - requestedAt));
                     postCallback(() -> callback.accept(res));
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error searching scripture");
+                // Null tells the reader the search failed, so it shows a note rather than "no matches".
+                Log.e(TAG, "Error searching scripture", e);
                 if (callback != null) {
-                    postCallback(() -> callback.accept(Collections.emptyList()));
+                    postCallback(() -> callback.accept(null));
                 }
             }
         });

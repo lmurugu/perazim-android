@@ -71,6 +71,15 @@ public class DriftDetectorTest {
     }
 
     @Test
+    public void catalogLabelsAreSearchableWithoutHardcodedQuestionPhrasing() {
+        drifts("Explain trinity denial using the approved library", "trinity_denial");
+        drifts("Explain islam no crucifixion using the available sources", "islam_no_crucifixion");
+        drifts("Explain islam son denial using the available sources", "islam_son_denial");
+        drifts("Explain new age energy using the available sources", "new_age_energy");
+        drifts("Explain church identity question using the available sources", "church_identity_question");
+    }
+
+    @Test
     public void ordinaryScriptureQuestionsDoNotDrift() {
         assertFalse(DriftDetector.drifts("What does John 3:16 mean?"));
         assertFalse(DriftDetector.drifts("Explain Galatians 6:7 about sowing and reaping"));

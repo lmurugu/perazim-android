@@ -9,6 +9,11 @@ import java.util.Random;
 public final class RoadToJerusalem {
     public static final int FINISH = 20;
 
+    /** Steps a correct verse answer moves the player forward. Placeholder size, to be tuned on device. */
+    public static final int ANSWER_RIGHT_MOVE = 5;
+    /** Steps a wrong verse answer moves the player forward. Placeholder size, to be tuned on device. */
+    public static final int ANSWER_WRONG_MOVE = 1;
+
     public static final class Move {
         public final boolean player;
         public final int roll;
@@ -85,13 +90,26 @@ public final class RoadToJerusalem {
     /** Rolls for the player or the computer, moves that token, and applies any square note. */
     public Move turn(boolean player) {
         if (finished()) return null;
-        int roll = 1 + random.nextInt(6);
+        return advance(player, 1 + random.nextInt(6));
+    }
+
+    /**
+     * The player's turn when they answer a verse instead of rolling. A right answer moves
+     * {@link #ANSWER_RIGHT_MOVE} squares, a wrong one {@link #ANSWER_WRONG_MOVE}. No die is drawn, so the
+     * phone's rolls are the same as before. Square notes apply exactly as for a roll.
+     */
+    public Move answerTurn(boolean correct) {
+        if (finished()) return null;
+        return advance(true, correct ? ANSWER_RIGHT_MOVE : ANSWER_WRONG_MOVE);
+    }
+
+    private Move advance(boolean player, int steps) {
         int from = player ? playerAt : computerAt;
-        int landing = Math.min(from + roll, finish);
+        int landing = Math.min(from + steps, finish);
         String note = note(landing);
         int to = Math.max(0, Math.min(finish, landing + effect(landing)));
         if (player) playerAt = to; else computerAt = to;
-        return new Move(player, roll, from, to, note);
+        return new Move(player, steps, from, to, note);
     }
 
     /** True when a square carries a note, so the screen can highlight it. */

@@ -12,7 +12,7 @@
         </aapt:attr>
     </path>
     <path android:pathData="M30,14 H56 V50 H30 Z"
-        android:strokeColor="#7A4A00"
+        android:strokeColor="#8A4A12"
         android:strokeWidth="3"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">

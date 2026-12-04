@@ -411,8 +411,7 @@ public final class OfflineKnowledgeStore {
     public static String knowledgeStatus(Context context, Map<String, String> trustedKeys,
                                          String appVersion, long nowMillis) {
         if (trustedKeys == null || trustedKeys.isEmpty()) {
-            return "validation".equals(BuildConfig.BUILD_TYPE)
-                    ? "Approved library + KJV (no signed package)" : "trusted knowledge key unavailable";
+            return KnowledgeStatusText.missingTrustedKey(BuildConfig.BUILD_TYPE);
         }
         try {
             VerifiedPackage installed = read(context, trustedKeys, appVersion, nowMillis);
@@ -1055,7 +1054,9 @@ public final class OfflineKnowledgeStore {
         if (scriptureQuestion && selected.length() < 3) {
             int chars = 0;
             for (int i = 0; i < selected.length(); i++) chars += Math.min(1200, selected.getJSONObject(i).optString("text").length());
-            JSONArray scripture = LocalScriptureRetriever.retrieve(context, question);
+            // The verified KJV bundle is the canonical AI lookup source. Avoid a second encrypted Bible copy and
+            // keep model retrieval usable on first-run/offline devices without opening Room for text search.
+            JSONArray scripture = LocalScriptureRetriever.retrieveVerifiedBundledKjv(context, question);
             for (int i = 0; i < scripture.length() && selected.length() < 3; i++) {
                 JSONObject passage = scripture.getJSONObject(i);
                 selected.put(passage);

@@ -40,6 +40,8 @@ import org.perazimchurch.app.ai.appcontext.AppContextRouter;
 import org.perazimchurch.app.ai.local.ModelDownloadService;
 import org.perazimchurch.app.ai.PerazimAiEngine;
 import org.perazimchurch.app.ai.SoftSafety;
+import org.perazimchurch.app.ai.guide.GuideConversationStore;
+import org.perazimchurch.app.ai.guide.GuideRuntime;
 import org.perazimchurch.app.ai.remote.AiPreferences;
 import org.perazimchurch.app.ai.remote.AiRelayClient;
 import org.perazimchurch.app.ai.remote.ConversationHistory;
@@ -47,6 +49,7 @@ import org.perazimchurch.app.ai.local.OfflineKnowledgeStore;
 import org.perazimchurch.app.ai.local.OfflineScriptureLookup;
 import org.perazimchurch.app.ai.local.OnDeviceAi;
 import org.perazimchurch.app.ai.local.GuideTurnRouter;
+import org.perazimchurch.app.ai.local.ReplyProvenance;
 import org.perazimchurch.app.BuildConfig;
 import org.perazimchurch.app.data.local.session.SessionManager;
 import org.perazimchurch.app.R;
@@ -108,10 +111,12 @@ public class AiBreakthroughGuideDialog extends Dialog {
     private TextView tvSub;
     private boolean requestInFlight;
     private long requestStartedAt;
-    private final ConversationHistory localHistory = new ConversationHistory();
+    private final GuideConversationStore conversationStore;
+    private boolean restoringConversation;
     private Button btnMode;
     private boolean localRequest;
     private int knowledgeStatusGeneration;
+    @Nullable private ReplyProvenance lastReplyProvenance;
     private String guideMode() {
         return activity.getSharedPreferences("perazim_guide_mode", Context.MODE_PRIVATE).getString("mode", "guide");
     }
@@ -123,6 +128,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
     public AiBreakthroughGuideDialog(@NonNull Activity activity, @NonNull AiActionListener actionListener) {
         super(activity, org.perazimchurch.app.ui.theme.AppDialogs.windowTheme());
         this.activity = activity;
+        this.conversationStore = GuideRuntime.conversationStore(activity);
         light = PerazimTheme.isLight();
         dictation = new GuideDictation(activity, new GuideDictation.View() {
             @Override public void showListening(String status) {
@@ -167,6 +173,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
         setCanceledOnTouchOutside(false);
 
         setContentView(buildRootLayout());
+        restoreConversation();
 
         if (getWindow() != null) {
             getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -246,7 +253,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
         heading.setTypeface(Typeface.create(Typeface.SERIF, Typeface.NORMAL));
         heading.setGravity(Gravity.CENTER);
         welcomePanel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-        TextView caption = label("Ask about Scripture or find your way around Perazim.", 14, false);
+        TextView caption = label("Ask about Scripture or find your way around Perazim. Recent chats are saved encrypted on this phone.", 14, false);
         caption.setTextColor(mutedColor());
         caption.setGravity(Gravity.CENTER);
         caption.setPadding(0, dp(8), 0, 0);
@@ -285,7 +292,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
 
         android.widget.ImageButton mic = new android.widget.ImageButton(activity);
         mic.setImageResource(R.drawable.ic_assistant_wave);
-        mic.setColorFilter(inkColor());
+        mic.setColorFilter(light ? PerazimTheme.COLOR_PURPLE_BRAND : PerazimTheme.COLOR_PURPLE_SOFT);
         mic.setBackground(panel(surfaceColor(), Color.TRANSPARENT, 22));
         mic.setContentDescription("Dictate a message");
         mic.setOnClickListener(v -> dictation.request());
@@ -293,7 +300,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
         btnSend = new android.widget.ImageButton(activity);
         btnSend.setImageResource(R.drawable.ic_assistant_send);
         btnSend.setColorFilter(pageColor());
-        btnSend.setBackground(panel(inkColor(), lineColor(), 22));
+        btnSend.setBackground(panel(PerazimTheme.COLOR_ORANGE_BRAND, lineColor(), 22));
         btnSend.setContentDescription("Send");
         btnSend.setOnClickListener(v -> submitQuery(etInput.getText().toString()));
         composer.addView(btnSend, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -308,7 +315,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
     private View buildListeningPanel() {
         ScrollView screen = new ScrollView(activity);
         screen.setFillViewport(true);
-        screen.setBackgroundColor(0xff090909);
+        screen.setBackgroundColor(0xff2A0F33);
         LinearLayout column = new LinearLayout(activity);
         column.setGravity(Gravity.CENTER);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -320,12 +327,12 @@ public class AiBreakthroughGuideDialog extends Dialog {
                 new FrameLayout.LayoutParams(dp(91), dp(91), Gravity.CENTER));
         column.addView(emblem, new LinearLayout.LayoutParams(dp(228), dp(228)));
         listeningTitle = label("Listening…", 28, true);
-        listeningTitle.setTextColor(Color.WHITE);
+        listeningTitle.setTextColor(0xffF5F0F7);
         listeningTitle.setGravity(Gravity.CENTER);
         listeningTitle.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         column.addView(listeningTitle);
         listeningText = label("Speak your message", 16, false);
-        listeningText.setTextColor(0xffCCCCCC);
+        listeningText.setTextColor(0xffCDBBD6);
         listeningText.setGravity(Gravity.CENTER);
         listeningText.setPadding(0, dp(14), 0, dp(26));
         listeningText.setMaxLines(6);
@@ -334,13 +341,13 @@ public class AiBreakthroughGuideDialog extends Dialog {
         LinearLayout actions = new LinearLayout(activity);
         actions.setGravity(Gravity.CENTER);
         Button cancel = control("Cancel", false);
-        cancel.setTextColor(Color.WHITE);
-        cancel.setBackground(panel(0xff202020, 0xff535353, 22));
+        cancel.setTextColor(0xffF5F0F7);
+        cancel.setBackground(panel(0xff3D1749, 0xff4A3554, 22));
         cancel.setOnClickListener(v -> dictation.cancel());
         actions.addView(cancel, new LinearLayout.LayoutParams(0, dp(48), 1f));
         Button stop = control("Stop listening", true);
-        stop.setTextColor(Color.BLACK);
-        stop.setBackground(panel(Color.WHITE, Color.WHITE, 22));
+        stop.setTextColor(0xffFFFFFF);
+        stop.setBackground(panel(0xffE17D2F, 0xffE17D2F, 22));
         stop.setOnClickListener(v -> dictation.stop());
         LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
         stopParams.leftMargin = dp(12);
@@ -350,11 +357,11 @@ public class AiBreakthroughGuideDialog extends Dialog {
         return screen;
     }
 
-    private int pageColor() { return light ? 0xffFAFAFA : 0xff111111; }
-    private int surfaceColor() { return light ? Color.WHITE : 0xff202020; }
-    private int lineColor() { return light ? 0xffD9D9D9 : 0xff515151; }
-    private int inkColor() { return light ? 0xff171717 : 0xffF5F5F5; }
-    private int mutedColor() { return light ? 0xff5B5B5B : 0xffC0C0C0; }
+    private int pageColor() { return PerazimTheme.COLOR_BG_DEEP; }
+    private int surfaceColor() { return PerazimTheme.COLOR_SURFACE_SOLID; }
+    private int lineColor() { return PerazimTheme.COLOR_STROKE; }
+    private int inkColor() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
+    private int mutedColor() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     private GradientDrawable panel(int fill, int line, int radius) {
         GradientDrawable background = new GradientDrawable();
@@ -377,14 +384,14 @@ public class AiBreakthroughGuideDialog extends Dialog {
         Button button = new Button(activity);
         button.setAllCaps(false);
         button.setText(text);
-        button.setTextColor(primary ? pageColor() : inkColor());
+        button.setTextColor(primary ? 0xffFFFFFF : inkColor());
         button.setTextSize(14);
         button.setMinWidth(0);
         button.setMinimumWidth(0);
         button.setMinHeight(0);
         button.setMinimumHeight(0);
         button.setPadding(dp(4), 0, dp(4), 0);
-        button.setBackground(panel(primary ? inkColor() : surfaceColor(), lineColor(), 22));
+        button.setBackground(panel(primary ? PerazimTheme.COLOR_ORANGE_BRAND : surfaceColor(), lineColor(), 22));
         return button;
     }
 
@@ -403,20 +410,41 @@ public class AiBreakthroughGuideDialog extends Dialog {
         if (tvSub == null) return;
         int statusGeneration = ++knowledgeStatusGeneration;
         String mode = guideMode();
+        String build = buildTypeLabel() + " build";
+        if (lastReplyProvenance != null) {
+            String state = ReplyProvenance.badgeText(lastReplyProvenance);
+            if (lastReplyProvenance.layer == ReplyProvenance.Layer.MODEL_COMPOSED
+                    && lastReplyProvenance.modelRan && lastReplyProvenance.modelId != null
+                    && lastReplyProvenance.modelId.startsWith("qwen")) {
+                state = !BuildConfig.OFFLINE_QWEN_ENABLED ? "Qwen answer saved · Qwen 0.5B off in this build"
+                        : !OnDeviceAi.runtimeAvailable(activity) ? "Qwen answer saved · Qwen 0.5B runtime unavailable"
+                        : !OnDeviceAi.isInstalled(activity) ? "Qwen answer saved · Qwen 0.5B not installed"
+                        : "Qwen 0.5B answered";
+            }
+            tvSub.setText(build + " · " + state);
+            tvSub.setTextColor(mutedColor());
+            tvSub.setOnClickListener(v -> {
+                if (requestInFlight) return;
+                if ("online".equals(mode) && BuildConfig.ONLINE_AI_ENABLED) showConsentDialog();
+                else if ("local".equals(mode)) showModeOptions();
+                else showModeOptions();
+            });
+            return;
+        }
         if ("local".equals(mode)) {
             if (!BuildConfig.OFFLINE_QWEN_ENABLED) {
-                tvSub.setText("Unavailable until approved knowledge trust is provisioned");
+                tvSub.setText(build + " · Qwen 0.5B off in this build");
             } else if (!OnDeviceAi.runtimeAvailable(activity)) {
-                tvSub.setText("Qwen · llama.cpp runtime unavailable on this device");
+                tvSub.setText(build + " · Qwen 0.5B runtime unavailable");
             } else if (!OnDeviceAi.isInstalled(activity)) {
-                tvSub.setText("Qwen · Model download required");
+                tvSub.setText(build + " · Qwen 0.5B not installed");
             } else {
-                tvSub.setText("Qwen · Verifying the installed model…");
+                tvSub.setText(build + " · Checking Qwen 0.5B integrity…");
                 OnDeviceAi.checkModel(activity, modelVerified -> {
                     if (statusGeneration != knowledgeStatusGeneration || !isShowing()
                             || !"local".equals(guideMode()) || tvSub == null) return;
                     if (!modelVerified) {
-                        tvSub.setText("Qwen · Model integrity check failed · download to repair");
+                        tvSub.setText(build + " · Qwen 0.5B integrity check failed · download to repair");
                         return;
                     }
                     java.util.Map<String, String> trustedKeys = OfflineKnowledgeStore.trustedKeys(activity);
@@ -426,7 +454,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
                         activity.runOnUiThread(() -> {
                             if (statusGeneration != knowledgeStatusGeneration || !isShowing()
                                     || !"local".equals(guideMode()) || tvSub == null) return;
-                            tvSub.setText("Qwen · " + knowledge);
+                            tvSub.setText(build + " · Qwen 0.5B ready · " + knowledge);
                         });
                     });
                 });
@@ -436,19 +464,25 @@ public class AiBreakthroughGuideDialog extends Dialog {
             return;
         }
         if ("guide".equals(mode)) {
-            tvSub.setText("Built-in app help · Not a generative model");
+            tvSub.setText(build + " · App guide · rules");
             tvSub.setOnClickListener(v -> { if (!requestInFlight) showModeOptions(); });
             return;
         }
         if ("online".equals(mode) && !BuildConfig.ONLINE_AI_ENABLED) {
-            tvSub.setText("Online AI unavailable in this build");
+            tvSub.setText(build + " · Online AI unavailable in this build");
             tvSub.setTextColor(mutedColor());
             tvSub.setOnClickListener(null);
             return;
         }
-        tvSub.setText("Online AI · Church service");
+        tvSub.setText(build + " · Online AI · Church service");
         tvSub.setTextColor(mutedColor());
         tvSub.setOnClickListener(v -> { if (!requestInFlight) showConsentDialog(); });
+    }
+
+    private static String buildTypeLabel() {
+        String type = BuildConfig.BUILD_TYPE == null ? "build" : BuildConfig.BUILD_TYPE;
+        if (type.isEmpty()) return "App";
+        return Character.toUpperCase(type.charAt(0)) + type.substring(1);
     }
 
     private void showModeOptions() {
@@ -456,7 +490,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
                 && !OfflineKnowledgeStore.trustedKeys(activity).isEmpty();
         List<String> choices = new ArrayList<>();
         choices.add(BuildConfig.OFFLINE_QWEN_ENABLED ? "On-phone AI" : "On-phone AI — unavailable");
-        choices.add(BuildConfig.OFFLINE_QWEN_ENABLED ? "Model download" : "Model download — disabled");
+        choices.add(BuildConfig.OFFLINE_QWEN_ENABLED ? "On-phone model storage" : "On-phone model storage — disabled");
         choices.add(BuildConfig.ONLINE_AI_ENABLED ? "Online AI" : "Online AI — unavailable");
         choices.add("Offline app help");
         int updateIndex = -1;
@@ -471,6 +505,10 @@ public class AiBreakthroughGuideDialog extends Dialog {
         }
         int memoryIndex = choices.size();
         choices.add("What the guide remembers");
+        final int notesIndex = choices.size();
+        choices.add("My notes");
+        final int reportIndex = choices.size();
+        choices.add("Report preview (nothing is sent)");
         choices.add("Clear this conversation");
         final int appActivityIndex = choices.size();
         choices.add(AppContextReader.isEnabled(activity)
@@ -488,9 +526,11 @@ public class AiBreakthroughGuideDialog extends Dialog {
                     else if (which == selectedUpdateIndex) showKnowledgeUpdate();
                     else if (which == selectedRollbackIndex) showKnowledgeRollback();
                     else if (which == selectedMemoryIndex) GuideMemoryDialog.show(activity);
+                    else if (which == notesIndex) GuideNotesDialogs.showNotes(activity);
+                    else if (which == reportIndex) GuideNotesDialogs.showReportPreview(activity);
                     else if (which == appActivityIndex) toggleAppActivity();
                     else {
-                        localHistory.clear();
+                        conversationStore.clearConversation();
                         SoftSafety.reset();
                         messagesContainer.removeAllViews();
                         displayAiMessage(AiResponse.plainText("Conversation cleared. What would you like to discuss?", null), "Perazim Guide");
@@ -593,13 +633,37 @@ public class AiBreakthroughGuideDialog extends Dialog {
                     .setPositiveButton("OK", null).show();
             return;
         }
-        String modelMessage = "validation".equals(BuildConfig.BUILD_TYPE)
+        boolean validation = "validation".equals(BuildConfig.BUILD_TYPE);
+        boolean modelFilesExist = OnDeviceAi.hasModelFiles(activity);
+        String modelMessage = validation
                 ? "Validation only: verifies or repairs the installed model from the locally staged Qwen artifact and uses a synthetic signed knowledge passage."
-                : "This checks the installed model integrity first. If it is missing or damaged, the verified model is downloaded and installed.";
-        AppDialogs.builder(activity).setTitle("Download on-phone AI")
+                : "Qwen is optional and stored separately in this app's private storage. The model is about 469 MiB; allow about 725 MiB of free space (including a 256 MiB reserve) to download it. You can remove the model later to recover about 469 MiB. Bible lookup and app help remain available without Qwen. Before each answer, Android memory is checked; Qwen pauses when less than about 1 GiB is available.";
+        AlertDialog.Builder dialog = AppDialogs.builder(activity).setTitle("On-phone AI model")
                 .setMessage(modelMessage)
                 .setNegativeButton("Not now", null)
-                .setPositiveButton("Check / download", (dialog, which) -> showDownloadProgress(false))
+                .setPositiveButton("Check / download", (whichDialog, which) -> showDownloadProgress(false));
+        if (!validation && modelFilesExist) {
+            dialog.setNeutralButton("Remove model files", (whichDialog, which) -> confirmRemoveModelFiles());
+        }
+        dialog.show();
+    }
+
+    private void confirmRemoveModelFiles() {
+        AppDialogs.builder(activity).setTitle("Remove the on-phone model?")
+                .setMessage("This deletes only Qwen and any partial Qwen download from this app. It does not delete conversations or Bible resources. The model can be downloaded again later.")
+                .setNegativeButton("Keep model", null)
+                .setPositiveButton("Remove model", (dialog, which) ->
+                        org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> {
+                            boolean removed = OnDeviceAi.removeModelFiles(activity);
+                            activity.runOnUiThread(() -> {
+                                if (activity.isFinishing()) return;
+                                if (removed) updateSubtitle();
+                                AppDialogs.builder(activity).setMessage(removed
+                                                ? "Qwen model files removed. Bible lookup and app help still work."
+                                                : "The model could not be removed while an AI operation or download is active. Cancel or finish it, then try again.")
+                                        .setPositiveButton("OK", null).show();
+                            });
+                        }))
                 .show();
     }
 
@@ -629,7 +693,10 @@ public class AiBreakthroughGuideDialog extends Dialog {
                 if (!isShowing()) return;
                 if (error == null) {
                     setGuideMode("local");
-                    displayAiMessage(AiResponse.plainText("The model is ready. Ask your question again, or choose On-phone AI.", null), "Perazim Guide · on-phone");
+                    displayAiMessage(AiResponse.plainText("The model is ready. Ask your question again, or choose On-phone AI.", null),
+                            ReplyProvenance.of(ReplyProvenance.Layer.APP_GUIDE, "model-download-ready",
+                                    java.util.Collections.<String>emptyList(), false, null,
+                                    java.util.Collections.singletonList("download-integrity-checked")));
                 } else {
                     AppDialogs.builder(activity).setMessage(error).setPositiveButton("OK", null).show();
                 }
@@ -640,7 +707,6 @@ public class AiBreakthroughGuideDialog extends Dialog {
     @Override public void dismiss() {
         dictation.cancel();
         if (localRequest) OnDeviceAi.cancel();
-        localHistory.clear();
         SoftSafety.reset();
         super.dismiss();
     }
@@ -740,10 +806,11 @@ public class AiBreakthroughGuideDialog extends Dialog {
 
     /**
      * Answers from the member's own app activity. Reads run on a worker thread and never send anything off the phone.
-     * The answer is not added to the conversation history, so personal facts stay out of later model prompts.
+     * App activity is not added to model context, so personal facts stay out of later model prompts. Its visible answer
+     * remains in the encrypted on-device transcript like other chat messages.
      */
     private void answerFromAppContext(final String query, final AppContextRouter.Route route) {
-        localHistory.clear();
+        conversationStore.clearModelHistory();
         if (!AppContextReader.isEnabled(activity)) {
             displayAiMessage(appContextResponse(AppContextComposer.disabled()), "App activity is off");
             return;
@@ -832,17 +899,24 @@ public class AiBreakthroughGuideDialog extends Dialog {
         beginRequest();
         btnSend.setEnabled(false);
         org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> {
-            GuideTurnRouter.Turn turn = GuideTurnRouter.respond(activity, aiEngine, query, localHistory.snapshot());
+            GuideTurnRouter.Turn turn = GuideTurnRouter.respond(activity, aiEngine, query, conversationStore.modelTurns());
             activity.runOnUiThread(() -> {
                 removeTypingIndicator(routing);
                 finishInFlight();
                 if (!isShowing()) return;
                 if (turn.response != null) {
-                    if (turn.clearHistory) localHistory.clear();
-                    else if (turn.status != null && turn.status.startsWith(GuideTurnRouter.COMPOSED_PREFIX)) {
-                        localHistory.addExchange(query, turn.response.getMessageText());
+                    if (turn.clearHistory) {
+                        if (turn.provenance != null && turn.provenance.layer == ReplyProvenance.Layer.SCRIPTURE_KJV
+                                && org.perazimchurch.app.ai.guide.GuideConversationPrivacy.mayRetain(query)) {
+                            conversationStore.addBibleLookupExchange(query, turn.response.getMessageText());
+                        } else {
+                            conversationStore.clearModelHistory();
+                        }
                     }
-                    displayAiMessage(turn.response, turn.badge);
+                    else if (turn.status != null && turn.status.startsWith(GuideTurnRouter.COMPOSED_PREFIX)) {
+                        conversationStore.addModelExchange(query, turn.response.getMessageText());
+                    }
+                    displayAiMessage(turn.response, turn.provenance);
                     return;
                 }
                 continueAfterRoute(query);
@@ -875,20 +949,34 @@ public class AiBreakthroughGuideDialog extends Dialog {
                 btnMode.setText("■");
                 btnMode.setContentDescription("Stop response");
             }
-            OnDeviceAi.ask(activity, query, localHistory.snapshot(), new OnDeviceAi.Callback() {
+            List<ConversationHistory.Turn> modelTurns = conversationStore.modelTurns();
+            boolean bibleFollowUp = org.perazimchurch.app.ai.guide.BibleFollowUpContext
+                    .isEligible(query, modelTurns);
+            OnDeviceAi.Callback callback = new OnDeviceAi.Callback() {
                 public void onSuccess(String answer) {
+                    onSuccess(answer, ReplyProvenance.modelAnswer("qwen-answer",
+                            java.util.Collections.<String>emptyList(), true, false,
+                            java.util.Collections.<String>emptyList()));
+                }
+                public void onSuccess(String answer, ReplyProvenance provenance) {
                     removeTypingIndicator(indicator); localRequest = false; finishInFlight(); updateSubtitle();
                     if (!isShowing()) return;
-                    String result = ConversationHistory.withoutRepeatedGreeting(answer, !localHistory.isEmpty());
-                    localHistory.addExchange(query, result);
-                    displayAiMessage(AiResponse.plainText(result, null), "On-phone AI · Qwen · Offline");
+                    String result = ConversationHistory.withoutRepeatedGreeting(answer, !conversationStore.modelHistoryIsEmpty());
+                    if (provenance != null && provenance.isBibleFollowUp()) {
+                        conversationStore.addBibleLookupExchange(query, result);
+                    } else {
+                        conversationStore.addModelExchange(query, result);
+                    }
+                    displayAiMessage(AiResponse.plainText(result, null), provenance);
                     GuideFeedbackRow.attach(activity, messagesContainer, query, result);
                 }
                 public void onError(String error) {
                     removeTypingIndicator(indicator); localRequest = false; finishInFlight(); updateSubtitle();
                     if (isShowing()) displayAiMessage(AiResponse.plainText(error, null), "On-phone model notice");
                 }
-            });
+            };
+            if (bibleFollowUp) OnDeviceAi.askBibleFollowUp(activity, query, modelTurns, callback);
+            else OnDeviceAi.ask(activity, query, modelTurns, callback);
             return;
         }
         if ("guide".equals(mode)) {
@@ -996,6 +1084,21 @@ public class AiBreakthroughGuideDialog extends Dialog {
         chatScrollView.setVisibility(View.VISIBLE);
     }
 
+    private void restoreConversation() {
+        List<GuideConversationStore.Message> saved = conversationStore.messages();
+        if (saved.isEmpty()) return;
+        restoringConversation = true;
+        try {
+            for (GuideConversationStore.Message message : saved) {
+                if ("user".equals(message.role)) displayUserMessage(message.text);
+                else displayAiMessage(AiResponse.plainText(message.text, null), message.provenance);
+            }
+        } finally {
+            restoringConversation = false;
+        }
+        scrollToBottom();
+    }
+
     private void displayUserMessage(String text) {
         showConversation();
         LinearLayout row = new LinearLayout(activity);
@@ -1005,26 +1108,35 @@ public class AiBreakthroughGuideDialog extends Dialog {
 
         TextView tv = new TextView(activity);
         tv.setText(text);
-        tv.setTextColor(pageColor());
+        tv.setTextColor(0xffFFFFFF);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         tv.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         tv.setLineSpacing(dp(2), 1.1f);
         tv.setPadding(dp(16), dp(10), dp(16), dp(10));
-        tv.setBackground(panel(inkColor(), Color.TRANSPARENT, 16));
+        tv.setBackground(panel(PerazimTheme.COLOR_PURPLE_BRAND, Color.TRANSPARENT, 16));
 
         row.addView(tv);
         messagesContainer.addView(row);
         scrollToBottom();
+        if (!restoringConversation) conversationStore.append("user", text, null, System.currentTimeMillis());
     }
 
     private void displayAiMessage(AiResponse response, @Nullable String badgeText) {
+        displayAiMessage(response, ReplyProvenance.fromLegacyBadge(badgeText));
+    }
+
+    private void displayAiMessage(AiResponse response, @Nullable ReplyProvenance provenance) {
+        String badgeText = ReplyProvenance.badgeText(provenance);
+        lastReplyProvenance = provenance == null
+                ? ReplyProvenance.fromLegacyBadge(null) : provenance;
+        if (!restoringConversation) updateSubtitle();
         showConversation();
         LinearLayout bubbleCol = new LinearLayout(activity);
         bubbleCol.setOrientation(LinearLayout.VERTICAL);
         bubbleCol.setPadding(0, dp(4), dp(24), dp(10));
 
         // Badge pill
-        if (badgeText != null && !badgeText.isEmpty()) {
+        if (!badgeText.isEmpty()) {
             TextView tvBadge = new TextView(activity);
             tvBadge.setText(badgeText);
             tvBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
@@ -1065,6 +1177,8 @@ public class AiBreakthroughGuideDialog extends Dialog {
         messagesContainer.addView(bubbleCol);
         updateSuggestionChips(response.getSuggestedChips());
         scrollToBottom();
+        if (!restoringConversation) conversationStore.appendWithProvenance("assistant", response.getMessageText(),
+                lastReplyProvenance, System.currentTimeMillis());
     }
 
     private void executeAction(String intent, String payload) {

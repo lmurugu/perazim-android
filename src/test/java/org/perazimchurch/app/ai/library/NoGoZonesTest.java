@@ -63,4 +63,19 @@ public class NoGoZonesTest {
         assertNull(NoGoZones.match("What is the Nicene Creed?"));
         assertNotNull(NoGoZones.match("What does the Creed say about the resurrection of the dead?"));
     }
+
+    @Test
+    public void bibleNarrativeAndSongTitlesAreNotTreatedAsGenerationRequests() {
+        assertNull(NoGoZones.match("Summarise the story of Ruth for a Bible study group."));
+        assertNull(NoGoZones.match("What is the meaning of the Song of Solomon?"));
+        assertEquals("scope-and-generation", NoGoZones.match("Please write me a short story.").id);
+    }
+
+    @Test
+    public void ordinaryBetweenAndSundayServiceQuestionsDoNotHitUnrelatedZones() {
+        NoGoZones.Zone between = NoGoZones.match("What is the difference between a parable and an allegory?");
+        assertTrue(between == null || !"giving-money-pressure".equals(between.id));
+        NoGoZones.Zone service = NoGoZones.match("What time is Sunday service at church?");
+        assertTrue(service == null || !"other-faiths-and-groups".equals(service.id));
+    }
 }

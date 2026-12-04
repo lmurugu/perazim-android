@@ -105,12 +105,31 @@ final class InterlinearIndex {
         if (gloss == null || gloss.isEmpty()) {
             return false;
         }
-        for (String token : gloss.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}]+")) {
-            if (token.equals(wanted)) {
-                return true;
-            }
+        if (wanted == null || wanted.isEmpty()) {
+            return false;
         }
-        return false;
+        int tokenStart = -1;
+        for (int i = 0; i < gloss.length();) {
+            int codePoint = gloss.codePointAt(i);
+            int width = Character.charCount(codePoint);
+            if (Character.isLetter(codePoint)) {
+                if (tokenStart < 0) {
+                    tokenStart = i;
+                }
+            } else if (tokenStart >= 0) {
+                if (matchesGlossToken(gloss, tokenStart, i, wanted)) {
+                    return true;
+                }
+                tokenStart = -1;
+            }
+            i += width;
+        }
+        return tokenStart >= 0 && matchesGlossToken(gloss, tokenStart, gloss.length(), wanted);
+    }
+
+    private static boolean matchesGlossToken(String gloss, int start, int end, String wanted) {
+        int tokenLength = end - start;
+        return tokenLength == wanted.length() && gloss.regionMatches(true, start, wanted, 0, tokenLength);
     }
 
     static String key(int bookNumber, int chapter, int verse) {

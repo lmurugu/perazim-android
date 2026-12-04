@@ -167,6 +167,15 @@ public final class ReferenceGuide {
     /** One commentary excerpt at most. It is added last, after the governed position and the factual references. */
     static final int MAX_COMMENTARY_ITEMS = 1;
     private static final int MAX_WORDS = 4;
+    /** Canonical book titles are citation syntax, never personal names for dictionary lookup. */
+    private static final Set<String> BIBLE_BOOK_NAMES = new HashSet<>(Arrays.asList(
+            "genesis", "exodus", "leviticus", "numbers", "deuteronomy", "joshua", "judges", "ruth",
+            "samuel", "kings", "chronicles", "ezra", "nehemiah", "esther", "job", "psalm", "psalms",
+            "proverbs", "ecclesiastes", "song", "solomon", "isaiah", "jeremiah", "lamentations", "ezekiel",
+            "daniel", "hosea", "joel", "amos", "obadiah", "jonah", "micah", "nahum", "habakkuk",
+            "zephaniah", "haggai", "zechariah", "malachi", "matthew", "mark", "luke", "john", "acts",
+            "romans", "corinthians", "galatians", "ephesians", "philippians", "colossians", "thessalonians",
+            "timothy", "titus", "philemon", "hebrews", "james", "peter", "jude", "revelation"));
     /** Headword under which the approved Nicene-Constantinopolitan Creed is stored, in chunks. */
     static final String CREED_HEADWORD = "Nicene";
     /** All chunks of the creed are returned when it is asked for. The creed is three chunks of at most 560 characters. */
@@ -193,10 +202,14 @@ public final class ReferenceGuide {
                 List<ReferenceHit> hits = new ArrayList<>();
                 int verse = ReferenceKeys.parseReference(question);
                 if (verse > 0) hits.addAll(index.crossReferences(verse, approvals, 2));
-                for (String word : properNames(question)) {
-                    if (hits.size() >= MAX_REFERENCE_ITEMS) break;
-                    if (CREED_HEADWORD.equals(word)) continue;
-                    hits.addAll(index.dictionary(word, approvals, 1));
+                // A question that names a passage is interpreted from Scripture and nearby cross-references. Names inside
+                // that question (Jesus, John, Mary, etc.) must not divert it into a dictionary entry.
+                if (!org.perazimchurch.app.ai.local.LocalScriptureRetriever.hasExplicitReference(question)) {
+                    for (String word : properNames(question)) {
+                        if (hits.size() >= MAX_REFERENCE_ITEMS) break;
+                        if (CREED_HEADWORD.equals(word)) continue;
+                        hits.addAll(index.dictionary(word, approvals, 1));
+                    }
                 }
                 JSONArray withReferences = ReferenceEvidence.append(evidence, hits, MAX_REFERENCE_ITEMS);
                 if (asksForCreed(question)) {
@@ -241,7 +254,8 @@ public final class ReferenceGuide {
         for (String raw : question.split("[^\\p{L}]+")) {
             if (raw.length() < 4 || !Character.isUpperCase(raw.charAt(0))) continue;
             String word = capitalise(raw.toLowerCase(Locale.ROOT));
-            if (STOP.contains(word.toLowerCase(Locale.ROOT)) || out.contains(word)) continue;
+            String lower = word.toLowerCase(Locale.ROOT);
+            if (STOP.contains(lower) || BIBLE_BOOK_NAMES.contains(lower) || out.contains(word)) continue;
             out.add(word);
             if (out.size() >= MAX_WORDS) break;
         }

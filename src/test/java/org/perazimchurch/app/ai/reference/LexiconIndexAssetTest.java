@@ -57,6 +57,21 @@ public class LexiconIndexAssetTest {
     }
 
     @Test
+    public void transliteratedGreekTermFindsOnlyTheMatchingApprovedEntry() {
+        Context context = ApplicationProvider.getApplicationContext();
+        index = LexiconIndex.open(context);
+        assertNotNull("Packaged lexicon did not open from assets", index);
+        ReferenceApprovals approvals = ReferenceGuide.approvals(context);
+        LexiconKeys.Key key = LexiconKeys.parse("What does the Greek term logōs mean in John 1:1?").get(0);
+        List<ReferenceHit> hits = index.lookup(key, approvals, 5);
+        assertEquals(1, hits.size());
+        assertEquals("step-tbesg", hits.get(0).sourceId);
+        assertTrue(hits.get(0).headword, hits.get(0).headword.contains("λόγος"));
+        assertTrue(hits.get(0).headword, hits.get(0).headword.contains("logos"));
+        assertTrue(hits.get(0).text, hits.get(0).text.contains("Meaning: word"));
+    }
+
+    @Test
     public void pointedHebrewWordReturnsBdbLexiconCard() {
         Context context = ApplicationProvider.getApplicationContext();
         index = LexiconIndex.open(context);

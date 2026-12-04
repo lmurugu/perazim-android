@@ -51,7 +51,11 @@ public class OwnKnowledgeProbeTest {
                 JSONObject o = new JSONObject(line);
                 String id = o.optString("id");
                 String q = o.optString("q");
-                String raw = OnDeviceAi.testRunner.generate(OwnKnowledge.prompt(q), null, 160);
+                String guideText = org.perazimchurch.app.ai.guide.GuideRuntime.contextFor(c, q).text;
+                if (guideText.trim().isEmpty()) throw new java.io.IOException("Locked Markdown guide files failed to load");
+                String prompt = OwnKnowledge.prompt(q,
+                        OwnKnowledge.passagesFor(kv, q, OwnKnowledge.loadDrafts(c)), guideText);
+                String raw = OnDeviceAi.testRunner.generate(prompt, null, 160);
                 String accepted = OwnKnowledge.accept(raw, kv, table);
                 JSONObject r = new JSONObject();
                 r.put("id", id);
