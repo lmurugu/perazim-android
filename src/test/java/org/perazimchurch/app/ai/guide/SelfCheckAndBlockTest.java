@@ -16,6 +16,9 @@ public class SelfCheckAndBlockTest {
         SelfCheck.Result r = SelfCheck.check("John 3:16 says [ESV text].", Collections.singletonList(KJV_EVIDENCE), false);
         assertTrue(r.refused);
         assertTrue(r.issues.contains(SelfCheck.ISSUE_TRANSLATION));
+        SelfCheck.Result nasb = SelfCheck.check("The NASB says this in John 3:16.", Collections.singletonList(KJV_EVIDENCE), false);
+        assertTrue(nasb.refused);
+        assertTrue(nasb.issues.contains(SelfCheck.ISSUE_TRANSLATION));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.perazimchurch.app.presentation.viewmodel;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -10,6 +11,9 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
+import org.perazimchurch.app.ai.search.SearchOverview;
+import org.perazimchurch.app.ai.search.SearchOverviewBuilder;
+import org.perazimchurch.app.data.search.BibleOverviewSources;
 import org.perazimchurch.app.domain.model.BibleBook;
 import org.perazimchurch.app.domain.model.BibleTranslation;
 import org.perazimchurch.app.domain.model.BibleNote;
@@ -121,6 +125,30 @@ public class BibleViewModel extends ViewModel {
     }
 
     /**
+     * Builds the AI overview for a Bible search (root meanings and cited verses) off the UI thread. The callback runs
+     * on the main thread; it is not called when the overview cannot be built.
+     */
+    public void buildSearchOverview(@NonNull Context context, @NonNull String query,
+                                    @Nullable Consumer<SearchOverview> callback) {
+        final Context appContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        executor.execute(() -> {
+            try {
+                SearchOverview overview = new SearchOverviewBuilder(
+                        new BibleOverviewSources(appContext, bibleRepo)).build(query);
+                if (callback != null) {
+                    postCallback(() -> callback.accept(overview));
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Search overview skipped", e);
+                // Tell the reader the overview will not come, so its placeholder is replaced by a note.
+                if (callback != null) {
+                    postCallback(() -> callback.accept(null));
+                }
+            }
+        });
+    }
+
+    /**
      * Searches Holy Scripture across canonical verses for matching keywords using default KJV.
      */
     public void searchScripture(@NonNull String query, @Nullable Consumer<List<BibleVerse>> callback) {
@@ -131,18 +159,23 @@ public class BibleViewModel extends ViewModel {
      * Searches Holy Scripture for matching keywords in a specific translation.
      */
     public void searchScripture(@NonNull String translationId, @NonNull String query, @Nullable Consumer<List<BibleVerse>> callback) {
+        final long requestedAt = android.os.SystemClock.elapsedRealtime();
         executor.execute(() -> {
             try {
                 String trans = (translationId != null && !translationId.trim().isEmpty()) ? translationId.trim() : "KJV";
-                List<BibleVerse> results = bibleRepo.searchScripture(trans, query);
+                List<BibleVerse> results = bibleRepo.searchScriptureAll(trans, query);
                 if (callback != null) {
                     final List<BibleVerse> res = results != null ? results : Collections.emptyList();
+                    // Timing for the phone check: the normal source's own rows and elapsed time, separate from the enrichment.
+                    Log.i("BibleSearchTiming", "source=tab rows=" + res.size()
+                            + " elapsedMs=" + (android.os.SystemClock.elapsedRealtime() - requestedAt));
                     postCallback(() -> callback.accept(res));
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error searching scripture");
+                // Null tells the reader the search failed, so it shows a note rather than "no matches".
+                Log.e(TAG, "Error searching scripture", e);
                 if (callback != null) {
-                    postCallback(() -> callback.accept(Collections.emptyList()));
+                    postCallback(() -> callback.accept(null));
                 }
             }
         });
@@ -407,6 +440,25 @@ public class BibleViewModel extends ViewModel {
             long saved = 0L;
             try {
                 saved = bibleRepo.saveNote(id, body, links, topics);
+            } catch (Exception e) {
+                Log.e(TAG, "Error saving note");
+            }
+            final long result = saved;
+            if (callback != null) {
+                postCallback(() -> callback.accept(result));
+            }
+        });
+    }
+
+    /** Saves topic, subtopic, verse references and body while keeping the note timestamp current. */
+    public void saveNote(long id, @NonNull String body, @NonNull String topicHtml,
+                         @NonNull String subtopicHtml, @NonNull String verseReferences,
+                         @NonNull List<VerseLocation> links, @NonNull List<String> topics,
+                         @Nullable Consumer<Long> callback) {
+        executor.execute(() -> {
+            long saved = 0L;
+            try {
+                saved = bibleRepo.saveNote(id, body, topicHtml, subtopicHtml, verseReferences, links, topics);
             } catch (Exception e) {
                 Log.e(TAG, "Error saving note");
             }

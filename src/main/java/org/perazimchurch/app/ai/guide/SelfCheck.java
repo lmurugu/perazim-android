@@ -30,7 +30,7 @@ public final class SelfCheck {
             + "Please ask the church office or a trusted church leader.";
     public static final int MAX_CHARS = 900;
 
-    private static final Pattern TRANSLATION = Pattern.compile("\\b(ESV|NIV|NKJV)\\b");
+    private static final Pattern TRANSLATION = Pattern.compile("\\b(NASB|ESV|NIV|NKJV|NLT|NRSV|CSB|NET|RSV)\\b");
     private static final Pattern VERDICT = Pattern.compile(
             "\\b(?:you|he|she|they|your (?:friend|father|mother|brother|sister|uncle|aunt|husband|wife|son|daughter))\\s+"
             + "(?:is|are|will|will not|won't|is not|are not|isn't|aren't|was|were)\\s+"
@@ -118,7 +118,8 @@ public final class SelfCheck {
         while (m.find()) {
             String quoted = m.group(1) != null ? m.group(1) : m.group(2);
             String norm = GuideText.normalise(quoted);
-            boolean verified = norm.split(" ").length < 4 || haystack.contains(" " + norm + " ");
+            // Every quotation is checked, however short, so the guide path matches the scripture path in OwnKnowledge.
+            boolean verified = haystack.contains(" " + norm + " ");
             if (verified) {
                 m.appendReplacement(out, Matcher.quoteReplacement(m.group()));
             } else {

@@ -10,8 +10,8 @@ import java.nio.file.Files;
 import org.junit.Test;
 
 /**
- * The guide must load its operating files: AGENTS.md (Agents.md), Skills.md, the playbooks they name, and
- * STATUS.md (Status.md), which must carry the NO-GO ZONES section that the evaluation reports against.
+ * The guide must load its operating files: Agents.md, Skills.md, BiblicalHermeneutics.md, ConversationComposition.md,
+ * the playbooks they name, and Status.md, which must carry the NO-GO ZONES section that the evaluation reports against.
  */
 public class GuideOperatingFilesLoadTest {
     private static final File GUIDE = new File("src/main/assets/ai/guide");
@@ -24,6 +24,8 @@ public class GuideOperatingFilesLoadTest {
     public void agentsSkillsAndPlaybooksLoad() throws IOException {
         GuideDocs docs = GuideDocs.load(GuideOperatingFilesLoadTest::read);
         assertFalse("Agents.md must carry a version", docs.version().trim().isEmpty());
+        assertTrue("the Qwen hermeneutics runtime block must load", docs.hermeneutics().contains("Let Scripture govern"));
+        assertTrue("the composition rules must load from Markdown", docs.composition().contains("Add no new facts"));
         assertFalse("Skills.md must index at least one skill", docs.index().isEmpty());
         for (GuideDocs.SkillEntry entry : docs.index()) {
             assertFalse("playbook " + entry.playbook + " must load", docs.playbook(entry.playbook) == null
@@ -34,7 +36,10 @@ public class GuideOperatingFilesLoadTest {
     @Test
     public void statusFileIsPresentAndDeclaresNoGoZones() throws IOException {
         String status = read("Status.md");
-        assertTrue("Status.md must have a NO-GO ZONES section", status.contains("NO-GO ZONES"));
+        assertTrue("Status.md must describe the reviewed no-go subject policy", status.contains("SOFT NO-GO SUBJECTS"));
         assertTrue("Status.md must name the evaluation gates", status.contains("100%") && status.contains("98%"));
+        assertTrue("Status.md must distinguish chat context from model training",
+                status.toLowerCase(java.util.Locale.ROOT).contains("do not retrain the model"));
+        assertTrue("Status.md must document encrypted conversation continuity", status.contains("encrypted context window"));
     }
 }

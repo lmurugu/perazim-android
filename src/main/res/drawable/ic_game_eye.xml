@@ -12,11 +12,11 @@
         </aapt:attr>
     </path>
     <path android:pathData="M21,32 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z"
-        android:strokeColor="#0B2C5E"
+        android:strokeColor="#4F1E5C"
         android:strokeWidth="2"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#7FD8FF" android:endColor="#1673D6"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#A67BB3" android:endColor="#681A7D"/>
         </aapt:attr>
     </path>
     <path android:pathData="M27,32 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z"

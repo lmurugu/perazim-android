@@ -31,8 +31,10 @@ final class GuideFeedbackRow {
         row.setPadding(0, dp(activity, 2), dp(activity, 24), dp(activity, 8));
         final TextView helpful = pill(activity, "Helpful");
         final TextView notHelpful = pill(activity, "Not helpful");
+        final TextView flag = pill(activity, "Flag for admin");
         row.addView(helpful);
         row.addView(notHelpful);
+        row.addView(flag);
 
         helpful.setOnClickListener(v -> {
             BoundedExecutors.io().execute(() -> GuideRuntime.feedback(activity, true, question, answer));
@@ -42,6 +44,22 @@ final class GuideFeedbackRow {
             BoundedExecutors.io().execute(() -> GuideRuntime.feedback(activity, false, question, answer));
             askForCorrection(activity, row, container, question);
         });
+        flag.setOnClickListener(v -> GuideNotesDialogs.flagForAdmin(activity, question));
+        container.addView(row);
+    }
+
+    /**
+     * Only the user-controlled "Flag for admin" choice, under a fixed boundary reply (personal life choices). Nothing is
+     * flagged unless the member taps it, and the flag dialog says the flag stays on this phone.
+     */
+    static void attachFlagOnly(final Activity activity, final LinearLayout container, final String question) {
+        final LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.END);
+        row.setPadding(0, dp(activity, 2), dp(activity, 24), dp(activity, 8));
+        final TextView flag = pill(activity, "Flag for admin");
+        row.addView(flag);
+        flag.setOnClickListener(v -> GuideNotesDialogs.flagForAdmin(activity, question));
         container.addView(row);
     }
 

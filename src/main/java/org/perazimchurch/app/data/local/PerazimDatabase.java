@@ -117,7 +117,7 @@ import org.perazimchurch.app.data.local.entity.UserEntity;
         EventRsvpEntity.class,
         DailyChallengeEntity.class
     },
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @TypeConverters({Converters.class})
@@ -281,6 +281,16 @@ public abstract class PerazimDatabase extends RoomDatabase {
         }
     };
 
+    public static final Migration MIGRATION_12_13 = new Migration(12, 13) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            // Split the old note into its four editable parts without rewriting or dropping existing note content.
+            db.execSQL("ALTER TABLE `bible_notes` ADD COLUMN `topicHtml` TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE `bible_notes` ADD COLUMN `subtopicHtml` TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE `bible_notes` ADD COLUMN `verseReferences` TEXT NOT NULL DEFAULT ''");
+        }
+    };
+
     public static PerazimDatabase getInstance(Context context) {
         if (INSTANCE == null) {
             synchronized (PerazimDatabase.class) {
@@ -294,7 +304,7 @@ public abstract class PerazimDatabase extends RoomDatabase {
                             DATABASE_NAME
                     )
                     .openHelperFactory(new SupportOpenHelperFactory(databaseKey))
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .build();
                 }
             }

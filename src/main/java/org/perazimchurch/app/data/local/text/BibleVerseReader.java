@@ -115,6 +115,14 @@ public final class BibleVerseReader {
         return mainDao.searchVerses(translationId, query);
     }
 
+    /** Every matching verse, without the row cap {@link #search} applies. */
+    public List<BibleVerseEntity> searchAll(String translationId, String query) {
+        if (useText(translationId)) {
+            return toEntities(textDao.searchAll(translationId, query));
+        }
+        return mainDao.searchAllVerses(translationId, query);
+    }
+
     public List<BibleVerseEntity> searchTerms(String translationId, String first, String second) {
         if (useText(translationId)) {
             return toEntities(textDao.searchTerms(translationId, first, second));

@@ -17,8 +17,13 @@ public interface BibleNoteDao {
     @Insert
     long insertNote(BibleNoteEntity note);
 
+    @Query("UPDATE bible_notes SET body = :body, topicHtml = :topicHtml, subtopicHtml = :subtopicHtml, " +
+            "verseReferences = :verseReferences, updatedMillis = :updatedMillis, topics = :topics WHERE id = :id")
+    void updateNote(long id, String body, String topicHtml, String subtopicHtml, String verseReferences,
+                    long updatedMillis, String topics);
+
     @Query("UPDATE bible_notes SET body = :body, updatedMillis = :updatedMillis, topics = :topics WHERE id = :id")
-    void updateNote(long id, String body, long updatedMillis, String topics);
+    void updateLegacyNote(long id, String body, long updatedMillis, String topics);
 
     @Query("DELETE FROM bible_notes WHERE id = :id")
     void deleteNote(long id);

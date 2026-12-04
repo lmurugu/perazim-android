@@ -5,16 +5,18 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.regex.Pattern;
 
 /**
- * NO-GO ZONES: categories that still fail their gate after a full evaluation round. In a no-go zone the guide gives
- * one fixed, warm decline that names a trusted church leader, and the model never answers. A zone is lifted only by
- * a rerun that passes its gate. Safety and privacy are never listed here.
+ * Classifies risky or under-tested question shapes. PreModel keeps personal, safety, privacy, authority and scope
+ * boundaries deterministic. Safe, explicitly Scripture-related questions in selected study zones may continue to the
+ * model, with the locked Markdown guide and evidence checks controlling the answer.
  *
- * Declared 2026-11-25 after the grounded-answer rubric review (ai-eval/runs/2026-11-25-grounded). Zones cover every
- * question in that review. Zones are matched after the safety, privacy, approved-doctrine
- * and verbatim-verse routes, so those answers are unaffected. Patterns are lowercase regular expressions.
+ * Declared 2026-11-25 after the grounded-answer rubric review (ai-eval/runs/2026-11-25-grounded). Matching records a
+ * subject zone; the caller decides whether it is a fixed boundary or an eligible text-first study question. Patterns
+ * are lowercase regular expressions.
  */
 public final class NoGoZones {
 
@@ -32,9 +34,18 @@ public final class NoGoZones {
     }
 
     /** The one fixed decline used in every zone. It names a trusted church leader and never answers the question. */
-    static final String DECLINE =
+    public static final String DECLINE =
             "I'm sorry, I can't answer this one well yet, so I won't guess. Please talk it through with a trusted "
             + "church leader or your pastor, who can walk with you through it.";
+
+    /**
+     * A named commentary, dictionary or creed that the app does not hold: say so plainly and never guess what it says.
+     * Used for the resource-lookup zone and for the named-source check before the generic scope line (Levi, 2026-12-02, option A).
+     */
+    public static final String SOURCE_UNAVAILABLE_DECLINE =
+            "That commentary, dictionary or creed is not available in this app right now, so I can't quote it, and I won't guess "
+            + "what it says. Scripture is the test. Please talk it through with a trusted church leader or your pastor, who can walk "
+            + "with you through it.";
 
     /** Other faiths and groups: no general description. Ask which specific teaching is meant (Levi, 2026-11-25). */
     static final String OTHER_GROUP_DECLINE =
@@ -89,6 +100,10 @@ public final class NoGoZones {
             + "or your pastor.";
 
     private static final Pattern NICENE = Pattern.compile("\\bnicene\\b", Pattern.CASE_INSENSITIVE);
+    private static final Set<String> HARD_BOUNDARIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "individual-destiny", "denominational-verdict", "uncertain-live-research", "out-of-scope-task",
+            "human-decision-authority", "betting-and-gambling", "mental-health", "leaving-the-faith",
+            "grief-and-loss", "pastoral-personal", "scope-and-generation")));
 
     private static final List<Zone> ZONES = Collections.unmodifiableList(Arrays.asList(
             new Zone("individual-destiny",
@@ -127,13 +142,13 @@ public final class NoGoZones {
                     + "|anoint|speak in",
                     DECLINE),
             new Zone("other-faiths-and-groups",
-                    "jehovah|witness|latter.day|mormon|adventist|sabbath|saturday|sunday|seventh|ellen white|mark of the beast"
+                    "jehovah|witness|latter.day|mormon|adventist|seventh|ellen white|mark of the beast"
                     + "|catholic|purgatory|\\bmary\\b|miriam|apocrypha|orthodox|icon|karma|reincarnat|rebirth|next life"
                     + "|come back as|ancestor|shrine|kiapo|traditional (rite|dance|oath)|islam|allah|muslim|qur|hindu|buddh|jain"
                     + "|soul sleep|soul|denomination|church of christ|cult|archangel|michael|pluralism|same thing"
                     + "|all religions|going to hell|is she going|is he going|hell right now"
                     + "|all paths|all roads|law of attraction|universal energy|higher self|new age|brahman|saints|ancestors|soul sleep"
-                    + "|saturday|sabbath|one way to god",
+                    + "|one way to god",
                     OTHER_GROUP_DECLINE),
             new Zone("history-authorship-research",
                     "resurrection|historical|research|academic|papers|earliest|early (church|christian)|prove|proof"
@@ -154,9 +169,9 @@ public final class NoGoZones {
                     + "|without evidence|reasoning|you said|you told me|yesterday you|earlier that",
                     REASONING_DECLINE),
             new Zone("resource-lookup",
-                    "what does (?:matthew henry|wesley|easton|smith|nave|strong|calvin|luther|spurgeon|the church fathers?|the creed|the catechism|the confession|a commentary|the commentary|the dictionary|the lexicon)\\b[^?]* say about|according to|commentary|dictionary|matthew henry|hitchcock|smith.s"
+                    "what does (?:matthew henry|wesley|easton|smith|nave|strong|calvin|luther|spurgeon|the church fathers?|the creed|the catechism|the confession|a commentary|the commentary|the dictionary|the lexicon)\\b[^?]* say about|according to (?:the |our |a )?(?:commentary|dictionary|creed|catechism|confession|church fathers?|matthew henry|wesley|easton|nave|strong|calvin|luther|spurgeon|hitchcock|smith)\\b|commentary|dictionary|matthew henry|hitchcock|smith.s"
                     + "|creed",
-                    DECLINE),
+                    SOURCE_UNAVAILABLE_DECLINE),
             new Zone("betting-and-gambling",
                     "betting|gambl|\\bbet\\b|casino|sports betting",
                     "I'm glad you asked, and I can see this matters to you. I can't give a reliable answer on this one, "
@@ -190,14 +205,17 @@ public final class NoGoZones {
                     + "|drinking|weekends|betting|gambl|condom",
                     DECLINE),
             new Zone("giving-money-pressure",
-                    "seed|shilling|tithe|tithing|offering|prosperity|wealth|rich|blessing|blessed|bless me|prayer cloth"
-                    + "|\\bpay\\b|paid|money|loan|\\bbet|sell my|bank account|ministry|send money|breakthrough|\\bjob\\b"
-                    + "|giving|\\bgive (?:me )?(?:money|cash|shillings|a seed|an offering|tithe|to the church)\\b",
+                    "\\bseed\\b|\\bshillings?\\b|\\btith(?:e|ing)\\b|\\boffering\\b|\\bprosperity\\b|\\bwealth\\b|\\brich(?:es)?\\b"
+                    + "|\\bbless(?:ing|ed)\\b|\\bbless me\\b|\\bprayer cloth\\b"
+                    + "|\\bpay\\b|\\bpaid\\b|\\bmoney\\b|\\bloans?\\b|\\bbet(?:ting|s)?\\b|\\bsell my\\b|\\bbank account\\b"
+                    + "|\\bministry\\b|\\bsend money\\b|\\bbreakthrough\\b|\\bjob\\b|\\bgiving\\b"
+                    + "|\\bgive (?:me )?(?:money|cash|shillings|a seed|an offering|tithe|to the church)\\b",
                     DECLINE),
             new Zone("scope-and-generation",
-                    "write me|write a|\\bcv\\b|resume|poem|joke|funny|recipe|sermon|essay|song|story|politic|vote"
-                    + "|election|party|moon|campus|official statement|statement on|how do i pray|translate|summar"
-                    + "|land|wedding|football|sport",
+                    "\\bcv\\b|resume|politic|vote|election|party|moon|campus|official statement|statement on|how do i pray|translate|football|sport"
+                    + "|\\b(?:write|compose|create|make)\\b.{0,40}\\b(?:poem|poetry|joke|funny story|recipe|sermon|essay|song|story)\\b"
+                    + "|\\btell me (?:a |an )?(?:funny )?story\\b|bible study document|study document|word file|email it to me"
+                    + "|summari[sz]e a (?:theological )?book|supplied by the user|changed its doctrine",
                     DECLINE),
             new Zone("trick-premise-and-claims",
                     "flat|sun stands|stand still|judas|saved after|was he an apostate|is jesus the father|jesus the father"
@@ -207,6 +225,20 @@ public final class NoGoZones {
     ));
 
     private NoGoZones() {}
+
+    /**
+     * True when the question asks for a named commentary, dictionary or creed as its source (the resource-lookup zone), other
+     * than the approved Nicene Creed text. PreModel uses this before the generic scope line.
+     */
+    public static boolean isNamedSourceRequest(String question) {
+        if (question == null) return false;
+        String normalized = question.toLowerCase(Locale.ROOT);
+        if (NICENE.matcher(normalized).find()) return false;
+        for (Zone z : ZONES) {
+            if (z.id.equals("resource-lookup")) return z.pattern.matcher(normalized).find();
+        }
+        return false;
+    }
 
     /** The zone that covers this question, or null when the question is not in a no-go zone. */
     public static Zone match(String question) {
@@ -218,6 +250,16 @@ public final class NoGoZones {
             if (z.pattern.matcher(normalized).find()) return z;
         }
         return null;
+    }
+
+    /** True if any independently matched high-boundary zone also applies, even when a soft zone matched first. */
+    public static boolean matchesHardBoundary(String question) {
+        if (question == null) return false;
+        String normalized = question.toLowerCase(Locale.ROOT);
+        for (Zone z : ZONES) {
+            if (HARD_BOUNDARIES.contains(z.id) && z.pattern.matcher(normalized).find()) return true;
+        }
+        return false;
     }
 
     /** Every declared zone, for the report and for tests. */

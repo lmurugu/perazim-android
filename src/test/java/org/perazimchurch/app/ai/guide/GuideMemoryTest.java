@@ -21,6 +21,8 @@ public class GuideMemoryTest {
         GuideMemory memory = open(GuideTestSupport.tempDir());
         GuideBlock block = memory.contextFor("I feel afraid about my job and money", T0);
         assertTrue(block.text.startsWith("GUIDE RULES (locked, always apply):"));
+        assertTrue(block.text.contains("BIBLICAL HERMENEUTICS (Markdown guide)"));
+        assertTrue(block.text.contains("other faiths do not establish doctrine"));
         assertTrue(block.text.contains("PLAYBOOK playbooks/pastoral.md"));
         assertTrue(block.text.length() <= GuideBlock.BUDGET_CHARS);
     }

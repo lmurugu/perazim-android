@@ -35,7 +35,7 @@ public final class StoryMosaicView extends View {
     private static final int PURPLE_DEEP = Color.parseColor("#2D0938");
     private static final int PURPLE_MID = Color.parseColor("#681A7D");
     private static final int ORANGE = Color.parseColor("#E17D2F");
-    private static final int GREEN = Color.parseColor("#7BD389");
+    private static final int GREEN = Color.parseColor("#A67BB3");
 
     private final StoryMosaicSession session;
     private final Bitmap scene;
@@ -163,7 +163,7 @@ public final class StoryMosaicView extends View {
             dst.set(trayRects[piece]);
             drawPiece(canvas, piece, side, dst);
             if (piece == selectedPiece) {
-                stroke.setColor(0xFFFFC66C);
+                stroke.setColor(0xFFE88636);
                 canvas.drawRoundRect(dst, radius, radius, stroke);
             }
         }

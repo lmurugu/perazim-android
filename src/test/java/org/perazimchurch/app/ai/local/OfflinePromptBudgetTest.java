@@ -84,4 +84,24 @@ public final class OfflinePromptBudgetTest {
         assertTrue(built.prompt.contains("Grounded passage."));
         assertTrue(built.prompt.length() <= LocalPrompt.MAX_PROMPT_CHARS);
     }
+
+    @Test public void longQuestionAndGuideStillShowTwoCitationEligibleSources() throws Exception {
+        JSONArray evidence = new JSONArray()
+                .put(item("syn-a", repeat("First source evidence. ", 300)))
+                .put(item("syn-b", repeat("Second source evidence. ", 300)));
+        String guide = repeat("Locked guidance remains available to the model. ", 70);
+        String question = repeat("Prior conversation context. ", 30);
+        String rule = repeat("Use only shown evidence and answer plainly. ", 18);
+
+        LocalPrompt.Built built = LocalPrompt.buildBounded(question,
+                new ConversationHistory().snapshot(), evidence, guide, rule);
+
+        assertEquals("two eligible evidence excerpts must survive by trimming optional guide tail", 2,
+                built.shownEvidence.length());
+        assertTrue(built.prompt.contains("Locked guidance remains available"));
+        assertTrue(built.prompt, built.prompt.contains("First source evidence."));
+        assertTrue(built.prompt, built.prompt.contains("Second source evidence."));
+        assertTrue("prompt must remain within its hard character budget",
+                built.prompt.length() <= LocalPrompt.MAX_PROMPT_CHARS);
+    }
 }
