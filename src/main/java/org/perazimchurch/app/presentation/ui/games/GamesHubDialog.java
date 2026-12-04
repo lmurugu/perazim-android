@@ -30,6 +30,7 @@ import org.perazimchurch.app.data.local.session.SessionManager;
 import org.perazimchurch.app.data.remote.GamesLeaderboardRemoteSource;
 import org.json.JSONObject;
 import androidx.annotation.NonNull;
+import org.perazimchurch.app.domain.games.AnswerTileStates;
 import org.perazimchurch.app.domain.games.BibleGames;
 import org.perazimchurch.app.domain.games.engine.GameDefinition;
 import org.perazimchurch.app.domain.games.engine.GameSession;
@@ -41,6 +42,7 @@ import org.perazimchurch.app.domain.games.catalog.WhoAmIBank;
 import org.perazimchurch.app.domain.games.engine.StarRating;
 import org.perazimchurch.app.presentation.ui.games.common.GameAudio;
 import org.perazimchurch.app.presentation.ui.games.common.GameAudioSettings;
+import org.perazimchurch.app.presentation.ui.games.common.GameFx;
 import org.perazimchurch.app.domain.games.BibleGames.Card;
 import org.perazimchurch.app.domain.games.FillTheGap;
 import org.perazimchurch.app.domain.games.LadderOfFaith;
@@ -67,6 +69,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -94,6 +97,9 @@ public final class GamesHubDialog extends Dialog {
     private LadderOfFaith ladder;
     private long seed;
     private final Handler handler = new Handler(Looper.getMainLooper());
+
+    /** Pause after an answer, so the answer's tile states show before the next screen. */
+    private static final long ANSWER_PAUSE_MS = 700;
 
     /** Set before showing when a single game should open straight away, for example from Home. */
     private String pendingGame;
@@ -433,18 +439,28 @@ public final class GamesHubDialog extends Dialog {
 
     private void finishScored(String oldKey, int score, int size, String lastAnswer) {
         if (!activeOwner()) return;
-        int best = Math.max(scores.getInt(scorePrefix + oldKey, 0), score);
-        scores.edit().putInt(scorePrefix + oldKey, best).apply();
-        int stars = roundStars(score, size);
+        int stars = saveScored(oldKey, score, size);
         String summary = score + " / " + size + " correct";
-        saveResult(stars, stars >= 2, summary);
         showResult(stars, stars >= 2, lastAnswer == null ? summary : summary + "\n" + lastAnswer,
                 "Earn two stars to open the next level.");
     }
 
-    private void solvedResult(int stars, String summary) {
+    /**
+     * Saves the best score and the level result of a finished scored run. The answer handlers call this on the
+     * last answer itself, so leaving during the answer pause cannot lose the result. Saving twice is harmless.
+     */
+    private int saveScored(String oldKey, int score, int size) {
+        int best = Math.max(scores.getInt(scorePrefix + oldKey, 0), score);
+        scores.edit().putInt(scorePrefix + oldKey, best).apply();
+        int stars = roundStars(score, size);
+        saveResult(stars, stars >= 2, score + " / " + size + " correct");
+        return stars;
+    }
+
+    /** A solved run (Word Search, Memory Match, Story Timeline, Road): save now, show the result after the answer pause. */
+    private void solvedResultPaused(int stars, String summary) {
         saveResult(stars, true, summary);
-        showResult(stars, true, summary, "");
+        pauseThen(() -> showResult(stars, true, summary, ""));
     }
 
     private void statsBar() {
@@ -851,8 +867,87 @@ public final class GamesHubDialog extends Dialog {
         return GameAudio.get(activity).announce(campaignId, reaction);
     }
 
-    private void answerFeedback(boolean correct) {
-        GameAudio.get(activity).answerFeedback(correct);
+    /**
+     * Answer cue for the hub games. With a view, GameFx pulses it when right or shakes it when wrong, and plays the
+     * sound and haptic. Without one (a reveal, or a move with no tile) only the sound plays, as before.
+     */
+    private void answerCue(View view, boolean correct) {
+        if (view == null) {
+            GameAudio.get(activity).answerFeedback(correct);
+            return;
+        }
+        float elevation = view.getElevation();
+        if (correct) GameFx.correct(view); else GameFx.wrong(view);
+        // GameFx.pulse raises the elevation and never lowers it. Put it back once the pulse has ended.
+        handler.postDelayed(() -> view.setElevation(elevation), 400);
+    }
+
+    /** Runs the next screen after the answer pause, so the answer's tile states show first. */
+    private void pauseThen(Runnable next) {
+        handler.postDelayed(() -> { if (isShowing() && activeOwner()) next.run(); }, ANSWER_PAUSE_MS);
+    }
+
+    /**
+     * Answer tile states. The chosen tile shows right or wrong. When the chosen tile was wrong, or nothing was
+     * chosen (a reveal), the right answer is marked too. Every other tile dims. All tiles lock.
+     */
+    private void markAnswer(List<Button> tiles, View chosen, boolean right, String rightAnswer) {
+        int chosenIndex = chosen == null ? -1 : tiles.indexOf(chosen);
+        int rightIndex = -1;
+        for (int i = 0; i < tiles.size() && rightIndex < 0; i++) {
+            if (String.valueOf(tiles.get(i).getTag()).equals(rightAnswer)) rightIndex = i;
+        }
+        AnswerTileStates.State[] states = AnswerTileStates.states(tiles.size(), chosenIndex, rightIndex, right);
+        for (int i = 0; i < tiles.size(); i++) {
+            Button tile = tiles.get(i);
+            String label = String.valueOf(tile.getTag());
+            tile.setEnabled(false);
+            switch (states[i]) {
+                case CHOSEN_RIGHT:
+                case ANSWER_MARKED:
+                    styleTile(tile, label, true);
+                    break;
+                case CHOSEN_WRONG:
+                    styleTile(tile, label, false);
+                    break;
+                default:
+                    tile.setAlpha(0.4f);
+                    break;
+            }
+        }
+    }
+
+    /** Right uses the orange brand fill; wrong uses the purple ghost fill with a soft stroke. The ✓ and ✗ marks carry the state too. */
+    private void styleTile(Button tile, String label, boolean right) {
+        styleButton(tile, (right ? "✓ " : "✗ ") + label, right);
+        if (!right) {
+            GradientDrawable wrong = shape(PerazimTheme.COLOR_PURPLE_GHOST);
+            wrong.setStroke(dp(2), PerazimTheme.COLOR_PURPLE_SOFT);
+            tile.setBackground(wrong);
+        }
+    }
+
+    /** Text-only action, used for Reveal answer. No fill and muted text, so it does not look like an answer choice. */
+    private Button quietButton(String label) {
+        Button view = new Button(activity);
+        view.setText(label);
+        view.setAllCaps(false);
+        view.setSoundEffectsEnabled(false);
+        view.setTextSize(14);
+        view.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
+        view.setBackgroundColor(Color.TRANSPARENT);
+        view.setMinHeight(dp(40));
+        view.setMinimumHeight(dp(40));
+        view.setPadding(dp(12), dp(4), dp(12), dp(4));
+        view.setGravity(Gravity.CENTER);
+        view.setStateListAnimator(null);
+        view.setElevation(0f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(2);
+        params.bottomMargin = dp(10);
+        page.addView(view, params);
+        GameFx.attachPress(view);
+        return view;
     }
 
     private String helpNote(String tip) {
@@ -900,6 +995,7 @@ public final class GamesHubDialog extends Dialog {
                 cells[r][c] = cell;
                 row.addView(cell, new LinearLayout.LayoutParams(0, dp(36), 1f));
                 cell.setOnClickListener(v -> {
+                    if (game.complete()) return;
                     if (start[0] < 0) {
                         start[0] = rr; start[1] = cc;
                         cell.setBackgroundColor(PerazimTheme.COLOR_PURPLE_SOFT);
@@ -911,16 +1007,16 @@ public final class GamesHubDialog extends Dialog {
                     if (hit != null) {
                         for (int[] p : hit) foundCells.add(p[0] * WordSearch.SIZE + p[1]);
                         addStar();
-                        answerFeedback(true);
+                        answerCue(cell, true);
                         status.setText("Found " + game.found().size() + " of " + game.words().size());
                         if (game.complete()) {
                             solvedOnce("WORD_SEARCH");
                             feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
-                            solvedResult(3, "All " + game.words().size() + " words found");
+                            solvedResultPaused(3, "All " + game.words().size() + " words found");
                             return;
                         }
                     } else {
-                        answerFeedback(false);
+                        answerCue(cell, false);
                         Toast.makeText(activity, "Not a word in that line. Try again.", Toast.LENGTH_SHORT).show();
                     }
                     for (int r2 = 0; r2 < cells.length; r2++) {
@@ -968,11 +1064,11 @@ public final class GamesHubDialog extends Dialog {
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4));
                 row.addView(tile, lp);
                 tile.setOnClickListener(v -> {
-                    if (!activeOwner() || game.mismatchShowing() || !game.flip(index)) return;
+                    if (!activeOwner() || game.complete() || game.mismatchShowing() || !game.flip(index)) return;
                     if (game.mismatchShowing()) {
-                        answerFeedback(false);
+                        answerCue(tile, false);
                     }
-                    else if (game.tiles().get(index).matched) answerFeedback(true);
+                    else if (game.tiles().get(index).matched) answerCue(tile, true);
                     else feedback().gameCue(FeedbackManager.GameCue.PICK);
                     refreshTiles(game, tileViews);
                     int matched = 0;
@@ -987,7 +1083,7 @@ public final class GamesHubDialog extends Dialog {
                         status.setText("Complete in " + game.moves() + " moves.");
                         int pairs = game.tiles().size() / 2;
                         int stars = game.moves() <= pairs + 2 ? 3 : game.moves() <= pairs * 2 ? 2 : 1;
-                        solvedResult(stars, pairs + " pairs found in " + game.moves() + " moves");
+                        solvedResultPaused(stars, pairs + " pairs found in " + game.moves() + " moves");
                     } else if (game.mismatchShowing()) {
                         handler.postDelayed(() -> {
                             game.hideMismatch();
@@ -1034,9 +1130,9 @@ public final class GamesHubDialog extends Dialog {
                 GameMissLog.answered(activity, "story_timeline", events.get(index).title, placed);
                 if (placed) {
                     addStar();
-                    answerFeedback(true);
                     ordered.removeView(nextSlot);
-                    addText(ordered, game.placed() + ". " + events.get(index).title + " · " + events.get(index).reference, 14, true);
+                    TextView row = addText(ordered, game.placed() + ". " + events.get(index).title + " · " + events.get(index).reference, 14, true);
+                    answerCue(row, true);
                     nextSlot.setText("What happened next?");
                     ordered.addView(nextSlot);
                     b.setVisibility(View.GONE);
@@ -1045,10 +1141,10 @@ public final class GamesHubDialog extends Dialog {
                         solvedOnce("TIMELINE");
                         feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
                         int stars = game.mistakes() == 0 ? 3 : game.mistakes() < game.ordered().size() ? 2 : 1;
-                        solvedResult(stars, game.ordered().size() + " events placed · " + game.mistakes() + " mistakes");
+                        solvedResultPaused(stars, game.ordered().size() + " events placed · " + game.mistakes() + " mistakes");
                     }
                 } else {
-                    answerFeedback(false);
+                    answerCue(b, false);
                     Toast.makeText(activity, "Not yet. Think about what comes first in the story.", Toast.LENGTH_SHORT).show();
                 }
             });
@@ -1152,17 +1248,17 @@ public final class GamesHubDialog extends Dialog {
             String line = "You rolled " + mine.roll + "." + (mine.note == null ? "" : " " + mine.note);
             status.setText(line);
             refreshRoad(game, squares);
-            if (game.finished()) { finishRoad(game); return; }
+            if (game.finished()) { finishRoad(game, squares); return; }
             int landing = Math.min(mine.from + mine.roll, game.finish());
             int effect = game.effect(landing);
-            if (effect != 0) answerFeedback(effect > 0);
+            if (effect != 0) answerCue(squares[landing], effect > 0);
             else feedback().gameCue(FeedbackManager.GameCue.PICK);
             handler.postDelayed(() -> {
                 if (!activeOwner() || !roll.isAttachedToWindow()) return;
                 RoadToJerusalem.Move theirs = game.turn(false);
                 status.setText(line + "\nThe phone rolled " + theirs.roll + "." + (theirs.note == null ? "" : " " + theirs.note));
                 refreshRoad(game, squares);
-                if (game.finished()) finishRoad(game);
+                if (game.finished()) finishRoad(game, squares);
                 else roll.setEnabled(true);
             }, 650);
         });
@@ -1178,12 +1274,13 @@ public final class GamesHubDialog extends Dialog {
         return tile;
     }
 
-    private void finishRoad(RoadToJerusalem game) {
+    private void finishRoad(RoadToJerusalem game, TextView[] squares) {
         boolean won = "You".equals(game.winner());
         if (won) {
             addStar();
             solvedOnce("ROAD");
-            solvedResult(3, "You reached Jerusalem first");
+            answerCue(squares[game.finish()], true);
+            solvedResultPaused(3, "You reached Jerusalem first");
         } else {
             String summary = "The phone reached Jerusalem first";
             saveResult(0, false, summary);
@@ -1257,22 +1354,29 @@ public final class GamesHubDialog extends Dialog {
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderTestamentSort(game, feedback));
         Button old = button("Old Testament", false);
-        old.setOnClickListener(v -> {
-            if (!activeOwner()) return;
-            boolean right = game.place(TestamentSort.Testament.OLD);
-            answerFeedback(right);
-            GameMissLog.answered(activity, "old_or_new", book.name, right);
-            renderTestamentSort(game, answerLine(right, game));
-        });
+        old.setTag("Old Testament");
         Button neu = button("New Testament", false);
-        neu.setOnClickListener(v -> {
-            if (!activeOwner()) return;
-            boolean right = game.place(TestamentSort.Testament.NEW);
-            answerFeedback(right);
-            GameMissLog.answered(activity, "old_or_new", book.name, right);
-            renderTestamentSort(game, answerLine(right, game));
-        });
+        neu.setTag("New Testament");
+        List<Button> tiles = Arrays.asList(old, neu);
+        old.setOnClickListener(v -> pickTestament(game, book, TestamentSort.Testament.OLD, old, tiles));
+        neu.setOnClickListener(v -> pickTestament(game, book, TestamentSort.Testament.NEW, neu, tiles));
         addHelpTip("Think of when the book takes place. The New Testament starts with the story of Jesus.");
+    }
+
+    /** One placement. The chosen testament shows its right or wrong state, then the next card follows after the pause. */
+    private void pickTestament(TestamentSort game, TestamentSort.Book book, TestamentSort.Testament pick,
+                               Button chosen, List<Button> tiles) {
+        if (!activeOwner()) return;
+        boolean right = game.place(pick);
+        GameMissLog.answered(activity, "old_or_new", book.name, right);
+        String line = answerLine(right, game);
+        TestamentSort.Book placed = game.lastBook();
+        if (game.finished()) saveScored("TESTAMENT_SORT", game.score(), game.size());
+        answerCue(chosen, right);
+        if (placed != null) {
+            markAnswer(tiles, chosen, right, placed.testament == TestamentSort.Testament.OLD ? "Old Testament" : "New Testament");
+        }
+        pauseThen(() -> renderTestamentSort(game, line));
     }
 
     private String answerLine(boolean right, TestamentSort game) {
@@ -1305,17 +1409,22 @@ public final class GamesHubDialog extends Dialog {
         page.addView(card, wrapParams(12));
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderWhoSaidIt(game, feedback));
+        List<Button> tiles = new ArrayList<>();
         for (String choice : question.choices) {
             Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
             option.setOnClickListener(v -> {
                 if (!activeOwner()) return;
                 boolean right = game.answer(choice);
-                answerFeedback(right);
                 GameMissLog.answered(activity, "who_said_it", question.quote, right);
                 WhoSaidIt.Question answered = game.lastQuestion();
                 String line = (right ? "Correct. " : "Not quite. It was " + answered.answer + ". ")
                         + answered.reference + ".";
-                renderWhoSaidIt(game, line);
+                if (game.finished()) saveScored("WHO_SAID_IT", game.score(), game.size());
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderWhoSaidIt(game, line));
             });
         }
         addHelpTip("Think about who is being spoken to and what is happening in the story.");
@@ -1344,17 +1453,22 @@ public final class GamesHubDialog extends Dialog {
         page.addView(card, wrapParams(12));
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderFillTheGap(game, feedback));
+        List<Button> tiles = new ArrayList<>();
         for (String choice : question.choices) {
             Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
             option.setOnClickListener(v -> {
                 if (!activeOwner()) return;
                 boolean right = game.answer(choice);
-                answerFeedback(right);
                 GameMissLog.answered(activity, "fill_the_gap", question.before + "_____" + question.after, right);
                 FillTheGap.Question answered = game.lastQuestion();
                 String line = (right ? "Correct. " : "Not quite. The word was " + answered.answer + ". ")
                         + answered.reference + ".";
-                renderFillTheGap(game, line);
+                if (game.finished()) saveScored("FILL_THE_GAP", game.score(), game.size());
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderFillTheGap(game, line));
             });
         }
         addHelpTip("Try reading the verse with each choice. Listen for the one you remember.");
@@ -1487,9 +1601,13 @@ public final class GamesHubDialog extends Dialog {
         List<String> hidden = ladder.hiddenOptions();
         List<String> options = new ArrayList<>(card.options);
         Collections.shuffle(options, new java.util.Random(seed + ladder.position()));
+        List<Button> tiles = new ArrayList<>();
         for (String option : options) {
             if (hidden.contains(option)) continue;
-            button(option, false).setOnClickListener(v -> ladderAnswer(option));
+            Button tile = button(option, false);
+            tile.setTag(option);
+            tiles.add(tile);
+            tile.setOnClickListener(v -> ladderAnswer(option, tile, tiles));
         }
     }
 
@@ -1530,12 +1648,16 @@ public final class GamesHubDialog extends Dialog {
 
     private String lastMissedCitation;
 
-    private void ladderAnswer(String value) {
+    /**
+     * One rung answer. The tile shows its right or wrong state at once, and the explanation follows after the
+     * answer pause. The question history, the star and the last-run save all happen on the answer itself.
+     */
+    private void ladderAnswer(String value, Button chosen, List<Button> tiles) {
         if (!activeOwner() || ladder.answered()) return;
         hideKeyboard();
         Card card = ladder.current();
         boolean right = ladder.answer(value);
-        answerFeedback(right);
+        answerCue(chosen, right);
         org.perazimchurch.app.data.local.preference.QuestionHistoryStore.record(
                 activity, org.perazimchurch.app.data.local.preference.QuestionHistoryStore.LADDER, card.prompt, right);
         if (right) addStar(); else lastMissedCitation = card.reference;
@@ -1545,17 +1667,21 @@ public final class GamesHubDialog extends Dialog {
         String headline = ladder.correct()
                 ? (milestone ? "Milestone reached!" : "Well done!")
                 : "Let's learn this one";
-        screen(headline, "Score " + ladder.score() + " · Lives " + ladder.lives(), true);
-        text(card.answer, 24, true);
-        text(card.reference, 17, false);
-        text(card.explanation, 18, false);
+        String subline = "Score " + ladder.score() + " · Lives " + ladder.lives();
         boolean last = ladder.finished();
         if (last) saveLadder();
-        button(last ? "See results" : "Next rung", true).setOnClickListener(v -> {
-            if (last) { showMap(); return; }
-            if (ladder.next()) { if (milestone) showMap(); else ladderQuestion(); }
+        markAnswer(tiles, chosen, right, card.answer);
+        pauseThen(() -> {
+            screen(headline, subline, true);
+            text(card.answer, 24, true);
+            text(card.reference, 17, false);
+            text(card.explanation, 18, false);
+            button(last ? "See results" : "Next rung", true).setOnClickListener(v -> {
+                if (last) { showMap(); return; }
+                if (ladder.next()) { if (milestone) showMap(); else ladderQuestion(); }
+            });
+            if (!last) button("View ladder map", false).setOnClickListener(v -> { if (ladder.next()) showMap(); });
         });
-        if (!last) button("View ladder map", false).setOnClickListener(v -> { if (ladder.next()) showMap(); });
     }
 
     private int ladderStars() {
@@ -1604,10 +1730,16 @@ public final class GamesHubDialog extends Dialog {
             hint.setEnabled(false); });
         gap(12);
 
+        List<Button> tiles = new ArrayList<>();
         if (mode == Mode.QUIZ) {
             List<String> options = new ArrayList<>(card.options);
             Collections.shuffle(options, new java.util.Random(seed + round.position()));
-            for (String option : options) button(option, false).setOnClickListener(v -> submit(option));
+            for (String option : options) {
+                Button tile = button(option, false);
+                tile.setTag(option);
+                tiles.add(tile);
+                tile.setOnClickListener(v -> submit(option, tile, tiles));
+            }
         } else if (mode == Mode.WHO_AM_I) {
             EditText answer = new EditText(activity);
             answer.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
@@ -1621,7 +1753,7 @@ public final class GamesHubDialog extends Dialog {
             page.addView(answer, new LinearLayout.LayoutParams(-1, -2));
             button("Check answer", true).setOnClickListener(v -> {
                 if (answer.getText().toString().trim().isEmpty()) { answer.setError("Enter a name first"); return; }
-                submit(answer.getText().toString());
+                submit(answer.getText().toString(), answer, tiles);
             });
         } else {
             puzzle = new VersePuzzle(card, seed + round.position());
@@ -1630,7 +1762,7 @@ public final class GamesHubDialog extends Dialog {
             page.addView(puzzleArea, new LinearLayout.LayoutParams(-1, -2));
             renderPuzzle(puzzleArea);
         }
-        button("Reveal answer", false).setOnClickListener(v -> submit(""));
+        quietButton("Reveal answer").setOnClickListener(v -> submit("", null, tiles));
     }
 
     private void renderPuzzle(LinearLayout area) {
@@ -1670,7 +1802,7 @@ public final class GamesHubDialog extends Dialog {
         styleButton(check, "Check verse", true);
         check.setEnabled(puzzle.complete());
         area.addView(check, new LinearLayout.LayoutParams(-1, -2));
-        check.setOnClickListener(v -> submit(puzzle.sentence()));
+        check.setOnClickListener(v -> submit(puzzle.sentence(), check, new ArrayList<>()));
     }
 
     /** Catalog id for the legacy round in progress, used when recording each answer. */
@@ -1680,13 +1812,18 @@ public final class GamesHubDialog extends Dialog {
         return "bible_quiz";
     }
 
-    private void submit(String value) {
+    /**
+     * One answer in a Bible Quiz, Who Am I? or Verse Builder round. The tile, box or check button shows its right or
+     * wrong state at once, and the explanation follows after the answer pause. The last-answer save and the star
+     * happen on the answer itself. {@code source} is what was used (null for a reveal); {@code tiles} are the options.
+     */
+    private void submit(String value, View source, List<Button> tiles) {
         if (!activeOwner() || round.answered()) return;
         hideKeyboard();
         Card card = round.current();
         boolean correct = round.answer(value);
         if (value.isEmpty()) speak(GameAudio.Reaction.HELP);
-        else answerFeedback(correct);
+        else answerCue(source, correct);
         if (round.position() == round.size()) {
             int stars = roundStars(round.score(), round.size());
             String key = scorePrefix + mode.name();
@@ -1695,13 +1832,18 @@ public final class GamesHubDialog extends Dialog {
         }
         GameMissLog.answered(activity, legacyGameId(), card.prompt, correct);
         if (correct) addStar();
-        screen(correct ? "Well done!" : "Let's learn this one", "Score " + round.score() + " · Question " + round.position() + " of " + round.size(), true);
-        text(card.answer, 24, true);
-        text(card.reference, 17, false);
-        text(card.explanation, 18, false);
-        button(round.position() == round.size() ? "See results" : "Next question", true).setOnClickListener(v -> {
-            if (round.next()) question();
-        });
+        markAnswer(tiles, source, correct, card.answer);
+        Runnable explain = () -> {
+            screen(correct ? "Well done!" : "Let's learn this one", "Score " + round.score() + " · Question " + round.position() + " of " + round.size(), true);
+            text(card.answer, 24, true);
+            text(card.reference, 17, false);
+            text(card.explanation, 18, false);
+            button(round.position() == round.size() ? "See results" : "Next question", true).setOnClickListener(v -> {
+                if (round.next()) question();
+            });
+        };
+        if (source != null || !tiles.isEmpty()) pauseThen(explain);
+        else explain.run();
     }
 
     private void finishRound() {
