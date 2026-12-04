@@ -230,6 +230,7 @@ public final class GamesHubDialog extends Dialog {
         // Small round glass back button, matching the mockups (not a full-width button).
         ImageView back = new ImageView(activity);
         back.setImageResource(org.perazimchurch.app.R.drawable.ic_back_round);
+        back.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         back.setScaleType(ImageView.ScaleType.FIT_CENTER);
         back.setClickable(true);
@@ -1011,7 +1012,7 @@ public final class GamesHubDialog extends Dialog {
             views[i].setText(t.matched ? "✓ " + t.symbol.label : shown ? t.symbol.label : "✦");
             views[i].setContentDescription(t.matched ? "Matched " + t.symbol.label : shown ? t.symbol.label : "Flip card " + (i + 1));
             views[i].setTextColor(shown ? PerazimTheme.COLOR_TEXT_DARK : PerazimTheme.COLOR_TEXT_PRIMARY);
-            views[i].setBackground(shape(t.matched ? PerazimTheme.COLOR_ORANGE_SOFT
+            views[i].setBackground(shape(t.matched ? 0xFFF8C894
                     : shown ? PerazimTheme.COLOR_WARM_CREAM : PerazimTheme.COLOR_PURPLE_MUTED));
         }
     }
@@ -1165,7 +1166,7 @@ public final class GamesHubDialog extends Dialog {
                 else roll.setEnabled(true);
             }, 650);
         });
-        addHelpTip("Gold marks your traveller. A plus moves you forward and a minus sends you back.");
+        addHelpTip("Orange marks your traveller. A plus moves you forward and a minus sends you back.");
     }
 
     private TextView roadCell(TextView[] squares, int square) {

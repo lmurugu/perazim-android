@@ -66,10 +66,10 @@ public final class OldOrNewScreen {
             return;
         }
         TextView scoreLine = ui.text("Book " + game.position() + " of " + game.size() + " · Score " + game.score(), 12, false);
-        if (popScore) GameFx.pulse(scoreLine, 0xFFFFAA3C);
+        if (popScore) GameFx.pulse(scoreLine, 0xFFE88636);
         if (game.streak().current() >= 2) {
             TextView streakBadge = ui.text("🔥 x" + game.streak().current(), 13, true);
-            if (popScore) GameFx.pulse(streakBadge, 0xFFFFAA3C);
+            if (popScore) GameFx.pulse(streakBadge, 0xFFE88636);
         }
         ui.text(game.prompt(), 20, true);
         if (feedback != null) ui.text(feedback, 13, false);

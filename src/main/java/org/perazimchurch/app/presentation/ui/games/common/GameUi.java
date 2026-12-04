@@ -100,6 +100,7 @@ public final class GameUi implements GameChrome.Host {
         // Small round glass back button, matching the mockups (not a full-width button).
         ImageView back = new ImageView(activity);
         back.setImageResource(R.drawable.ic_back_round);
+        back.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         back.setScaleType(ImageView.ScaleType.FIT_CENTER);
         back.setClickable(true);
@@ -233,9 +234,10 @@ public final class GameUi implements GameChrome.Host {
         button.setMinWidth(0);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(12), dp(7), dp(12), dp(7));
-        GradientDrawable fill = shape(primary ? 0xFFFFC773 : PerazimTheme.COLOR_SURFACE_SOLID);
-        fill.setStroke(dp(1), primary ? 0xFFDF9747 : PerazimTheme.COLOR_STROKE);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x265F3281), fill, null));
+        GradientDrawable fill = shape(primary ? 0xFFE88636 : PerazimTheme.COLOR_SURFACE_SOLID);
+        fill.setStroke(dp(1), primary ? 0xFFC06119 : PerazimTheme.COLOR_STROKE);
+        RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(0x265F3281), fill, null);
+        button.setBackground(primary ? GameButtons.orangeGlow(activity, ripple, 14f) : ripple);
         button.setStateListAnimator(null);
         button.setElevation(0f);
     }
