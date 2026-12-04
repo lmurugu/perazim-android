@@ -460,9 +460,9 @@ public class HomeUiBinder {
         });
 
         GradientDrawable background = new GradientDrawable();
-        background.setColor(light ? Color.WHITE : 0xff191919);
+        background.setColor(PerazimTheme.COLOR_ORANGE_BRAND);
         background.setCornerRadius(dp(23));
-        background.setStroke(dp(1), light ? 0xffC8C8C8 : 0xff666666);
+        background.setStroke(dp(1), PerazimTheme.COLOR_ORANGE_MUTED);
         int ripple = light ? 0x16000000 : 0x28FFFFFF;
         button.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(ripple), background, null));
@@ -471,7 +471,7 @@ public class HomeUiBinder {
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(34), dp(34));
         logoParams.setMarginEnd(dp(8));
         button.addView(logo, logoParams);
-        TextView label = GlassKit.text(context, "Perazim Assistant", 14, true, light ? Color.BLACK : Color.WHITE);
+        TextView label = GlassKit.text(context, "Perazim Assistant", 14, true, Color.WHITE);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         button.addView(label);
         button.setOnClickListener(v -> {
