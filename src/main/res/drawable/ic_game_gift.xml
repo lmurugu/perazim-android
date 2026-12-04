@@ -24,7 +24,7 @@
         android:strokeWidth="2"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FFE88A" android:endColor="#F5A100"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#F8C894" android:endColor="#E88636"/>
         </aapt:attr>
     </path>
     <path android:pathData="M32,20 C24,6 12,10 18,17 C22,21 28,20 32,20 Z M32,20 C40,6 52,10 46,17 C42,21 36,20 32,20 Z"
@@ -32,7 +32,7 @@
         android:strokeWidth="2"
         android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#FFE88A" android:endColor="#F5A100"/>
+            <gradient android:type="linear" android:startX="32" android:startY="0" android:endX="32" android:endY="64" android:startColor="#F8C894" android:endColor="#E88636"/>
         </aapt:attr>
     </path>
     <path android:pathData="M10,24 a5,2 0 1,0 10,0 a5,2 0 1,0 -10,0 Z"

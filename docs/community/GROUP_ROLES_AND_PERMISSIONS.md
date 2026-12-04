@@ -6,7 +6,7 @@ Base: `codex/community-integration` (head `19c2b175`). The server migration woul
 
 ## 1. What this covers
 
-- **Fellowships (official):** Ladies Fellowship, Men's Fellowship, Youth Fellowship.
+- **Fellowships (official):** Ladies Fellowship, Men's Fellowship. Youth Fellowship is held back from the pilot (section 9).
 - **Departments (official):** Hospitality, Sunday School, Ushering and Protocol, Choir.
 - **Private groups (member-created):** unchanged. Any signed-in member can still create one and add people to it.
 
@@ -96,7 +96,7 @@ ALTER TABLE group_memberships
 
 - Existing groups become `PRIVATE`, so the two seeded groups (`group_cell_embu`, `group_worship_team`) keep working as they do now.
 - Official groups get fixed IDs (for example `group_fellowship_ladies`, `group_department_choir`) and are created by the church administrator. Their names come from section 1.
-- `server/schema.sql` is updated to match. `server/test/migrations.test.js` covers the migration.
+- `server/schema.sql` stays the 0001 baseline, as the server notes say. The migration is checked by `server/test/migrations.test.js` and by the fresh-database privacy run.
 
 ### 5.2 API changes (`server/src/routes/community.js`)
 

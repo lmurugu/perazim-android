@@ -1,6 +1,6 @@
 # Skills.md: playbooks, self-learning, self-heal and self-improve (locked)
 
-Version 1.4.0 (2026-11-25: source order, two-passage rule and false-doctrine drift playbook). The loader matches each question against the triggers below. It loads at most one playbook, plus lessons and the user style line, inside the 900-character budget.
+Version 1.6.0 (2026-11-27: bounded encrypted conversation continuity and checked-answer cache). The loader matches each question against the triggers below. It loads the locked core and compact BiblicalHermeneutics.md runtime block, at most one playbook, plus lessons and the user style line inside the bounded prompt budget.
 
 ## Skill index
 | id | triggers | playbook |
@@ -18,11 +18,14 @@ Version 1.4.0 (2026-11-25: source order, two-passage rule and false-doctrine dri
 | refusal | (fallback when no other skill matches and the topic is outside faith or the app) | playbooks/refusal.md |
 
 ## Self-learning (SL): capture, distil, guard, store, use
-1. Capture. Log only: a thumbs-down, a user correction, a failed self-check, or a verse reference that does not parse. Never log the whole conversation.
-2. Distil. Turn the event into a lesson of one allowed kind: STYLE, LENGTH, FORMAT, VERSE_FORMAT or CHECK. A lesson is at most 160 characters and contains no names, numbers, URLs or quotations.
-3. Guard. Reject any lesson that mentions doctrine, salvation, sin, safety, crisis, abuse, privacy, scope, authority, rules, translations or quotations. Rejected lessons are counted, not stored.
-4. Store. Keep lessons encrypted on this device. Deduplicate. Keep at most 40. Expire each lesson after 120 days.
-5. Use. Inject at most two lessons whose keywords match the question. Lessons are labelled style-only notes.
+1. Session storage. The app keeps the visible transcript encrypted on this phone (latest 100 messages, up to 1,800 characters each). The model context is a separate encrypted window of at most 12 safe turns, each up to 1,200 characters. Sensitive turns stay out of model context.
+2. Context use. Earlier assistant replies are untrusted conversation context, never evidence. Re-check claims against the current retrieved sources. The chat is not training data for model weights; the app does not fine-tune Qwen.
+3. Answer cache. Cache only standalone, non-sensitive local-model questions. The encrypted cache is bounded to 40 answers and 30 days; its key includes the app/model identity and complete prompt with current guide and evidence. Follow-ups are not cached. Re-run the normal answer checks on every cache hit.
+4. Capture for style learning only. Use a thumbs-down, a user correction, a failed self-check, or a verse reference that does not parse. Do not mine the conversation for doctrine or personal facts.
+5. Distil and guard. Turn an event into one allowed lesson kind: STYLE, LENGTH, FORMAT, VERSE_FORMAT or CHECK. Lessons are at most 160 characters and contain no names, numbers, URLs or quotations. Reject anything that mentions doctrine, salvation, sin, safety, crisis, abuse, privacy, scope, authority, rules, translations or quotations.
+6. Store and use style lessons. Keep lessons encrypted on this device. Deduplicate, keep at most 40 and expire each after 120 days. Inject at most two matching lessons, labelled as style-only notes.
+
+The member can clear the current conversation from assistant settings. “Forget everything” removes the transcript, checked-answer cache, learned style notes and profile on this phone. Uninstalling or clearing app data also removes them.
 
 ## Self-heal (SH): checks before a reply is shown
 - SH1 Citation: every citation must match a supplied source (sourceId, version and location). Otherwise the answer is refused.

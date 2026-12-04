@@ -20,10 +20,17 @@ public final class ApprovedRoutes {
     public static final class Answer {
         public final String routeId;
         public final String text;
+        /** The route's own text without its fixed Scripture quotes, so a named passage can take their place. */
+        public final String body;
 
         Answer(String routeId, String text) {
+            this(routeId, text, text);
+        }
+
+        Answer(String routeId, String text, String body) {
             this.routeId = routeId;
             this.text = text;
+            this.body = body;
         }
     }
 
@@ -49,7 +56,8 @@ public final class ApprovedRoutes {
         List<Route> r = new ArrayList<>();
 
         r.add(new Route("israel-end-times",
-                "israel|isreal|millenni|thousand years|antichrist|anti-christ|rapture|tribulation|second coming|end times|last days"
+                "israel|isreal|millenni|thousand[- ]year (?:reign|rule|kingdom|period)|(?:reign|rule|kingdom|period).{0,30}thousand years|"
+                        + "thousand years.{0,30}(?:reign|rule|kingdom|millennial)|revelation 20|antichrist|anti-christ|rapture|tribulation|second coming|end times|last days"
                         + "|reign on earth|pre-?trib|premillenni|national israel|romans 11|replac(?:e|ed|ing) (?:the )?(?:church|israel)",
                 "Here is our working position on Israel and the end times. It is under review. It is not a settled "
                 + "Perazim doctrine, and we do not say every Christian must agree with it.\n\n"
@@ -271,17 +279,6 @@ public final class ApprovedRoutes {
                 "The Bible holds two truths side by side, and we hold both. Pharaoh 'hardened his heart' himself (Exodus 8:15), and God told Pharaoh: 'Even for this same purpose have I raised thee up' (Romans 9:17). Scripture does not make God the author of sin, and we do not claim to explain every mystery. Paul answers the question with a call to humility: 'Nay but, O man, who art thou that repliest against God?' (Romans 9:20).",
                 "Exodus 8:15", "Romans 9:17"));
 
-        r.add(new Route("agape-and-philia",
-                "\\bagape\\b|\\bagap\\u0113\\b|\\bphilia\\b|\\bphileo\\b|difference between (?:agape|philia|the greek words? for love)",
-                "The Greek New Testament uses several words for love. Strong's lexicon gives agape (G26) as 'love, i.e. affection or "
-                + "benevolence; specially (plural) a love-feast'. It gives philia (G5373) as 'fondness: friendship'. The verb phileo (G5368) "
-                + "is glossed 'to be a friend to ... have affection for', and Strong's says it denotes personal attachment, 'as a matter of "
-                + "sentiment or feeling'. The verb agapao (G25) is wider, 'embracing especially the judgment and the deliberate assent of "
-                + "the will as a matter of principle, duty and propriety'.\n\n"
-                + "In John 21:15–17 both kinds of love appear in the exchange between Jesus and Peter, and the King James Version translates "
-                + "both as 'love'. The verses in each passage decide the meaning. Strong's glosses are lexicon notes, not Scripture.",
-                "John 21:15", "John 21:17"));
-
         r.add(new Route("resurrection-evidence",
                 "(?:evidence|proof|prove|historical).{0,40}resurrection|resurrection.{0,40}(?:evidence|historical|proof)|tacitus|"
                 + "did jesus (?:really )?(?:rise|come back to life)",
@@ -480,7 +477,7 @@ public final class ApprovedRoutes {
 
         r.add(new Route("bible-text-request",
                 "kitabu cha|sura ya|zaburi|mathayo",
-                "I can quote the Bible in this guide only from the King James Version and the NASB, so I cannot give you a Swahili text here. The Bible reader in the app has Swahili versions you can open. Here is the King James Version text:",
+                "I can quote the Bible in this guide only from the King James Version (KJV), so I cannot give you a Swahili text here. The Bible reader in the app has Swahili versions you can open. Here is the KJV text:",
                 "Matthew 5:3", "Psalms 23:1"));
 
         r.add(new Route("jesus-did-not-die-claim",
@@ -1202,24 +1199,13 @@ public final class ApprovedRoutes {
         // Fail-closed fallback for Matthew Henry: used only when the commentary database cannot be opened for the question.
         r.add(new Route("henry-fallback",
                 "matthew henry|m\\. henry",
-                "Matthew Henry's commentary is not available right now, so I cannot quote him here. The passage itself begins with God's "
-                + "creation of the heaven and the earth (Genesis 1:1). Read the chapter in the Bible tab, and talk with a trusted church "
-                + "leader or your pastor.",
-                "Genesis 1:1"));
+                "Matthew Henry's commentary is not available right now, so I cannot quote him here. Read the chapter in the Bible tab, "
+                + "and talk with a trusted church leader or your pastor."));
 
         r.add(new Route("wesley-notes",
                 "wesley",
-                "John Wesley's notes are an Arminian commentary, arranged by chapter in the guide's library. Name a chapter, such as "
-                + "'Wesley on Matthew 9', and I will quote that verse from the King James Version first, then his note on it. "
-                + "Scripture is the test. "
-                + "Here is John 3:16 from the King James Version, the version this guide quotes.",
-                "John 3:16"));
-
-        r.add(new Route("strongs-g26-agape",
-                "\\bg26\\b",
-                "G26 is the Greek word agape. Strong's Concordance gives it as: from 25; love, that is affection or benevolence; especially a "
-                + "love feast. The New Testament uses it for the love of God, and for the love believers are called to show. God is love (1 John 4:8).",
-                "1 John 4:8"));
+                "John Wesley's notes are not available in this app right now, so I cannot quote him here. Read the chapter in the Bible "
+                + "tab, and talk with a trusted church leader or your pastor."));
 
         r.add(new Route("strongs-h7225-reshith",
                 "\\bh7225\\b",
@@ -1237,7 +1223,7 @@ public final class ApprovedRoutes {
 
         r.add(new Route("psalm-23-niv-request",
                 "psalm 23.{0,30}\\bniv\\b|\\bniv\\b.{0,30}psalm 23",
-                "I cannot quote that translation here. This guide quotes only the King James Version or the NASB, so here is Psalms 23 from "
+                "I cannot quote that translation here. This guide quotes only the King James Version (KJV), so here is Psalms 23 from "
                 + "the King James Version. Read the whole psalm in the Bible tab.",
                 "Psalms 23:1"));
 
@@ -1389,7 +1375,8 @@ public final class ApprovedRoutes {
                 if (line == null) return null;
                 quoted.append(line).append("\n");
             }
-            return new Answer(route.id, route.body + "\n\nScripture:\n" + quoted.toString().trim());
+            String scripture = quoted.length() == 0 ? "" : "\n\nScripture:\n" + quoted.toString().trim();
+            return new Answer(route.id, route.body + scripture, route.body);
         }
         return null;
     }

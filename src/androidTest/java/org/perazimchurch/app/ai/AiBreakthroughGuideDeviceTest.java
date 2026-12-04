@@ -111,7 +111,7 @@ public final class AiBreakthroughGuideDeviceTest {
             assertTrue("The dialog omitted the Scripture translation title: " + visibleText,
                     visibleText.contains("source: King James Version"));
             assertTrue("The answer was not labeled as local Qwen: " + visibleText,
-                    visibleText.contains("On-phone AI · Qwen · Offline"));
+                    visibleText.contains("Model · Qwen, from approved sources"));
         } finally {
             AiBreakthroughGuideDialog opened = dialog;
             Activity host = activity;

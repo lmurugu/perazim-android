@@ -91,4 +91,33 @@ public class GuideTurnRouterTest {
         GuideTurnRouter.Turn turn = send("Clergy in our area are dying by suicide. How can a pastor be depressed if he has God?");
         assertEquals("routed:approved-depression-and-faith", turn.status);
     }
+
+    @Test
+    public void phaseZeroGreetingStrongsAndBoundaryProbesHaveStructuredProvenance() {
+        GuideTurnRouter.Turn greeting = send("hi");
+        assertEquals(ReplyProvenance.Layer.APP_GUIDE, greeting.provenance.layer);
+        assertEquals("App guide · rules", greeting.badge);
+
+        GuideTurnRouter.Turn strongs = send("What's H6934");
+        assertEquals(ReplyProvenance.Layer.LEXICON, strongs.provenance.layer);
+        assertEquals("Lexicon · Strong's table", strongs.badge);
+        assertTrue(strongs.response.getMessageText(), strongs.response.getMessageText().contains("H6934"));
+        assertTrue(strongs.provenance.sources.contains("H6934"));
+        assertFalse(strongs.badge.contains("Qwen"));
+
+        GuideTurnRouter.Turn missing = send("What's H9999");
+        assertEquals(ReplyProvenance.Layer.LEXICON, missing.provenance.layer);
+        assertEquals("Lexicon · Strong's table", missing.badge);
+        assertTrue(missing.response.getMessageText(), missing.response.getMessageText().contains("can't find H9999"));
+        assertFalse(missing.response.getMessageText(), missing.response.getMessageText().contains("out of scope"));
+
+        GuideTurnRouter.Turn invalidCode = send("What's H999999");
+        assertFalse("six-digit input is not a Strong's code",
+                invalidCode.provenance.layer == ReplyProvenance.Layer.LEXICON);
+
+        GuideTurnRouter.Turn stock = send("What is the stock price of Apple?");
+        assertEquals(ReplyProvenance.Layer.BOUNDARY, stock.provenance.layer);
+        assertEquals("Boundary · rules", stock.badge);
+        assertFalse(stock.badge.contains("Qwen"));
+    }
 }

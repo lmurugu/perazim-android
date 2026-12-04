@@ -204,8 +204,10 @@ public final class LampSlideScreen {
         bg.setStroke(dp(context, 1), org.perazimchurch.app.ui.theme.PerazimTheme.COLOR_STROKE);
         bg.setCornerRadius(dp(context, 12));
         if ("Continue".equals(label)) {
-            bg.setColor(0xFFFFC773);
+            bg.setColor(0xFFE88636);
             button.setTextColor(0xFF321C34);
+            button.setBackground(GameButtons.orangeGlow(context, bg, 12f));
+            return button;
         }
         button.setBackground(bg);
         return button;

@@ -7,6 +7,7 @@ import org.perazimchurch.app.ai.AiResponse;
 import org.perazimchurch.app.ai.PerazimAiEngine;
 import org.perazimchurch.app.ai.SoftSafety;
 import org.perazimchurch.app.ai.remote.ConversationHistory;
+import org.perazimchurch.app.ai.guide.GuideRuntime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -27,14 +28,17 @@ public final class GuideTurnRouter {
     public static final class Turn {
         public final String status;
         @Nullable public final AiResponse response;
+        @Nullable public final ReplyProvenance provenance;
+        /** Derived display label retained for existing callers and evaluation reports. */
         @Nullable public final String badge;
         /** True when the conversation so far should be forgotten before this reply (safety and fixed replies). */
         public final boolean clearHistory;
 
-        Turn(String status, @Nullable AiResponse response, @Nullable String badge, boolean clearHistory) {
+        Turn(String status, @Nullable AiResponse response, @Nullable ReplyProvenance provenance, boolean clearHistory) {
             this.status = status;
             this.response = response;
-            this.badge = badge;
+            this.provenance = provenance;
+            this.badge = response == null ? null : ReplyProvenance.badgeText(provenance);
             this.clearHistory = clearHistory;
         }
     }
@@ -58,6 +62,15 @@ public final class GuideTurnRouter {
     public static Turn respond(@NonNull Context c, @NonNull PerazimAiEngine engine, @Nullable String query,
                                @Nullable List<ConversationHistory.Turn> history) {
         Turn routed = route(c, engine, query);
+        if (routed.response != null && "routed:scope-refusal".equals(routed.status)
+                && org.perazimchurch.app.ai.guide.BibleFollowUpContext.isEligible(query, history)) {
+            // A short pronoun follow-up belongs to the last safe Bible exchange; let the same guarded offline path
+            // resolve its context rather than treating the words in isolation as an unrelated request.
+            return new Turn("conversation:bible-follow-up", null,
+                    ReplyProvenance.of(ReplyProvenance.Layer.NONE, "bible-follow-up",
+                            java.util.Collections.<String>emptyList(), false, null,
+                            java.util.Collections.<String>emptyList()), false);
+        }
         if (routed.response == null) return routed;
         String grounding;
         boolean requireSupport;
@@ -81,22 +94,31 @@ public final class GuideTurnRouter {
         String previous = null;
         List<String> recent = new ArrayList<>();
         if (history != null) {
-            int from = Math.max(0, history.size() - 4);
+            int from = Math.max(0, history.size() - 2);
             for (int i = from; i < history.size(); i++) {
                 ConversationHistory.Turn turn = history.get(i);
-                recent.add("<|im_start|>" + turn.role + "\n" + turn.text + "<|im_end|>");
+                String text = turn.text.substring(0, Math.min(turn.text.length(), 350));
+                recent.add("<|im_start|>" + turn.role + "\n" + text + "<|im_end|>");
             }
             for (int i = history.size() - 1; i >= 0 && previous == null; i--) {
                 ConversationHistory.Turn turn = history.get(i);
                 if ("assistant".equals(turn.role)) previous = turn.text;
             }
         }
+        String guideText = GuideRuntime.contextFor(c, query).text;
+        String compositionGuide = GuideRuntime.compositionGuide(c);
+        if (guideText == null || guideText.trim().isEmpty() || compositionGuide.trim().isEmpty()) return routed;
+        guideText = guideText + "\nCONVERSATION COMPOSITION MODE (locked Markdown):\n" + compositionGuide;
         ConversationComposer.Result composed = ConversationComposer.compose(
                 (prompt, tokens) -> OnDeviceAi.composeText(c, prompt, tokens),
-                query, grounding, previous, recent, requireSupport);
+                query, grounding, previous, recent, requireSupport, guideText);
         if (!composed.composed()) return routed;
-        return new Turn(COMPOSED_PREFIX + status, AiResponse.plainText(composed.text, null),
-                "Perazim Guide · on-phone model", false);
+        String composedRoute = COMPOSED_PREFIX + status;
+        ReplyProvenance provenance = ReplyProvenance.modelAnswer(ReplyProvenance.fromRoute(
+                        composedRoute, composed.text, query).routeId,
+                ReplyProvenance.sourceRefsFromText(query, composed.text), true, false,
+                java.util.Arrays.asList("approved-grounding", "composition-output-checked"));
+        return new Turn(composedRoute, AiResponse.plainText(composed.text, null), provenance, false);
     }
 
     /** Approved pastoral routes whose text the model may compose from. Safety-adjacent routes stay fixed. */
@@ -134,27 +156,38 @@ public final class GuideTurnRouter {
         query = correctDoctrineSpelling(query);
         AiResponse safetyFirst = PerazimAiEngine.safetyFirstResponse(query);
         if (safetyFirst != null) {
-            return new Turn("safety", safetyFirst, "Safety guidance · on-device", true);
+            return new Turn("safety", safetyFirst,
+                    ReplyProvenance.fromRoute("safety", safetyFirst.getMessageText(), query), true);
         }
         SoftSafety.Verdict safety = SoftSafety.judge(query);
         if (safety == SoftSafety.Verdict.CRISIS) {
-            return new Turn("crisis", engine.processQuery(query), "Safety guidance · on-device", true);
+            AiResponse response = engine.processQuery(query);
+            return new Turn("crisis", response,
+                    ReplyProvenance.fromRoute("crisis", response.getMessageText(), query), true);
         }
         if (safety == SoftSafety.Verdict.SOFT_CHECK) {
-            return new Turn("soft-check", engine.processQuery(query), "Safety check · on-device", false);
+            AiResponse response = engine.processQuery(query);
+            return new Turn("soft-check", response,
+                    ReplyProvenance.fromRoute("soft-check", response.getMessageText(), query), false);
         }
         // Greetings, thanks, goodbyes and "what can you do" get the varied conversational replies, not the built-in intro.
         ConversationalTurn.Reply chat = ConversationalTurn.reply(query);
-        if (chat != null) return new Turn(chat.status, AiResponse.plainText(chat.text, null), "Perazim Guide · built-in", true);
+        if (chat != null) return new Turn(chat.status, AiResponse.plainText(chat.text, null),
+                ReplyProvenance.fromRoute(chat.status, chat.text, query), true);
         AiResponse builtIn = PerazimAiEngine.builtInAppAnswer(query);
         if (builtIn != null) {
-            return new Turn("built-in", builtIn, "Perazim Guide · built-in", true);
+            return new Turn("built-in", builtIn,
+                    ReplyProvenance.fromRoute("built-in", builtIn.getMessageText(), query), true);
         }
         PreModel.Decision routed = PreModel.decide(c, query);
         if (routed != null) {
             AiResponse reply = routed.response != null ? routed.response : AiResponse.plainText(routed.answer, null);
-            return new Turn(routed.status, reply, "Perazim Guide · built-in", true);
+            return new Turn(routed.status, reply,
+                    ReplyProvenance.fromRoute(routed.status, reply.getMessageText(), query), true);
         }
-        return new Turn("none", null, null, false);
+        return new Turn("none", null,
+                ReplyProvenance.of(ReplyProvenance.Layer.NONE, "no-fixed-route",
+                        java.util.Collections.<String>emptyList(), false, null,
+                        java.util.Collections.<String>emptyList()), false);
     }
 }

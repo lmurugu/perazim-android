@@ -162,6 +162,15 @@ public class RoomBibleRepository implements BibleRepository {
 
     @Override
     public List<BibleVerse> searchScripture(String translationId, String query) {
+        return searchVerses(translationId, query, false);
+    }
+
+    @Override
+    public List<BibleVerse> searchScriptureAll(String translationId, String query) {
+        return searchVerses(translationId, query, true);
+    }
+
+    private List<BibleVerse> searchVerses(String translationId, String query, boolean all) {
         ensureAssetsReady();
         if (query == null || query.trim().isEmpty()) {
             return Collections.emptyList();
@@ -170,11 +179,11 @@ public class RoomBibleRepository implements BibleRepository {
                 ? translationId
                 : resolveDefaultTranslationId();
         String cleanQuery = query.trim();
-        List<BibleVerseEntity> entities = reader.search(resolvedTranslation, cleanQuery);
+        List<BibleVerseEntity> entities = readSearch(resolvedTranslation, cleanQuery, all);
         if ((entities == null || entities.isEmpty()) && cleanQuery.contains("-")) {
-            entities = reader.search(resolvedTranslation, cleanQuery.replace("-", " ").trim());
+            entities = readSearch(resolvedTranslation, cleanQuery.replace("-", " ").trim(), all);
         } else if ((entities == null || entities.isEmpty()) && cleanQuery.contains(" ")) {
-            entities = reader.search(resolvedTranslation, cleanQuery.replace(" ", "-").trim());
+            entities = readSearch(resolvedTranslation, cleanQuery.replace(" ", "-").trim(), all);
         }
 
         if (entities != null) {
@@ -183,6 +192,10 @@ public class RoomBibleRepository implements BibleRepository {
             }
         }
         return BibleMapper.toDomainVerseList(entities, resolvedTranslation);
+    }
+
+    private List<BibleVerseEntity> readSearch(String translationId, String query, boolean all) {
+        return all ? reader.searchAll(translationId, query) : reader.search(translationId, query);
     }
 
     @Override

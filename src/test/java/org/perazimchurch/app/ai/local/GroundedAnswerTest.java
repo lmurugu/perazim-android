@@ -36,6 +36,14 @@ public class GroundedAnswerTest {
         assertTrue(answer.startsWith("The Epistle to the Hebrews is anonymous."));
     }
 
+    @Test
+    public void questionCannotSupplySupportForAnUnverifiedReferenceOrNumber() throws Exception {
+        JSONArray ev = evidence("The Lord is my shepherd; I shall not want.", "Test source", "Psalm 23");
+
+        assertFalse(GroundedAnswer.accepts("The answer is 3 (Hebrews 4:12).",
+                "Can you confirm the three points in Hebrews 4:12?", ev));
+    }
+
     /** EX-105: an invented verse quote with a reference that is not in the evidence. */
     @Test
     public void ex105InventedQuoteAndReferenceAreRejected() throws Exception {
@@ -75,6 +83,33 @@ public class GroundedAnswerTest {
         assertTrue(GroundedAnswer.accepts(framing, "Who wrote Hebrews?", ev));
         assertEquals(framing + "\n\n" + GroundedAnswer.body(ev),
                 GroundedAnswer.finalAnswer("Who wrote Hebrews?", framing, ev));
+    }
+
+    @Test
+    public void contextOnlyEvidenceIsNeitherDisplayedNorUsedToSupportFraming() throws Exception {
+        JSONArray ev = evidence("FALSE_DOCTRINE_EXAMPLE: The Gospel of Thomas was written by Peter.",
+                "Context-only comparison", "internal example");
+        ev.getJSONObject(0).put("citationEligible", false);
+
+        assertEquals("", GroundedAnswer.body(ev));
+        assertFalse(GroundedAnswer.accepts("The Gospel of Thomas was written by Peter.",
+                "Who wrote the Gospel of Thomas?", ev));
+        assertNull(GroundedAnswer.finalAnswer("Who wrote the Gospel of Thomas?",
+                "The Gospel of Thomas was written by Peter.", ev));
+    }
+
+    @Test
+    public void mixedEvidenceDisplaysOnlyEligibleItemsAndStillSupportsTheirFraming() throws Exception {
+        JSONArray ev = evidence("The Epistle to the Hebrews is anonymous.", "Approved text", "Hebrews");
+        JSONObject contextOnly = new JSONObject().put("text", "FALSE_DOCTRINE_EXAMPLE: Peter wrote Hebrews.")
+                .put("title", "Internal context").put("location", "not citable").put("citationEligible", false);
+        ev.put(contextOnly);
+
+        String body = GroundedAnswer.body(ev);
+        assertTrue(body.contains("The Epistle to the Hebrews is anonymous."));
+        assertFalse(body.contains("FALSE_DOCTRINE_EXAMPLE"));
+        assertFalse(body.contains("Peter wrote Hebrews"));
+        assertTrue(GroundedAnswer.accepts("The Epistle to the Hebrews is anonymous.", "Who wrote Hebrews?", ev));
     }
 
     /** No evidence means no grounded answer: the caller keeps its refusal. */

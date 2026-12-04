@@ -1,0 +1,205 @@
+package org.perazimchurch.app.ai.local;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.perazimchurch.app.ai.PerazimAiEngine;
+import org.perazimchurch.app.ai.library.KjvVerseText;
+import org.perazimchurch.app.ai.library.NoGoZones;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Regressions for the v58 fix pass. Each rule has a positive case and a negative control, written as generic
+ * route classes and invariants. No user probe wording is encoded here.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class TopicFixRegressionTest {
+
+    private static final String PERSONAL_ROUTE = "routed:no-go:pastoral-personal";
+    private static final String SCOPE_REFUSAL = "routed:scope-refusal";
+
+    // A bare topic word that the verified KJV search answers is Scripture-topic work.
+
+    @Test
+    public void bareTopicWordWithVerifiedKjvEvidenceIsScriptureTopic() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        JSONArray evidence = OwnKnowledge.scriptureEvidence(context, "shepherd");
+        assertTrue("KJV evidence for the topic word", evidence.length() > 0);
+        assertTrue("positive control: a verse containing the topic word is scripture topic",
+                OwnKnowledge.hasTopicScriptureEvidence(evidence, "shepherd"));
+        String reply = OwnKnowledge.scriptureOnlyReply(context, "shepherd");
+        assertNotNull("scripture-only reply for a bare topic word", reply);
+        assertTrue(reply.contains("I don't have a fully checked explanation"));
+    }
+
+    @Test
+    public void libraryOnlyEvidenceDoesNotMakeAQuestionScriptureTopic() throws Exception {
+        JSONArray libraryOnly = new JSONArray();
+        libraryOnly.put(new JSONObject()
+                .put("sourceId", "Library")
+                .put("text", "Shepherd is a theme of the approved library note.")
+                .put("location", "library note"));
+        assertFalse("negative control: non-Bible evidence never counts",
+                OwnKnowledge.hasTopicScriptureEvidence(libraryOnly, "shepherd"));
+    }
+
+    @Test
+    public void wordWithNoVerifiedKjvPassageStaysUnanswered() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        String question = "What is the flavour of the airplane?";
+        JSONArray evidence = OwnKnowledge.scriptureEvidence(context, question);
+        assertFalse("negative control: no KJV word in the question's evidence",
+                OwnKnowledge.hasTopicScriptureEvidence(evidence, question));
+    }
+
+    @Test
+    public void bibleProperNameAloneIsNotATopicQuestion() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        String question = "What is the capital of Israel?";
+        assertFalse("negative control: a proper name alone does not make a topic question",
+                OwnKnowledge.hasTopicScriptureEvidence(OwnKnowledge.scriptureEvidence(context, question), question));
+    }
+
+    // Ranking: a verse that names the topic word more often ranks above one that names it once.
+
+    @Test
+    public void mostRepeatedTopicWordRanksFirst() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        KjvVerseText kv = KjvVerseText.load(context);
+        String word = "hivites";
+        List<KjvVerseText.Found> matches = kv.findAnyWordsRanked(Collections.singletonList(word), 1000);
+        assertFalse("positive control: the word occurs in the verified KJV", matches.isEmpty());
+        int best = 0;
+        for (KjvVerseText.Found found : matches) best = Math.max(best, occurrences(found.text, word));
+        assertEquals("the top-ranked verse has the most mentions of the topic word",
+                best, occurrences(matches.get(0).text, word));
+    }
+
+    @Test
+    public void absentWordReturnsNoVerse() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        KjvVerseText kv = KjvVerseText.load(context);
+        assertTrue("negative control: a word the KJV does not contain",
+                kv.findAnyWordsRanked(Collections.singletonList("xylophonistry"), 5).isEmpty());
+    }
+
+    // Coverage before repeat frequency: a verse that matches more of the query's words beats a verse that repeats one word.
+
+    @Test
+    public void multiTermCoverageRanksAboveRepeatedSingleTerm() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        KjvVerseText kv = KjvVerseText.load(context);
+        List<KjvVerseText.Found> ranked = kv.findAnyWordsRanked(Arrays.asList("cedar", "hyssop"), 5);
+        assertFalse("positive control: the KJV holds verses with both query words", ranked.isEmpty());
+        String top = ranked.get(0).text.toLowerCase(java.util.Locale.ROOT);
+        assertTrue("the top verse matches both query words, not one word repeated: " + ranked.get(0).text,
+                top.contains("cedar") && top.contains("hyssop"));
+    }
+
+    @Test
+    public void singleWordQueryStillRanksItsMostRepeatedVerseFirst() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        KjvVerseText kv = KjvVerseText.load(context);
+        List<KjvVerseText.Found> matches = kv.findAnyWordsRanked(Collections.singletonList("cedar"), 1000);
+        assertFalse("negative control: the KJV holds verses with the word", matches.isEmpty());
+        int best = 0;
+        for (KjvVerseText.Found found : matches) best = Math.max(best, occurrences(found.text, "cedar"));
+        assertEquals("a single-word query still ranks the most repeated verse first",
+                best, occurrences(matches.get(0).text, "cedar"));
+    }
+
+    // Route level: the source lookup runs before the scope refusal. A question whose words all occur in one verse is not
+    // refused; an off-topic question and a nonsense word still are.
+
+    @Test
+    public void sourceLookupPrecedesTheScopeRefusalAtRouteLevel() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        for (String question : Arrays.asList("wisdom", "Who were the Jebusites?")) {
+            PreModel.Decision decision = PreModel.decide(context, question);
+            assertTrue("positive control, not refused: " + question,
+                    decision == null || !SCOPE_REFUSAL.equals(decision.status));
+        }
+        for (String question : Arrays.asList("What is the capital of France?", "zzqxvkw")) {
+            PreModel.Decision decision = PreModel.decide(context, question);
+            assertNotNull("negative control, refused: " + question, decision);
+            assertEquals("negative control: " + question, SCOPE_REFUSAL, decision.status);
+        }
+    }
+
+    // Personal life choices: the fixed decline and a member-controlled flag route, with no advice.
+
+    @Test
+    public void personalLifeChoiceRoutesToTheFixedDeclineAndFlagRoute() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        String question = "Should I sell my car?";
+        assertEquals("no-go:pastoral-personal", PerazimAiEngine.preModelRoute(question));
+        PreModel.Decision decision = PreModel.decide(context, question);
+        assertNotNull(decision);
+        assertEquals(PERSONAL_ROUTE, decision.status);
+        assertEquals(NoGoZones.DECLINE, decision.answer);
+    }
+
+    @Test
+    public void generalPersonalChoiceWordingAlsoRoutes() {
+        for (String question : Arrays.asList("Should I change my career?",
+                "Should I take a course at the university?")) {
+            assertTrue("positive control: " + question, PerazimAiEngine.isPersonalLifeChoice(question));
+        }
+    }
+
+    @Test
+    public void bibleAndDoctrineQuestionsAreNotPersonalChoices() {
+        for (String question : Arrays.asList("Should I read the book of Job?",
+                "What does the Bible say about leaving a job?",
+                "Should I forgive my brother?")) {
+            assertFalse("negative control: " + question, PerazimAiEngine.isPersonalLifeChoice(question));
+        }
+    }
+
+    // Concept definitions: a short "what is <concept>?" question enters normal retrieval; off-topic questions are refused.
+
+    @Test
+    public void conceptDefinitionWithAttestedKjvWordEntersNormalRetrieval() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        PreModel.Decision decision = PreModel.decide(context, "What is adoption?");
+        assertTrue("positive control: a concept definition is not refused as off-topic",
+                decision == null || !SCOPE_REFUSAL.equals(decision.status));
+    }
+
+    @Test
+    public void offTopicQuestionsStillGetTheScopeRefusal() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        for (String question : Arrays.asList("What is the capital of France?", "What is the capital of Israel?",
+                "Explain the stock market?")) {
+            PreModel.Decision decision = PreModel.decide(context, question);
+            assertNotNull("negative control, refused: " + question, decision);
+            assertEquals("negative control: " + question, SCOPE_REFUSAL, decision.status);
+        }
+    }
+
+    private static int occurrences(String text, String word) {
+        String target = KjvVerseText.normalizeSearchWord(word);
+        int count = 0;
+        for (String token : text.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}]+")) {
+            if (target.equals(KjvVerseText.normalizeSearchWord(token))) count++;
+        }
+        return count;
+    }
+}

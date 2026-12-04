@@ -79,7 +79,7 @@ public final class LampSlideBoardView extends View {
         outlinePaint.setColor(0x66FFFFFF);
         flashPaint.setStyle(Paint.Style.STROKE);
         flashPaint.setStrokeWidth(3f * density);
-        flashPaint.setColor(0xFFFFB74D);
+        flashPaint.setColor(0xFFF8C894);
         sweepPaint.setColor(0xFFFFFFFF);
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }

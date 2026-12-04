@@ -89,8 +89,39 @@ public final class DriftDetector {
         for (int i = 0; i < PATTERNS.length; i++) {
             Matcher m = PATTERNS[i].matcher(text);
             if (m.find()) hits.add(new Hit(RULES[i][0], m.group()));
+            else if (conceptLabelMatches(text, RULES[i][0])) {
+                // Catalog labels are a low-confidence retrieval alias. Require every meaningful term so
+                // ordinary Bible questions don't get routed by one broad word like "church" or "son".
+                hits.add(new Hit(RULES[i][0], RULES[i][0].replace('_', ' ')));
+            }
         }
         return hits;
+    }
+
+    private static boolean conceptLabelMatches(String text, String id) {
+        String[] terms = id.split("_");
+        int meaningfulTerms = 0;
+        for (String term : terms) {
+            if (isLabelStopWord(term)) continue;
+            meaningfulTerms++;
+            if (!containsLabelTerm(text, term)) return false;
+        }
+        return meaningfulTerms >= 2;
+    }
+
+    private static boolean isLabelStopWord(String term) {
+        return "no".equals(term) || "for".equals(term) || "the".equals(term)
+                || "and".equals(term) || "of".equals(term) || "question".equals(term);
+    }
+
+    private static boolean containsLabelTerm(String text, String term) {
+        String expression;
+        if ("denial".equals(term)) expression = "(?:denial|deny|denies|denied|denying)";
+        else if ("crucifixion".equals(term)) expression = "crucifix(?:ion|ed|ing)?";
+        else if ("saint".equals(term)) expression = "saints?";
+        else expression = Pattern.quote(term) + "\\w*";
+        return Pattern.compile("\\b" + expression + "\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(text).find();
     }
 
     /** True when the question touches at least one drift concept. */
