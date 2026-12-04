@@ -45,7 +45,7 @@ Rules:
 | Choose who may comment | Yes | No (D2) | No | No | No | Yes |
 | Post in the group | Yes | Yes | Yes | Yes | Yes, if the group allows all members | Yes |
 | Comment on a post | Yes | Yes | Yes | Yes | Yes, if the group allows all members | Yes |
-| Delete any post or comment in the group | Yes | Yes (D1) | Yes (D1) | Yes (D1) | Own posts and comments only | Yes |
+| Delete any post or comment in the group | Yes | Yes (D1) | Yes (D1) | No (D1) | Own posts and comments only | Yes |
 | Edit name and description | Yes | No | No (D3) | No | No | Yes |
 | Schedule a class (existing feature) | Yes | No | No | No | No | Yes |
 | Create an official group | No | No | No | No | No | Yes |
@@ -147,11 +147,28 @@ A single server helper decides every group permission, so each check reads the s
 
 Approve the matrix as written, or choose a different answer for each item below. The recommendation is in brackets.
 
-- **D1. Moderation by Vice chair, Secretary and Treasurer** (delete any post or comment in their group). [Yes for all three.] Alternative: chair or leader only.
+- **D1. Moderation by Vice chair, Secretary and Treasurer** (delete any post or comment in their group). **Approved by Levi, 2026-12-04: vice chair and secretary can moderate; treasurer cannot.** The combined list in the project chat sets this, and the matrix above reflects it.
 - **D2. Who sets posting and commenting rules in a fellowship.** [Chair only.] Alternative: chair and vice chair.
 - **D3. Secretary edits the group name and description.** [No.] Alternative: yes.
 - **D4. Church administrator adds or removes members in an official group.** [Recovery only, each action recorded in `assigned_by`.] Alternative: no. Only the chair or leader can change membership.
 - **D5. What non-members can see of official groups.** [Name, description and group type in Discover only. Lists, rosters and posts stay member-only, as the Community integration handover requires. Joining is by the chair or leader.] Alternative: nothing is visible to non-members, and the chair or leader adds people directly.
 - **D6. One office per person per group.** [Yes.] Alternative: a person may hold more than one office in the same group.
 
-Approval record: ______ (Levi, date). Changes: ______
+**Approval record:** Levi replied "all recommended" on 2026-12-04, after seeing the combined list in the project chat. That approves D2 to D6 at their recommended options, and D1 as amended above.
+
+## 9. First-release additions (approved with the matrix)
+
+These ship in the first release, alongside the group roles above.
+
+- **Youth Fellowship is not created in the pilot.** It stays out until safeguarding and consent are settled. The seed list creates Ladies Fellowship and Men's Fellowship only. Church admin can add it later, and it is listed here as an open item.
+- **Rosters are visible to members and church admin only.** Non-members see no roster, even in Discover.
+- **Report.** Any member can report a post or comment in a group, or a member profile, with a reason. Reports go to the group's moderators (per section 3) and to church admin. Church admin sees reports that have no group.
+- **Block.** A member can block another member. Blocked member's posts and comments are hidden from the blocker, and new direct messages between the two are refused.
+- **Hide a post.** A member can hide a single post from their own feed. Hiding is private and does not notify the author or moderators.
+- **Audit log.** Every membership change, office change, policy change, post or comment deletion and report decision is recorded with the actor and time. Moderators see the group's log. Church admin sees all logs.
+
+### 9.1 Profile visibility (for the profile workstream)
+
+- Name and photo are visible to all signed-in members.
+- Bio and friends list are visible to friends only.
+- This rule is specified here so the profile and friends work matches it. Implementation of the profile screens follows in the profile thread, not in the group-roles change.
