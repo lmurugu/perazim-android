@@ -173,3 +173,12 @@ Open after this build:
 - Community: not tested. The saved origin is a Tailscale address, and no signed-in session exists.
 - Cloudflare Quick Tunnel stays off until privacy notice 0.3 clears governance and effective-date review.
 - The broader app task is not complete.
+
+## 2026-12-04 BIBLE QUIZ AFTER DESIGN: validation versionCode 74, committed `844fe3a4`, NOT built, NOT installed
+
+Scope: Bible Quiz answers stay on the question in place, with purple for right answers and soft orange for wrong ones, plus a level strip on the result screen. The blown-up quiz banner from `b43998e` is removed. The game hub and the Continue card are unchanged from `d360530`. The phone still runs v68 until a passing build is installed.
+
+- Code: `src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java` (`844fe3a4`). Quiz state, `styleTile`, `markQuizAnswer`, `quizFeedback`, `levelStrip`, and the `showResult` strip.
+- Version: `build.gradle` validation and debug `versionCodeOverride` 73 to 74 (second commit on this branch). The integration head was already at 73 (`09456bba` set 69, `53023b87` set 72, `d360530` set 73), so v69 would have downgraded the build number. The phone is on 68.
+- Verification in this cloud session: no Android SDK, so no Gradle build, no unit tests, no device checks. A parse-level `javac` pass on `GamesHubDialog.java` found no syntax errors; the remaining errors are missing Android and app classes.
+- Required before any phone install: build `assembleValidation` from this commit on the laptop in an isolated worktree, run the games unit tests, and check the 14 games, audio, an existing save, and a level completion without clearing app data. Install only with Levi's typed approval.
