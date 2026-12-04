@@ -172,7 +172,7 @@ public final class VineWordsDialog extends Dialog implements GameChrome.Host {
         page.addView(wheel, new LinearLayout.LayoutParams(-1, dp(248)));
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        Button hint = button("Hint", false);
+        Button hint = rowButton("Hint", false);
         GameFx.attachPress(hint);
         hint.setOnClickListener(v -> {
             click(v);
@@ -185,7 +185,7 @@ public final class VineWordsDialog extends Dialog implements GameChrome.Host {
             updateStatus();
             board.invalidate();
         });
-        Button shuffle = button("Shuffle", false);
+        Button shuffle = rowButton("Shuffle", false);
         GameFx.attachPress(shuffle);
         shuffle.setOnClickListener(v -> {
             click(v);
@@ -323,6 +323,12 @@ public final class VineWordsDialog extends Dialog implements GameChrome.Host {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(10);
         page.addView(view, params);
+        return view;
+    }
+    /** A button that a row will hold: styled, but not attached to the page first. */
+    private Button rowButton(String label, boolean primary) {
+        Button view = new Button(activity);
+        styleButton(view, label, primary);
         return view;
     }
     @Override public void click(View v) { feedback().click(v); }
