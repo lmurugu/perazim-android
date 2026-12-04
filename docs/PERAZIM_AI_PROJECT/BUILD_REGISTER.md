@@ -182,3 +182,18 @@ Scope: Bible Quiz answers stay on the question in place, with purple for right a
 - Version: `build.gradle` validation and debug `versionCodeOverride` 73 to 74 (second commit on this branch). The integration head was already at 73 (`09456bba` set 69, `53023b87` set 72, `d360530` set 73), so v69 would have downgraded the build number. The phone is on 68.
 - Verification in this cloud session: no Android SDK, so no Gradle build, no unit tests, no device checks. A parse-level `javac` pass on `GamesHubDialog.java` found no syntax errors; the remaining errors are missing Android and app classes.
 - Required before any phone install: build `assembleValidation` from this commit on the laptop in an isolated worktree, run the games unit tests, and check the 14 games, audio, an existing save, and a level completion without clearing app data. Install only with Levi's typed approval.
+
+## 2026-12-04 NEXT VERSION ON TOP OF BIBLE QUIZ AFTER DESIGN: validation versionCode 75, built, installed, committed on `claude/project-thread-nzwqsv`
+
+Scope: version bump only, on top of `6a500015`. No gameplay, Bible tab, Community, or Games Hub code changed. The Games Hub design stays as it is. The blown-up quiz banner was already removed in `844fe3a4`, so v75 has no banner.
+
+- Version: `build.gradle` validation and debug `versionCodeOverride` 74 to 75. `versionName` stays 2.2.3.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation`, exit 0, BUILD SUCCESSFUL in 38s. APK `build/outputs/apk/validation/app-validation.apk`, 73,747,944 bytes, versionCode 75. SHA-256 `81af693b0c3be7bc07605f5a29bf6ef4354c10ee8e1557423cc379b009e10fa0`. Signer is the same debug certificate as the installed app.
+- Backups in `/home/murugu/perazim-phone-backups/`: v73 (`da3dc3fd…`, the build the phone ran before the v74 install), v74 (`ce986503…`), v75 (`81af693b…`).
+- Install: `adb install -r` over v74, `Success`. `dumpsys` on the Infinix X689C (serial `0667737142100269`) reports versionCode 75, lastUpdateTime 2026-12-04 23:02:52. The Bible Games hub still shows Word Search at Level 2 (1/12, solved once), 5 stars, and "Progress saved on this phone".
+- Unit tests were not rerun for v75, because the change is `build.gradle` only. The last run on `6a500015` passed 253 tests, 0 failures, 0 errors, 0 skipped.
+- Phone checks on v74, earlier today: Bible Quiz picker, level 1 question 1 answered correctly, score 1. No level was completed.
+
+Open after this build:
+- The replacement image for the quiz art has not been chosen. Options are in the thread.
+- The Games Hub design and the Continue card stay unchanged, per Levi.
