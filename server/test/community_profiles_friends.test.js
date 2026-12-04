@@ -94,6 +94,12 @@ async function runTests() {
     let view = profileOf(await api('GET', `/api/community/members/${bob.id}`, dana.token));
     assert.strictEqual(view.name, bob.name, 'a signed-in non-friend sees the name');
     assert.strictEqual(view.campus_id, 'campus_embu', 'a member sees the campus, as the design shows');
+    assert.strictEqual(typeof view.campus_name, 'string', 'the campus name is shown to members');
+    assert.strictEqual(typeof view.member_since, 'number', 'member since is shown to members');
+    assert.strictEqual(typeof view.post_count, 'number', 'the public post count is shown to members');
+    assert.strictEqual(view.friend_count, null, 'a non-friend does not see the friend count');
+    assert.strictEqual(view.groups, null, 'a non-friend does not see offices and groups');
+    assert.strictEqual(view.group_count, null);
     assert.strictEqual(view.bio, null, 'a non-friend does not see the bio');
     assert.strictEqual(view.friends, null, 'a non-friend does not see the friends list');
     assert.strictEqual(view.friend_status, 'NONE');
@@ -133,6 +139,11 @@ async function runTests() {
     const aliceSeesFriends = view.friends.map((f) => f.id).sort();
     assert.deepStrictEqual(aliceSeesFriends, [alice.id, carol.id, erin.id].sort(), 'a friend sees the friends list');
     assert(view.friends.every((f) => !('phone' in f)), 'friend rows carry no phone number');
+    assert.strictEqual(view.friend_count, 3, 'a friend sees the friend count');
+    assert(Array.isArray(view.groups), 'a friend sees offices and groups');
+    assert.strictEqual(view.group_count, view.groups.length);
+    const aliceConnections = (await api('GET', '/api/community/connections', alice.token)).body.connections;
+    assert(aliceConnections.length > 0 && aliceConnections.every((c) => 'peer_avatar' in c), 'friend rows carry the photo');
 
     view = profileOf(await api('GET', `/api/community/members/${bob.id}`, dana.token));
     assert.strictEqual(view.bio, null, 'the bio stays hidden from a non-friend after friends are added');
@@ -207,6 +218,16 @@ async function runTests() {
     );
     assert.strictEqual((await api('POST', `/api/community/connections/${erinToCarol.id}/respond`, carol.token, { decision: 'ACCEPT' })).status, 200);
     console.log('Blocks hide friend requests in both directions and can be undone');
+
+    // --- 6c. Blocked members are left out of the directory ----------------------------------
+    const directory = async (viewer, name) => (await api('GET', `/api/community/members?search=${encodeURIComponent(name)}`, viewer.token)).body.members;
+    assert((await directory(carol, erin.name)).some((m) => m.id === erin.id), 'erin is in the directory before any block');
+    assert.strictEqual((await api('POST', '/api/community/blocks', carol.token, { userId: erin.id })).status, 201);
+    assert(!(await directory(carol, erin.name)).some((m) => m.id === erin.id), 'a blocked member is left out of the directory');
+    assert(!(await directory(erin, carol.name)).some((m) => m.id === carol.id), 'a member who blocked you is left out of the directory');
+    assert.strictEqual((await api('DELETE', `/api/community/blocks/${erin.id}`, carol.token)).status, 200);
+    assert((await directory(carol, erin.name)).some((m) => m.id === erin.id), 'unblocking restores the directory entry');
+    console.log('Blocked members are left out of the directory in both directions');
 
     // --- 7. Deactivated accounts are not shown -------------------------------------------
     await query('UPDATE users SET is_active = FALSE WHERE id = $1', [dana.id]);
