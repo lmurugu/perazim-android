@@ -379,7 +379,12 @@ public class BibleReaderDialog extends Dialog {
                 readerFrame.setOnApplyWindowInsetsListener((v, insets) -> {
                     android.graphics.Insets bars = insets.getInsets(
                             android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
-                    v.setPadding(0, bars.top, 0, bars.bottom);
+                    int bottomInset = bars.bottom;
+                    if (noteEditorView != null) {
+                        bottomInset = Math.max(bottomInset,
+                                insets.getInsets(android.view.WindowInsets.Type.ime()).bottom);
+                    }
+                    v.setPadding(0, bars.top, 0, bottomInset);
                     return insets;
                 });
                 readerFrame.requestApplyInsets();
@@ -3433,13 +3438,6 @@ public class BibleReaderDialog extends Dialog {
         column.addView(body, GlassKit.matchWrap(getContext(), 8));
 
         final EditText[] activeField = {body};
-        View.OnFocusChangeListener rememberActiveField = (v, hasFocus) -> {
-            if (hasFocus && v instanceof EditText) activeField[0] = (EditText) v;
-        };
-        topicField.setOnFocusChangeListener(rememberActiveField);
-        subtopicField.setOnFocusChangeListener(rememberActiveField);
-        references.setOnFocusChangeListener(rememberActiveField);
-        body.setOnFocusChangeListener(rememberActiveField);
 
         if (existing != null) {
             TextView delete = GlassKit.text(getContext(), "Delete note", 12, true, COLOR_ACCENT_ORANGE());
@@ -3452,7 +3450,9 @@ public class BibleReaderDialog extends Dialog {
             column.addView(delete);
         }
 
-        // Formatting toolbar: docked above the keyboard while typing, or opened from the menu button.
+        // Formatting toolbar is pinned to the editor bottom and opens as soon as a note
+        // field receives focus. The reader frame reserves the IME inset on Android 11+
+        // so this dock remains above the keyboard instead of being covered by it.
         final LinearLayout dock = new LinearLayout(getContext());
         dock.setOrientation(LinearLayout.VERTICAL);
         final HorizontalScrollView toolbarScroll = new HorizontalScrollView(getContext());
@@ -3492,39 +3492,22 @@ public class BibleReaderDialog extends Dialog {
 
         menu.setOnClickListener(v -> toolbarScroll.setVisibility(
                 toolbarScroll.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        // Resize the dialog above the IME and keep the formatting dock attached to the visible editor bottom.
+        // Resize the dialog on older Android versions. Android 11+ also applies the IME
+        // inset to readerFrame in applyWindowChrome(), since this dialog draws edge-to-edge.
         if (getWindow() != null) {
             getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                     | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
-        final boolean[] keyboardUp = {false};
-        final Runnable updateKeyboardDock = () -> {
-            android.graphics.Rect visible = new android.graphics.Rect();
-            editor.getWindowVisibleDisplayFrame(visible);
-            int hidden = editor.getRootView().getHeight() - visible.bottom;
-            boolean up = hidden > dp(140);
-            if (up != keyboardUp[0]) {
-                keyboardUp[0] = up;
-                toolbarScroll.setVisibility(up ? View.VISIBLE : View.GONE);
-                menu.setVisibility(up ? View.GONE : View.VISIBLE);
-                dock.bringToFront();
+        View.OnFocusChangeListener rememberActiveField = (v, hasFocus) -> {
+            if (hasFocus && v instanceof EditText) {
+                activeField[0] = (EditText) v;
+                toolbarScroll.setVisibility(View.VISIBLE);
             }
         };
-        editor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            updateKeyboardDock.run();
-        });
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            editor.setOnApplyWindowInsetsListener((view, insets) -> {
-                boolean up = insets.isVisible(android.view.WindowInsets.Type.ime());
-                if (up != keyboardUp[0]) {
-                    keyboardUp[0] = up;
-                    toolbarScroll.setVisibility(up ? View.VISIBLE : View.GONE);
-                    menu.setVisibility(up ? View.GONE : View.VISIBLE);
-                }
-                return insets;
-            });
-            editor.requestApplyInsets();
-        }
+        topicField.setOnFocusChangeListener(rememberActiveField);
+        subtopicField.setOnFocusChangeListener(rememberActiveField);
+        references.setOnFocusChangeListener(rememberActiveField);
+        body.setOnFocusChangeListener(rememberActiveField);
 
         save.setOnClickListener(v -> {
             String refs = references.getText().toString().trim();
@@ -3552,6 +3535,17 @@ public class BibleReaderDialog extends Dialog {
         readerFrame.addView(editor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         noteEditorView = editor;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Re-dispatch after attachment so readerFrame reserves the IME space if the
+            // editor was opened from a search screen that already had the keyboard up.
+            readerFrame.requestApplyInsets();
+        }
+        editor.post(() -> {
+            editor.requestFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                    getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(editor.getWindowToken(), 0);
+        });
     }
 
     private TextView noteSectionLabel(String label) {
@@ -3565,6 +3559,9 @@ public class BibleReaderDialog extends Dialog {
             readerFrame.removeView(noteEditorView);
         }
         noteEditorView = null;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && readerFrame != null) {
+            readerFrame.requestApplyInsets();
+        }
     }
 
     private TextView toolButton(String label, Runnable action, boolean bold) {
