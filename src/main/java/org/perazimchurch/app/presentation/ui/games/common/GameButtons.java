@@ -41,16 +41,14 @@ public final class GameButtons {
     }
 
     /**
-     * The Give orb's orange glow behind a primary game button: MainActivity uses alpha 0.5, 8 dp down and
-     * 22 dp blur in light mode, alpha 0.8, no offset and 30 dp blur in dark mode. Wraps the button's face, so
-     * the glow follows its rounded corners (a plain shadow of a ripple would come out square).
+     * The Give orb's orange glow behind a primary game button, the dark-mode halo (alpha 0.8, no offset, 30 dp
+     * blur) in both themes, so the light theme shows the same glow. Wraps the button's face, so the glow
+     * follows its rounded corners (a plain shadow of a ripple would come out square).
      */
     public static android.graphics.drawable.Drawable orangeGlow(Context context,
             android.graphics.drawable.Drawable face, float radiusDp) {
         float density = context.getResources().getDisplayMetrics().density;
-        boolean light = GlassKit.light();
-        int color = GlassKit.withAlpha(GlassKit.ORANGE, light ? 0.5f : 0.8f);
-        return new SoftShadow(face, color, (light ? 8f : 0f) * density, (light ? 22f : 30f) * density,
-                radiusDp * density);
+        int color = GlassKit.withAlpha(GlassKit.ORANGE, 0.8f);
+        return new SoftShadow(face, color, 0f, 30f * density, radiusDp * density);
     }
 }
