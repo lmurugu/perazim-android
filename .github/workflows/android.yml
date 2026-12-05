@@ -47,6 +47,7 @@ jobs:
           target: google_apis
           script: >-
             ./gradlew connectedValidationAndroidTest
+            -PperazimAndroidTestBuildType=validation
             -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.data.local.DatabaseEncryptionMigrationTest,org.perazimchurch.app.data.local.PerazimDatabaseMigrationTest
             --stacktrace
       - name: Upload instrumentation reports
