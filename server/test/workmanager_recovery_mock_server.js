@@ -1,10 +1,11 @@
 const http = require('http');
 
 const receivedEntityIds = [];
+let requestCount = 0;
 const server = http.createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/__received') {
     response.writeHead(200, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ entityIds: receivedEntityIds }));
+    response.end(JSON.stringify({ requestCount, entityIds: receivedEntityIds }));
     return;
   }
   if (request.method !== 'POST' || request.url !== '/api/sync') {
@@ -17,6 +18,7 @@ const server = http.createServer((request, response) => {
   request.on('data', chunk => { body += chunk; });
   request.on('end', () => {
     try {
+      requestCount += 1;
       const parsed = JSON.parse(body || '{}');
       const mutations = Array.isArray(parsed.mutations) ? parsed.mutations : [];
       for (const mutation of mutations) receivedEntityIds.push(mutation.entityId);

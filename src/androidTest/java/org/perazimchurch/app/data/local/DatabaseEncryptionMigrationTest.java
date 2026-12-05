@@ -30,7 +30,7 @@ import java.util.UUID;
 /** Exercises encryption before Room opens either the shipped seed asset or an installed DB. */
 @RunWith(AndroidJUnit4.class)
 public class DatabaseEncryptionMigrationTest {
-    private static final int CURRENT_SCHEMA_VERSION = 12; // PerazimDatabase version
+    private static final int CURRENT_SCHEMA_VERSION = 13; // PerazimDatabase version
     private static final String ASSET = "database/perazim_database.db";
     private static final String QUEUE_ID = "encrypted-migration-draft";
 
@@ -143,7 +143,8 @@ public class DatabaseEncryptionMigrationTest {
                         PerazimDatabase.MIGRATION_8_9,
                         PerazimDatabase.MIGRATION_9_10,
                         PerazimDatabase.MIGRATION_10_11,
-                        PerazimDatabase.MIGRATION_11_12)
+                        PerazimDatabase.MIGRATION_11_12,
+                        PerazimDatabase.MIGRATION_12_13)
                 .build();
     }
 
