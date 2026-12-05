@@ -4,7 +4,13 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Color;
 import android.os.Build;
@@ -2159,6 +2165,7 @@ public final class GamesHubDialog extends Dialog {
         Card card = round.current();
         screen(modeTitle(), stage() + "\nQuestion " + round.position() + " of " + round.size() + " · Score " + round.score(), true);
         ui.progress(round.position(), round.size(), "Question progress");
+        if (mode == Mode.QUIZ) quizArt();
         questionCard(mode == Mode.VERSE_ORDER ? card.reference : modeTitle(), card.prompt);
         Button hint = button("Show a hint", false);
         if (mode == Mode.WHO_AM_I && band(campaignLevel) == 2) hint.setVisibility(View.GONE);
@@ -2188,6 +2195,10 @@ public final class GamesHubDialog extends Dialog {
                 Button tile = new Button(activity);
                 styleButton(tile, option, false);
                 tile.setTag(option);
+                tile.setCompoundDrawablePadding(dp(8));
+                tile.setCompoundDrawablesRelativeWithIntrinsicBounds(new LetterBadge(String.valueOf((char) ('A' + i)),
+                        PerazimTheme.isLight() ? Color.parseColor("#EFE3F3") : Color.parseColor("#4A3554"),
+                        PerazimTheme.COLOR_TEXT_PRIMARY, dp(22)), null, null, null);
                 tiles.add(tile);
                 tile.setOnClickListener(v -> submit(option, tile, tiles));
                 LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -2315,20 +2326,111 @@ public final class GamesHubDialog extends Dialog {
         markAnswer(tiles, chosen, round.correct(), round.current().answer);
     }
 
-    /** Bible Quiz: the feedback and Next sit under the answers, so the question stays on screen until Next. */
+    /**
+     * Bible Quiz: the feedback sits under the answers as a card, so the question stays on screen until Next. A badge
+     * shows right (purple) or wrong (orange), then the title, the answer and reference, the explanation, and the
+     * next step.
+     */
     private void quizFeedback(Card card) {
         boolean right = round.correct();
-        LinearLayout panel = ui.panel();
-        addText(panel, right ? "Well done!" : "Let's learn this one", 17, true);
-        addText(panel, card.answer + " · " + card.reference, 15, true);
-        addText(panel, card.explanation, 14, false);
+        boolean light = PerazimTheme.isLight();
+        int accent = right ? PerazimTheme.COLOR_SUCCESS : PerazimTheme.COLOR_ORANGE_BRAND;
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable fill = shape(right
+                ? (light ? Color.parseColor("#F5ECF7") : Color.argb(66, 138, 43, 163))
+                : (light ? Color.parseColor("#FFF1E5") : Color.argb(51, 225, 125, 47)));
+        fill.setStroke(dp(2), accent);
+        panel.setBackground(fill);
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(-1, -2);
+        panelParams.topMargin = dp(12);
+        page.addView(panel, panelParams);
+
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge = new TextView(activity);
+        badge.setText(right ? "✓" : "✗");
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(18);
+        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        badge.setTextColor(Color.WHITE);
+        GradientDrawable dot = shape(accent);
+        dot.setCornerRadius(dp(20));
+        badge.setBackground(dot);
+        head.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout copy = new LinearLayout(activity);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(dp(12), 0, 0, 0);
+        TextView title = addText(copy, right ? "Well done!" : "Let's learn this one", 17, true);
+        title.setTextColor(right
+                ? (light ? Color.parseColor("#681A7D") : Color.parseColor("#E2C4F5"))
+                : (light ? Color.parseColor("#8A4A12") : Color.parseColor("#F8C894")));
+        addText(copy, card.answer + " · " + card.reference, 15, true);
+        head.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        panel.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView explanation = addText(panel, card.explanation, 14, false);
+        explanation.setPadding(0, dp(10), 0, dp(12));
         boolean last = round.position() == round.size();
-        button(last ? "See results" : "Next question", true).setOnClickListener(v -> {
+        ui.button(panel, last ? "See results" : "Next question", true).setOnClickListener(v -> {
             if (!activeOwner()) return;
             quizAnswered = false;
             quizChosen = null;
             if (round.next()) question();
         });
+    }
+
+    /** Bible Quiz: a small rounded art tile above the question card. Padded so the star sits inside the clip. */
+    private void quizArt() {
+        ImageView art = new ImageView(activity);
+        art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setPadding(dp(6), dp(6), dp(6), dp(6));
+        art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
+        art.setClipToOutline(true);
+        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(56), dp(56));
+        params.bottomMargin = dp(10);
+        page.addView(art, params);
+    }
+
+    /** Bible Quiz answer badge: a filled circle with the option letter, drawn as the tile's start icon. */
+    private static final class LetterBadge extends Drawable {
+        private final String letter;
+        private final int fill;
+        private final int ink;
+        private final int size;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        LetterBadge(String letter, int fill, int ink, int size) {
+            this.letter = letter;
+            this.fill = fill;
+            this.ink = ink;
+            this.size = size;
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            float cx = bounds.exactCenterX();
+            float cy = bounds.exactCenterY();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(fill);
+            canvas.drawCircle(cx, cy, Math.min(bounds.width(), bounds.height()) / 2f, paint);
+            paint.setColor(ink);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextSize(Math.min(bounds.width(), bounds.height()) * 0.56f);
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            canvas.drawText(letter, cx, cy - (metrics.ascent + metrics.descent) / 2f, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
     }
 
     /** After a result: the owner's page of levels, with cleared levels ticked and the next level marked. */
