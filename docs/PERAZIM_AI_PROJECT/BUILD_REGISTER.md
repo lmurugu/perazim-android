@@ -228,3 +228,17 @@ Branch `claude/project-thread-nzwqsv`, on top of `ea481b5b`. Scope: the Bible Qu
 - Finding, outside this change: on the result screen the stars frame in `GameFx.starRow` takes the full screen height, so the result text, buttons and level strip sit below the first screen. It was seen in the render, not on the phone. The file is outside this change's scope and is not changed here.
 - Finding: at the bottom, the toast covers the Next question button for about 2.5 seconds after a wrong answer. It does not cover the header subtitle or the counter.
 - Phone: not installed in this run.
+
+## 2026-12-05 V77 FOLLOW-UP: hub layout restored, game-card progress 10 sp, retry line changed, versionCode still 77, NOT installed
+
+Scope: `GamesHubDialog.java` only. On top of `7241d767`.
+
+- Hub: the hub, Continue card and game-card layout are restored from before `d360530`. That is the single-column hub with the Knowledge, Words & memory and Story & adventure groups, the old Continue panel and the old game cards. The quiz art stays small, 56 dp, on the Continue card and on the Bible Quiz game card, so there is no wide quiz banner. The other games keep their full-width card art.
+- Game-card progress text: 10 sp, down from 11 sp.
+- Retry line: the failed-level result now reads "Not this time. Let's try the level again." It replaces "Earn two stars to open the next level." on the scored games. The Road and Ladder result lines keep their own wording.
+- Version: `versionCodeOverride` stays 77, as Levi asked ("add to v77").
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 32s.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
+- APK: `build/outputs/apk/validation/app-validation.apk`, 73,749,732 bytes, versionCode 77, versionName 2.2.3. SHA-256 `15024eaa441c05ecc3b5daae8c514c44ac59c222e01bc708cbbb9f6157055fe4`.
+- PC renders (Robolectric, light, phone size): the restored hub top and game groups, from an uncommitted test driver.
+- Phone: not installed in this run.
