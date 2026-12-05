@@ -84,7 +84,7 @@ android {
     // Local debug and validation builds must upgrade the shared phone install in place.
     applicationVariants.all { variant ->
         if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
-            variant.outputs.each { output -> output.versionCodeOverride = 73 }
+            variant.outputs.each { output -> output.versionCodeOverride = 77 }
         }
     }
     signingConfigs {

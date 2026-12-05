@@ -173,3 +173,72 @@ Open after this build:
 - Community: not tested. The saved origin is a Tailscale address, and no signed-in session exists.
 - Cloudflare Quick Tunnel stays off until privacy notice 0.3 clears governance and effective-date review.
 - The broader app task is not complete.
+
+## 2026-12-04 BIBLE QUIZ AFTER DESIGN: validation versionCode 74, committed `844fe3a4`, NOT built, NOT installed
+
+Scope: Bible Quiz answers stay on the question in place, with purple for right answers and soft orange for wrong ones, plus a level strip on the result screen. The blown-up quiz banner from `b43998e` is removed. The game hub and the Continue card are unchanged from `d360530`. The phone still runs v68 until a passing build is installed.
+
+- Code: `src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java` (`844fe3a4`). Quiz state, `styleTile`, `markQuizAnswer`, `quizFeedback`, `levelStrip`, and the `showResult` strip.
+- Version: `build.gradle` validation and debug `versionCodeOverride` 73 to 74 (second commit on this branch). The integration head was already at 73 (`09456bba` set 69, `53023b87` set 72, `d360530` set 73), so v69 would have downgraded the build number. The phone is on 68.
+- Verification in this cloud session: no Android SDK, so no Gradle build, no unit tests, no device checks. A parse-level `javac` pass on `GamesHubDialog.java` found no syntax errors; the remaining errors are missing Android and app classes.
+- Required before any phone install: build `assembleValidation` from this commit on the laptop in an isolated worktree, run the games unit tests, and check the 14 games, audio, an existing save, and a level completion without clearing app data. Install only with Levi's typed approval.
+
+## 2026-12-04 NEXT VERSION ON TOP OF BIBLE QUIZ AFTER DESIGN: validation versionCode 75, built, installed, committed on `claude/project-thread-nzwqsv`
+
+Scope: version bump only, on top of `6a500015`. No gameplay, Bible tab, Community, or Games Hub code changed. The Games Hub design stays as it is. The blown-up quiz banner was already removed in `844fe3a4`, so v75 has no banner.
+
+- Version: `build.gradle` validation and debug `versionCodeOverride` 74 to 75. `versionName` stays 2.2.3.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation`, exit 0, BUILD SUCCESSFUL in 38s. APK `build/outputs/apk/validation/app-validation.apk`, 73,747,944 bytes, versionCode 75. SHA-256 `81af693b0c3be7bc07605f5a29bf6ef4354c10ee8e1557423cc379b009e10fa0`. Signer is the same debug certificate as the installed app.
+- Backups in `/home/murugu/perazim-phone-backups/`: v73 (`da3dc3fd…`, the build the phone ran before the v74 install), v74 (`ce986503…`), v75 (`81af693b…`).
+- Install: `adb install -r` over v74, `Success`. `dumpsys` on the Infinix X689C (serial `0667737142100269`) reports versionCode 75, lastUpdateTime 2026-12-04 23:02:52. The Bible Games hub still shows Word Search at Level 2 (1/12, solved once), 5 stars, and "Progress saved on this phone".
+- Unit tests were not rerun for v75, because the change is `build.gradle` only. The last run on `6a500015` passed 253 tests, 0 failures, 0 errors, 0 skipped.
+- Phone checks on v74, earlier today: Bible Quiz picker, level 1 question 1 answered correctly, score 1. No level was completed.
+
+Open after this build:
+- The replacement image for the quiz art has not been chosen. Options are in the thread.
+- The Games Hub design and the Continue card stay unchanged, per Levi.
+
+## 2026-12-05 QUIZ ART CROP FIX: validation versionCode 76, committed `8440e3a6` and bumped in `5ff6d290`, built on the laptop, INSTALLED over v75
+
+Scope: pads only the Bible Quiz art in the Games grid card (6dp) and the Continue card (8dp), so the star stays inside the rounded clip. Other games keep their layout. The hub layout is unchanged.
+
+- Code: `src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java` (`8440e3a6`, two lines).
+- Version: `build.gradle` validation and debug `versionCodeOverride` 75 to 76, so the next install upgrades v75 in place. Chosen by the coordinator as a routine step, with Levi's install approval still pending.
+- Verification in this cloud session: none. There is no Android SDK here.
+- Laptop build of `5ff6d290` (the v76 head): `assembleValidation` and games tests passed, 253 tests, 0 failures, versionCode 76. APK SHA-256 `65f2addd013f0b0c02b88a47ae416cf7a755add8edacff75440e8a03982b279b`.
+- Install: Levi's typed go-ahead in the thread. Checked the APK SHA-256 first, then `adb install -r` over v75, `Success`. No uninstall and no data clear. After install: versionCode 76, `firstInstallTime` 2026-12-04 21:23:55 (unchanged), `lastUpdateTime` 2026-12-05 05:10:51.
+- Phone checks after install: the Games hub still shows Word Search Level 2 (1/12), 5 stars, and "Progress saved on this phone". Bible Quiz shows 0/12, which matches the reinstall Levi confirmed for yesterday evening.
+- After screenshots, taken with adb screencap, are in dark mode. The before shots were light, so they are not like-for-like. The crop check does not depend on colour.
+
+## 2026-12-05 BIBLE QUIZ MOCKUP PARITY: validation versionCode 77, built on the PC, NOT installed
+
+Branch `claude/project-thread-nzwqsv`, on top of `ea481b5b`. Scope: the Bible Quiz answers and feedback, the reaction toast position, and the quiz art. The hub picker, the Continue card layout, the game-card text size and the retry wording are unchanged.
+
+- Code: `GamesHubDialog.java` and `common/GameReactionVisuals.java` only.
+  - Answer tiles: A, B, C, D letter badges, drawn as the tile's start icon. Right answers keep purple; wrong picks keep soft orange.
+  - Feedback: a card with a purple or orange badge, then the title, the answer and reference line, the explanation, and the Next question or See results button. The question stays on screen until Next.
+  - Quiz art: a 56 dp rounded tile above the question card. No wide banner.
+  - Reaction toast: moved from the top, where it covered the screen subtitle and the question counter, to the bottom, above the navigation bar. Touches pass through it.
+- Version: `build.gradle` validation and debug `versionCodeOverride` 76 to 77, in its own commit with this entry.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 1m 19s.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
+- APK: `build/outputs/apk/validation/app-validation.apk`, 73,749,732 bytes, versionCode 77, versionName 2.2.3. SHA-256 `7affa777da758af677fcb6dba3746583aa12f87c5fa15ad84d9751fc7ee8a488`.
+- Robolectric screenshots, phone-sized, light, from a test driver that is not committed: `build/ui-screenshots/games/` in the worktree, copied to `/home/murugu/perazim-phone-backups/screenshots/` with the `games-mockup-parity-v77-` prefix. Captured: the Bible Quiz question, the right-answer and wrong-answer states, the toast on the last answer, the result top, and the level strip. Also the Word Search result top and its level strip.
+- Not captured: the Word Search reaction card. In the test harness it did not appear, so the Word Search toast position is covered only by the shared code path that the quiz toast uses.
+- Finding, outside this change: on the result screen the stars frame in `GameFx.starRow` takes the full screen height, so the result text, buttons and level strip sit below the first screen. It was seen in the render, not on the phone. The file is outside this change's scope and is not changed here.
+- Finding: at the bottom, the toast covers the Next question button for about 2.5 seconds after a wrong answer. It does not cover the header subtitle or the counter.
+- Phone: not installed in this run.
+
+## 2026-12-05 V77 FOLLOW-UP: hub layout restored, game-card progress 10 sp, retry line changed, versionCode still 77, NOT installed
+
+Scope: `GamesHubDialog.java` only. On top of `7241d767`.
+
+- Hub: the hub, Continue card and game-card layout are restored from before `d360530`. That is the single-column hub with the Knowledge, Words & memory and Story & adventure groups, the old Continue panel and the old game cards. The quiz art stays small, 56 dp, on the Continue card and on the Bible Quiz game card, so there is no wide quiz banner. The other games keep their full-width card art.
+- Game-card progress text: 10 sp, down from 11 sp.
+- Retry line: the failed-level result now reads "Not this time. Let's try the level again." It replaces "Earn two stars to open the next level." on the scored games. The Road and Ladder result lines keep their own wording.
+- Version: `versionCodeOverride` stays 77, as Levi asked ("add to v77").
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 32s.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
+- APK: `build/outputs/apk/validation/app-validation.apk`, 73,749,732 bytes, versionCode 77, versionName 2.2.3. SHA-256 `15024eaa441c05ecc3b5daae8c514c44ac59c222e01bc708cbbb9f6157055fe4`.
+- PC renders (Robolectric, light, phone size): the restored hub top and game groups, from an uncommitted test driver.
+- Phone: not installed in this run.
