@@ -49,16 +49,16 @@ adb shell svc data disable || true  # the emulator image may not expose the phon
   -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
   --stacktrace
 
-process_marker="$(adb shell run-as org.perazimchurch.app cat shared_prefs/r9_process_identity.xml 2>/dev/null || true)"
-fixture_pid="$(sed -n 's/.*name="fixture_pid" value="\([0-9][0-9]*\)".*/\1/p' <<<"$process_marker")"
-fixture_process_name="$(sed -n 's/.*<string name="fixture_process_name">\([^<]*\)<\/string>.*/\1/p' <<<"$process_marker")"
-if [[ -z "$fixture_pid" || -z "$fixture_process_name" ]]; then
-  echo 'FAIL: process identity marker was not persisted by the instrumentation test.' >&2
+process_identity="$(adb logcat -d -s R9RecoveryFixture:I | sed -n 's/.*R9_FIXTURE_PROCESS name=\([^ ]*\) pid=\([0-9][0-9]*\).*/\1 \2/p' | tail -n 1)"
+fixture_process_name="${process_identity%% *}"
+fixture_pid="${process_identity##* }"
+if [[ -z "$process_identity" || -z "$fixture_pid" || -z "$fixture_process_name" ]]; then
+  echo 'FAIL: instrumentation process identity was not logged for the process-death check.' >&2
   exit 1
 fi
 
 # The mock cannot accept sync work before the CI harness opens this gate. This
-# proves the successful canary delivery occurs only after the app process exits.
+# proves delivery occurs only after the process that persisted the work has exited.
 pre_kill_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
 node -e '
 const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
@@ -103,14 +103,14 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 if [[ "$received" != true ]]; then
-  echo 'Diagnostics: connectivity and job state after the app process was killed.' >&2
+  echo 'Diagnostics: connectivity and job state after the fixture process exited.' >&2
   adb shell dumpsys connectivity | grep -iE 'NetworkAgentInfo|CONNECTED|VALIDATED' | head -n 20 >&2 || true
   adb shell dumpsys jobscheduler | grep -i 'org.perazimchurch' | head -n 40 >&2 || true
   adb logcat -d -s WorkManager:* BackgroundSync:* ApiClient:* JobScheduler:* 2>/dev/null | tail -n 200 >&2 || true
   echo 'Mock server received:' >&2
   curl -fsS http://127.0.0.1:18080/__received >&2 || true
   echo >&2
-  echo 'FAIL: queued synthetic mutation was not delivered after process death without reopening the app.' >&2
+  echo 'FAIL: queued synthetic mutation was not delivered after fixture process death.' >&2
   exit 1
 fi
 
@@ -127,4 +127,4 @@ if (payload.requestCount !== 1 || probeDeliveries !== 1) {
 }
 ' <<<"$received_payload"
 
-echo 'PASS: queued synthetic mutation reached the mock API after the app process was killed, without reopening the app.'
+echo 'PASS: queued synthetic mutation reached the mock API after fixture process death.'

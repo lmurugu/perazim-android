@@ -1,13 +1,13 @@
 package org.perazimchurch.app.sync;
 
+import android.app.Application;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
-import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Process;
 import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -27,7 +27,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-/** Prepares synthetic queued work; CI kills this app process before restoring network. */
+/** Prepares synthetic queued work; CI confirms this process exits before delivery is enabled. */
 @RunWith(AndroidJUnit4.class)
 public class BackgroundSyncProcessRecoveryTest {
     private static final String USER_ID = "synthetic_workmanager_user";
@@ -36,9 +36,6 @@ public class BackgroundSyncProcessRecoveryTest {
     @Test
     public void queuedSyntheticMutationIsPersistedForBackgroundDelivery() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        SharedPreferences processMarker = context.getSharedPreferences("r9_process_identity", Context.MODE_PRIVATE);
-        assertTrue("Process marker must start clean", processMarker.edit().clear().commit());
-
         ApiClient.setBaseUrl(context, "http://127.0.0.1:18080");
         assertTrue("Mock server URL must be durable before process death",
                 context.getSharedPreferences("perazim_server_prefs", Context.MODE_PRIVATE)
@@ -98,11 +95,7 @@ public class BackgroundSyncProcessRecoveryTest {
         String processName = Application.getProcessName();
         assertNotNull("Instrumented process name must be available for the CI death check", processName);
         assertFalse("Instrumented process name must not be blank", processName.trim().isEmpty());
-        assertTrue("Instrumented process identity must be durable before process death",
-                processMarker.edit()
-                        .putInt("fixture_pid", Process.myPid())
-                        .putString("fixture_process_name", processName)
-                        .commit());
+        Log.i("R9RecoveryFixture", "R9_FIXTURE_PROCESS name=" + processName + " pid=" + Process.myPid());
     }
 
     private static boolean hasScheduledWorkManagerJob(Context context) {
