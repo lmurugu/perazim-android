@@ -74,6 +74,8 @@ public final class AiBreakthroughGuideDeviceTest {
                             @Override public void onNavigateTab(int tabIndex) { }
                             @Override public void onOpenGiving() { }
                             @Override public void onOpenLiveSermons() { }
+                            @Override public void onOpenGames() { }
+                            @Override public void onOpenProfile() { }
                             @Override public void onOpenBible(String book) { }
                             @Override public void onLaunchRiddles() { }
                             @Override public void onLaunchJokes() { }
@@ -109,7 +111,7 @@ public final class AiBreakthroughGuideDeviceTest {
             assertTrue("The dialog omitted the Scripture translation title: " + visibleText,
                     visibleText.contains("source: King James Version"));
             assertTrue("The answer was not labeled as local Qwen: " + visibleText,
-                    visibleText.contains("On-phone AI · Qwen · Offline"));
+                    visibleText.contains("Model · Qwen, from approved sources"));
         } finally {
             AiBreakthroughGuideDialog opened = dialog;
             Activity host = activity;

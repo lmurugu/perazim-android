@@ -52,6 +52,12 @@ import java.util.List;
  */
 public class QrConnectionDialog extends Dialog {
 
+    @Override
+    public void show() {
+        super.show();
+        org.perazimchurch.app.ui.theme.GlassPolish.install(this);
+    }
+
     private final ConnectionRepository connectionRepository;
     private final String userId;
     private final String userName;
@@ -74,7 +80,7 @@ public class QrConnectionDialog extends Dialog {
                               @Nullable String userId,
                               @Nullable String userName,
                               @Nullable String campus) {
-        super(context);
+        super(context, org.perazimchurch.app.ui.theme.AppDialogs.windowTheme());
         this.connectionRepository = connectionRepository;
 
         // Resolve user identity
@@ -228,7 +234,7 @@ public class QrConnectionDialog extends Dialog {
         Bitmap qrBitmap = PerazimQrHelper.generateQrBitmap(
                 payload,
                 qrPixelSize,
-                PerazimTheme.COLOR_PURPLE_DEEP,
+                PerazimQrHelper.COLOR_QR_DARK, // fixed dark modules on white in both modes; the text alias flips with the theme
                 PerazimTheme.COLOR_WHITE
         );
         ivQrCode.setImageBitmap(qrBitmap);

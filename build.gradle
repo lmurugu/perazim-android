@@ -44,15 +44,30 @@ android {
             keepDebugSymbols += ['**/*.so']
         }
     }
+    // v58 decision A: Matthew Henry and Wesley commentaries stay out of the APK (optional download, pending clearance).
+    // The source file stays in the tree, so unit tests that read it still run.
+    aaptOptions {
+        ignoreAssetsPattern '!reference-commentaries.db.gz'
+    }
     buildFeatures {
         buildConfig true
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // UI screenshot tests only render when asked: ./gradlew testDebugUnitTest -Dperazim.screenshots=true
+                systemProperty 'perazim.screenshots', System.getProperty('perazim.screenshots', 'false')
+                maxHeapSize = '2g'
+            }
+        }
     }
     defaultConfig {
         applicationId "org.perazimchurch.app"
         minSdk 24
         targetSdk 36
         versionCode 5
-        versionName "2.2.1"
+        versionName "2.2.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
@@ -65,6 +80,12 @@ android {
         buildConfigField "boolean", "ONLINE_AI_ENABLED", "false"
         buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         buildConfigField "String", "API_BASE_URL", "\"\""
+    }
+    // Local debug and validation builds must upgrade the shared phone install in place.
+    applicationVariants.all { variant ->
+        if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
+            variant.outputs.each { output -> output.versionCodeOverride = 77 }
+        }
     }
     signingConfigs {
         release {
@@ -80,6 +101,13 @@ android {
         debug {
             // One app: the debug build used on the phone talks to the pilot when it is configured.
             buildConfigField "String", "API_BASE_URL", groovy.json.JsonOutput.toJson(pilotApiBaseUrl ?: localApiBaseUrl)
+            // Debug/validation only: on-phone Qwen. Release keeps it off until gate L7 passes.
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
+        }
+        // Validation build: debuggable, on-phone Qwen enabled. Not a release build; release stays off until gate L7.
+        validation {
+            initWith debug
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
         }
         release {
             minifyEnabled true
@@ -162,9 +190,42 @@ dependencies {
     implementation 'androidx.work:work-runtime:2.9.1'
     annotationProcessor 'androidx.room:room-compiler:2.6.1'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
     testImplementation 'com.google.zxing:core:3.5.3'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
+    testImplementation 'androidx.work:work-testing:2.9.1'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.room:room-testing:2.6.1'
     androidTestImplementation 'androidx.work:work-testing:2.9.1'
+}
+
+// Fail any validation build whose assets carry the synthetic test knowledge package (SYNTHETIC_TEST, the
+// "lighthouse" fixture). Validation sideloads must bundle only the approved library, never test fixtures.
+tasks.register('assertNoSyntheticKnowledgeInValidation') {
+    group = 'verification'
+    description = 'Fail if validation assets contain the SYNTHETIC_TEST knowledge package'
+    doLast {
+        def markers = ['SYNTHETIC_TEST', 'synthetic-device-package', 'synthetic-control-key', 'synthetic-device-key']
+        def roots = [file('src/main/assets'), file('src/validation/assets')]
+        def hits = []
+        roots.each { root ->
+            if (root.exists()) {
+                fileTree(root).matching { include '**/*.json'; include '**/*.txt' }.files.each { f ->
+                    def text = f.getText('UTF-8')
+                    markers.each { m -> if (text.contains(m)) hits << "${f.path} contains ${m}" }
+                }
+            }
+        }
+        if (hits) {
+            throw new GradleException('Synthetic knowledge package found in app assets: ' + hits.join('; '))
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'mergeValidationAssets') {
+        task.dependsOn 'assertNoSyntheticKnowledgeInValidation'
+    }
 }
