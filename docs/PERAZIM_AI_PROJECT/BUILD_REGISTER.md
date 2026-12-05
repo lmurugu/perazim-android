@@ -198,12 +198,14 @@ Open after this build:
 - The replacement image for the quiz art has not been chosen. Options are in the thread.
 - The Games Hub design and the Continue card stay unchanged, per Levi.
 
-## 2026-12-05 QUIZ ART CROP FIX: validation versionCode 76, committed `8440e3a6` and bumped here, BUILD REQUESTED, NOT installed
+## 2026-12-05 QUIZ ART CROP FIX: validation versionCode 76, committed `8440e3a6` and bumped in `5ff6d290`, built on the laptop, INSTALLED over v75
 
 Scope: pads only the Bible Quiz art in the Games grid card (6dp) and the Continue card (8dp), so the star stays inside the rounded clip. Other games keep their layout. The hub layout is unchanged.
 
 - Code: `src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java` (`8440e3a6`, two lines).
 - Version: `build.gradle` validation and debug `versionCodeOverride` 75 to 76, so the next install upgrades v75 in place. Chosen by the coordinator as a routine step, with Levi's install approval still pending.
-- Verification in this cloud session: none. There is no Android SDK here. The laptop build of `8440e3a6` passed earlier (253 games tests, 0 failures, versionCode 75). The v76 build has not been run yet.
-- Phone: still on v75 from `287145af`. Nothing has been installed. Before any install, Levi must answer whether the app was reinstalled today (`firstInstallTime` 2026-12-04 21:23:55 versus 2026-11-28 in the v68 entry) and check the Bible Quiz saved progress (shows 0 of 12 cleared).
-- Required before install: build `assembleValidation` from this commit on the laptop, run the games tests, take an after screenshot of the grid card and the Continue card, then install only with Levi's typed approval.
+- Verification in this cloud session: none. There is no Android SDK here.
+- Laptop build of `5ff6d290` (the v76 head): `assembleValidation` and games tests passed, 253 tests, 0 failures, versionCode 76. APK SHA-256 `65f2addd013f0b0c02b88a47ae416cf7a755add8edacff75440e8a03982b279b`.
+- Install: Levi's typed go-ahead in the thread. Checked the APK SHA-256 first, then `adb install -r` over v75, `Success`. No uninstall and no data clear. After install: versionCode 76, `firstInstallTime` 2026-12-04 21:23:55 (unchanged), `lastUpdateTime` 2026-12-05 05:10:51.
+- Phone checks after install: the Games hub still shows Word Search Level 2 (1/12), 5 stars, and "Progress saved on this phone". Bible Quiz shows 0/12, which matches the reinstall Levi confirmed for yesterday evening.
+- After screenshots, taken with adb screencap, are in dark mode. The before shots were light, so they are not like-for-like. The crop check does not depend on colour.
