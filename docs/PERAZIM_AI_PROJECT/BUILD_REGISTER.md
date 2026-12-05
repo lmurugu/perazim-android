@@ -242,3 +242,14 @@ Scope: `GamesHubDialog.java` only. On top of `7241d767`.
 - APK: `build/outputs/apk/validation/app-validation.apk`, 73,749,732 bytes, versionCode 77, versionName 2.2.3. SHA-256 `15024eaa441c05ecc3b5daae8c514c44ac59c222e01bc708cbbb9f6157055fe4`.
 - PC renders (Robolectric, light, phone size): the restored hub top and game groups, from an uncommitted test driver.
 - Phone: not installed in this run.
+
+## 2026-12-05 V77 HUB PUT BACK TO D360530: labelled picker, Continue card, "Choose a game" subtitle, NOT installed, NOT pushed
+
+Scope: `GamesHubDialog.java` only. The hub is the one from `d360530` again, with the quiz changes kept. The Continue card uses the 56 dp quiz art, so there is no wide banner. The game-card progress line is 10 sp, up from 8 sp. The failed-level result line is "Not this time. Let's try the level again."
+
+- Version: `versionCodeOverride` stays 77.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 37s.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
+- APK: 73,858,438 bytes, versionCode 77, versionName 2.2.3. SHA-256 `5fdebe8a591bb341e291a2defb82a371d360df70879e7612908cb8724fc60fc6`.
+- PC renders: the restored hub top and picker, from an uncommitted test driver. The failed-level test passes, and it finds the new result line.
+- Phone: not installed. Not pushed.
