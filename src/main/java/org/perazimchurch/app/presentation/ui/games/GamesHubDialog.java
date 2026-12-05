@@ -341,6 +341,7 @@ public final class GamesHubDialog extends Dialog {
         art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (artId == org.perazimchurch.app.R.drawable.game_art_quiz) art.setPadding(dp(8), dp(8), dp(8), dp(8));
         feature.addView(art, new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout copy = new LinearLayout(activity);
         copy.setOrientation(LinearLayout.VERTICAL);
@@ -975,6 +976,7 @@ public final class GamesHubDialog extends Dialog {
         art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (artId == org.perazimchurch.app.R.drawable.game_art_quiz) art.setPadding(dp(6), dp(6), dp(6), dp(6));
         card.addView(art, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
