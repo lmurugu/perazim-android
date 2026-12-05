@@ -3,6 +3,7 @@ set -euo pipefail
 
 mock_pid=''
 cleanup() {
+  adb reverse --remove tcp:18080 >/dev/null 2>&1 || true
   if [[ -n "$mock_pid" ]]; then
     kill "$mock_pid" 2>/dev/null || true
     wait "$mock_pid" 2>/dev/null || true
@@ -26,15 +27,60 @@ if [[ "$mock_ready" != true ]]; then
   exit 1
 fi
 
+# In the validation build the API client permits cleartext only to loopback.
+# Reverse the emulator's loopback port to this runner's loopback mock server.
+adb reverse tcp:18080 tcp:18080
+if ! adb reverse --list | grep -F 'tcp:18080 tcp:18080' >/dev/null; then
+  echo 'FAIL: emulator loopback reverse mapping was not installed.' >&2
+  exit 1
+fi
+
 adb shell svc wifi disable
 adb shell svc data disable || true  # the emulator image may not expose the phone service
-./gradlew connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncSchedulerTest,org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
+
+# Keep the scheduler cleanup fixture in a separate invocation so it cannot cancel
+# the recovery request after that request has been scheduled.
+./gradlew connectedValidationAndroidTest \
+  -PperazimAndroidTestBuildType=validation \
+  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncSchedulerTest \
   --stacktrace
+./gradlew connectedValidationAndroidTest \
+  -PperazimAndroidTestBuildType=validation \
+  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
+  --stacktrace
+
+# The mock cannot accept sync work before the CI harness opens this gate. This
+# proves the successful canary delivery occurs only after the app process exits.
+pre_kill_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
+node -e '
+const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
+if (payload.deliveryEnabled !== false || payload.requestCount !== 0) {
+  console.error("FAIL: mock delivery must remain closed with zero accepted requests before process death.");
+  process.exit(1);
+}
+' <<<"$pre_kill_payload"
 
 # Kill the app process, not force-stop it, so JobScheduler may restart persisted work.
 # Do not open the app again; restore network and wait for the mock API to receive the row.
+app_pid="$(adb shell pidof org.perazimchurch.app | tr -d '\r')"
+if [[ -z "$app_pid" ]]; then
+  echo 'FAIL: target app process was not alive before the process-death check.' >&2
+  exit 1
+fi
 adb shell am kill org.perazimchurch.app
+process_killed=false
+for _ in $(seq 1 20); do
+  if [[ -z "$(adb shell pidof org.perazimchurch.app | tr -d '\r')" ]]; then
+    process_killed=true
+    break
+  fi
+  sleep 0.25
+done
+if [[ "$process_killed" != true ]]; then
+  echo 'FAIL: target app process remained alive after am kill.' >&2
+  exit 1
+fi
+curl -fsS -X POST http://127.0.0.1:18080/__enable_delivery >/dev/null
 adb shell svc wifi enable
 adb shell svc data enable || true
 
@@ -57,5 +103,18 @@ if [[ "$received" != true ]]; then
   echo 'FAIL: queued synthetic mutation was not delivered after process death without reopening the app.' >&2
   exit 1
 fi
+
+# Allow the worker's successful response to settle before checking for duplicate delivery.
+sleep 3
+received_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
+node -e '
+const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const entityIds = Array.isArray(payload.entityIds) ? payload.entityIds : [];
+const probeDeliveries = entityIds.filter(id => id === "wm_process_restart_probe").length;
+if (payload.requestCount !== 1 || probeDeliveries !== 1) {
+  console.error(`FAIL: expected one sync request and one probe delivery; got ${payload.requestCount} requests and ${probeDeliveries} probe deliveries.`);
+  process.exit(1);
+}
+' <<<"$received_payload"
 
 echo 'PASS: queued synthetic mutation reached the mock API after the app process was killed, without reopening the app.'
