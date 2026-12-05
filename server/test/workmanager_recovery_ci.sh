@@ -120,7 +120,7 @@ if [[ "$process_exited" != true ]]; then
   echo 'FAIL: recorded validation process remained alive after am kill.' >&2
   exit 1
 fi
-echo "Confirmed fixture process ${fixture_process_name} PID ${fixture_pid} exited before delivery was enabled."
+echo "Confirmed fixture activity exited and process ${fixture_process_name} PID ${fixture_pid} exited before delivery was enabled."
 
 curl -fsS -X POST http://127.0.0.1:18080/__enable_delivery >/dev/null
 adb shell svc wifi enable
