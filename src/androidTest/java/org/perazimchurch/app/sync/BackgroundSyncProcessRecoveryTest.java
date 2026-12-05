@@ -1,6 +1,10 @@
 package org.perazimchurch.app.sync;
 
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
+import android.os.SystemClock;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -74,5 +78,28 @@ public class BackgroundSyncProcessRecoveryTest {
             }
         }
         assertTrue("WorkManager must retain an enqueued or running sync request", pendingWorkExists);
+
+        // The WorkManager database row can be visible before its system job has been
+        // registered. Verify Android has a restartable job before the CI harness kills
+        // the app process, so this exercises recovery rather than an enqueue race.
+        long deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(30);
+        while (!hasScheduledWorkManagerJob(context) && SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(250L);
+        }
+        assertTrue("Android JobScheduler must register WorkManager work before process death",
+                hasScheduledWorkManagerJob(context));
+    }
+
+    private static boolean hasScheduledWorkManagerJob(Context context) {
+        JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (scheduler == null) return false;
+        for (JobInfo job : scheduler.getAllPendingJobs()) {
+            ComponentName service = job.getService();
+            if (service != null
+                    && "androidx.work.impl.background.systemjob.SystemJobService".equals(service.getClassName())) {
+                return true;
+            }
+        }
+        return false;
     }
 }
