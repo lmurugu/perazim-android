@@ -4,5 +4,8 @@
             android:name="org.perazimchurch.app.validation.MembershipValidationHostActivity"
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+        <service
+            android:name="org.perazimchurch.app.validation.R9ProcessHoldService"
+            android:exported="false" />
     </application>
 </manifest>

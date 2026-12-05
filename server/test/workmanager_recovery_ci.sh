@@ -49,14 +49,8 @@ adb shell svc data disable || true  # the emulator image may not expose the phon
   -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
   --stacktrace
 
-# Keep the app process observable after the instrumentation runner exits. This
-# internal validation host does not issue network requests; the mock gate remains
-# closed until after the process-death transition below.
-activity_start="$(adb shell am start -W -n org.perazimchurch.app/org.perazimchurch.app.validation.MembershipValidationHostActivity)"
-if ! grep -F 'Status: ok' <<<"$activity_start" >/dev/null; then
-  echo 'FAIL: internal validation host did not start.' >&2
-  exit 1
-fi
+# The instrumentation test starts a non-exported, non-sticky service that keeps
+# the app process observable until this harness performs the process-death check.
 app_pid=''
 for _ in $(seq 1 20); do
   app_pid="$(adb shell pidof org.perazimchurch.app 2>/dev/null | tr -d '\r' || true)"
