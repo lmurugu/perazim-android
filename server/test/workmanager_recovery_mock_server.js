@@ -1,12 +1,13 @@
 const http = require('http');
 
 const receivedEntityIds = [];
+let attemptCount = 0;
 let requestCount = 0;
 let deliveryEnabled = false;
 const server = http.createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/__received') {
     response.writeHead(200, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ deliveryEnabled, requestCount, entityIds: receivedEntityIds }));
+    response.end(JSON.stringify({ deliveryEnabled, attemptCount, requestCount, entityIds: receivedEntityIds }));
     return;
   }
   if (request.method === 'POST' && request.url === '/__enable_delivery') {
@@ -18,6 +19,7 @@ const server = http.createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
+  attemptCount += 1;
   if (!deliveryEnabled) {
     request.resume();
     response.writeHead(503).end();

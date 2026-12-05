@@ -27,8 +27,7 @@ if [[ "$mock_ready" != true ]]; then
   exit 1
 fi
 
-# In the validation build the API client permits cleartext only to loopback.
-# Reverse the emulator's loopback port to this runner's loopback mock server.
+# The validation API client allows cleartext only to loopback.
 adb reverse tcp:18080 tcp:18080
 if ! adb reverse --list | grep -F 'tcp:18080 tcp:18080' >/dev/null; then
   echo 'FAIL: emulator loopback reverse mapping was not installed.' >&2
@@ -37,59 +36,72 @@ fi
 
 adb shell svc wifi disable
 adb shell svc data disable || true  # the emulator image may not expose the phone service
-
-# Keep the scheduler cleanup fixture in a separate invocation so it cannot cancel
-# the recovery request after that request has been scheduled.
 ./gradlew connectedValidationAndroidTest \
   -PperazimAndroidTestBuildType=validation \
-  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncSchedulerTest \
-  --stacktrace
-./gradlew connectedValidationAndroidTest \
-  -PperazimAndroidTestBuildType=validation \
-  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.data.remote.NetworkSecurityConfigTest,org.perazimchurch.app.sync.BackgroundSyncSchedulerTest \
   --stacktrace
 
-process_identity="$(adb logcat -d -s R9RecoveryFixture:I | sed -n 's/.*R9_FIXTURE_PROCESS name=\([^ ]*\) pid=\([0-9][0-9]*\).*/\1 \2/p' | tail -n 1)"
-fixture_process_name="${process_identity%% *}"
-fixture_pid="${process_identity##* }"
-if [[ -z "$process_identity" || -z "$fixture_pid" || -z "$fixture_process_name" ]]; then
-  echo 'FAIL: instrumentation process identity was not logged for the process-death check.' >&2
+# Instrumentation shutdown can stop its target process. Clear only the isolated
+# validation package's synthetic state, then seed the recovery row from a
+# shell-only validation activity so the harness controls the subsequent death.
+adb shell pm clear org.perazimchurch.app.validation
+adb logcat -c
+activity_start="$(adb shell am start -W -n org.perazimchurch.app.validation/org.perazimchurch.app.validation.R9RecoveryFixtureActivity)"
+if ! grep -F 'Status: ok' <<<"$activity_start" >/dev/null; then
+  echo 'FAIL: validation-only recovery fixture activity did not start.' >&2
   exit 1
 fi
 
-# The mock cannot accept sync work before the CI harness opens this gate. This
-# proves delivery occurs only after the process that persisted the work has exited.
+process_identity=''
+for _ in $(seq 1 80); do
+  process_identity="$(adb logcat -d -s R9RecoveryFixture:I | sed -n 's/.*R9_FIXTURE_PROCESS name=\([^ ]*\) pid=\([0-9][0-9]*\).*/\1 \2/p' | tail -n 1)"
+  if [[ -n "$process_identity" ]]; then break; fi
+  if adb logcat -d -s R9RecoveryFixture:E | grep -q 'R9_FIXTURE_FAIL'; then
+    adb logcat -d -s R9RecoveryFixture:E >&2
+    echo 'FAIL: validation fixture did not persist synthetic work.' >&2
+    exit 1
+  fi
+  sleep 0.25
+done
+fixture_process_name="${process_identity%% *}"
+fixture_pid="${process_identity##* }"
+if [[ -z "$process_identity" || -z "$fixture_pid" || -z "$fixture_process_name" ]]; then
+  echo 'FAIL: validation fixture did not log its process identity.' >&2
+  exit 1
+fi
+
 pre_kill_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
 node -e '
 const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
-if (payload.deliveryEnabled !== false || payload.requestCount !== 0) {
-  console.error("FAIL: mock delivery must remain closed with zero accepted requests before process death.");
+if (payload.deliveryEnabled !== false || payload.attemptCount !== 0 || payload.requestCount !== 0) {
+  console.error("FAIL: expected a closed gate and zero sync attempts before process death; got "
+      + payload.attemptCount + " attempts and " + payload.requestCount + " accepted requests.");
   process.exit(1);
 }
 ' <<<"$pre_kill_payload"
 
-# The instrumentation runner may already have ended its process. If it remains
-# alive, kill that exact process name and confirm the recorded PID is gone.
-process_transition=false
 current_pids="$(adb shell pidof "$fixture_process_name" 2>/dev/null | tr -d '\r' || true)"
-if [[ " $current_pids " =~ " $fixture_pid " ]]; then
-  adb shell am kill "$fixture_process_name"
-  for _ in $(seq 1 20); do
-    current_pids="$(adb shell pidof "$fixture_process_name" 2>/dev/null | tr -d '\r' || true)"
-    if [[ ! " $current_pids " =~ " $fixture_pid " ]]; then
-      process_transition=true
-      break
-    fi
-    sleep 0.25
-  done
-else
-  process_transition=true
+if [[ ! " $current_pids " == *" $fixture_pid "* ]]; then
+  echo 'FAIL: synthetic fixture process ended before the harness could verify its death.' >&2
+  exit 1
 fi
-if [[ "$process_transition" != true ]]; then
-  echo 'FAIL: recorded instrumentation process remained alive after the kill check.' >&2
+
+adb shell am kill "$fixture_process_name"
+process_exited=false
+for _ in $(seq 1 20); do
+  current_pids="$(adb shell pidof "$fixture_process_name" 2>/dev/null | tr -d '\r' || true)"
+  if [[ ! " $current_pids " == *" $fixture_pid "* ]]; then
+    process_exited=true
+    break
+  fi
+  sleep 0.25
+done
+if [[ "$process_exited" != true ]]; then
+  echo 'FAIL: recorded validation process remained alive after am kill.' >&2
   exit 1
 fi
 echo "Confirmed fixture process ${fixture_process_name} PID ${fixture_pid} exited before delivery was enabled."
+
 curl -fsS -X POST http://127.0.0.1:18080/__enable_delivery >/dev/null
 adb shell svc wifi enable
 adb shell svc data enable || true
@@ -114,17 +126,20 @@ if [[ "$received" != true ]]; then
   exit 1
 fi
 
-# Allow the worker's successful response to settle before checking for duplicate delivery.
-sleep 3
+# Allow the worker's response to settle and reject duplicate delivery.
+sleep 10
 received_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
 node -e '
 const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const entityIds = Array.isArray(payload.entityIds) ? payload.entityIds : [];
 const probeDeliveries = entityIds.filter(id => id === "wm_process_restart_probe").length;
-if (payload.requestCount !== 1 || probeDeliveries !== 1) {
-  console.error(`FAIL: expected one sync request and one probe delivery; got ${payload.requestCount} requests and ${probeDeliveries} probe deliveries.`);
+if (payload.attemptCount !== 1 || payload.requestCount !== 1
+    || entityIds.length !== 1 || probeDeliveries !== 1) {
+  console.error("FAIL: expected one post-death request and one probe delivery; got "
+      + payload.attemptCount + " attempts, " + payload.requestCount + " accepted requests and "
+      + probeDeliveries + " probe deliveries.");
   process.exit(1);
 }
 ' <<<"$received_payload"
 
-echo 'PASS: queued synthetic mutation reached the mock API after fixture process death.'
+echo 'PASS: one queued synthetic mutation reached the mock API after recorded process death.'

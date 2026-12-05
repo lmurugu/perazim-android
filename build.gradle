@@ -109,10 +109,12 @@ android {
             // Debug/validation only: on-phone Qwen. Release keeps it off until gate L7 passes.
             buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
         }
-        // Validation build: debuggable, on-phone Qwen enabled. Not a release build; release stays off until gate L7.
+        // Validation build: isolated app ID and loopback-only test traffic; no online origin or AI relay.
         validation {
             initWith debug
-            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
+            applicationIdSuffix '.validation'
+            buildConfigField "String", "API_BASE_URL", '""'
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         }
         release {
             minifyEnabled true
