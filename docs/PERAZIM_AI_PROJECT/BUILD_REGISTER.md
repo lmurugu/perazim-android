@@ -209,3 +209,22 @@ Scope: pads only the Bible Quiz art in the Games grid card (6dp) and the Continu
 - Install: Levi's typed go-ahead in the thread. Checked the APK SHA-256 first, then `adb install -r` over v75, `Success`. No uninstall and no data clear. After install: versionCode 76, `firstInstallTime` 2026-12-04 21:23:55 (unchanged), `lastUpdateTime` 2026-12-05 05:10:51.
 - Phone checks after install: the Games hub still shows Word Search Level 2 (1/12), 5 stars, and "Progress saved on this phone". Bible Quiz shows 0/12, which matches the reinstall Levi confirmed for yesterday evening.
 - After screenshots, taken with adb screencap, are in dark mode. The before shots were light, so they are not like-for-like. The crop check does not depend on colour.
+
+## 2026-12-05 BIBLE QUIZ MOCKUP PARITY: validation versionCode 77, built on the PC, NOT installed
+
+Branch `claude/project-thread-nzwqsv`, on top of `ea481b5b`. Scope: the Bible Quiz answers and feedback, the reaction toast position, and the quiz art. The hub picker, the Continue card layout, the game-card text size and the retry wording are unchanged.
+
+- Code: `GamesHubDialog.java` and `common/GameReactionVisuals.java` only.
+  - Answer tiles: A, B, C, D letter badges, drawn as the tile's start icon. Right answers keep purple; wrong picks keep soft orange.
+  - Feedback: a card with a purple or orange badge, then the title, the answer and reference line, the explanation, and the Next question or See results button. The question stays on screen until Next.
+  - Quiz art: a 56 dp rounded tile above the question card. No wide banner.
+  - Reaction toast: moved from the top, where it covered the screen subtitle and the question counter, to the bottom, above the navigation bar. Touches pass through it.
+- Version: `build.gradle` validation and debug `versionCodeOverride` 76 to 77, in its own commit with this entry.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 1m 19s.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
+- APK: `build/outputs/apk/validation/app-validation.apk`, 73,749,732 bytes, versionCode 77, versionName 2.2.3. SHA-256 `7affa777da758af677fcb6dba3746583aa12f87c5fa15ad84d9751fc7ee8a488`.
+- Robolectric screenshots, phone-sized, light, from a test driver that is not committed: `build/ui-screenshots/games/` in the worktree, copied to `/home/murugu/perazim-phone-backups/screenshots/` with the `games-mockup-parity-v77-` prefix. Captured: the Bible Quiz question, the right-answer and wrong-answer states, the toast on the last answer, the result top, and the level strip. Also the Word Search result top and its level strip.
+- Not captured: the Word Search reaction card. In the test harness it did not appear, so the Word Search toast position is covered only by the shared code path that the quiz toast uses.
+- Finding, outside this change: on the result screen the stars frame in `GameFx.starRow` takes the full screen height, so the result text, buttons and level strip sit below the first screen. It was seen in the render, not on the phone. The file is outside this change's scope and is not changed here.
+- Finding: at the bottom, the toast covers the Next question button for about 2.5 seconds after a wrong answer. It does not cover the header subtitle or the counter.
+- Phone: not installed in this run.
