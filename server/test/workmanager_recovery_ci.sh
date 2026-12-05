@@ -58,4 +58,17 @@ if [[ "$received" != true ]]; then
   exit 1
 fi
 
+# Allow the worker's successful response to settle before checking for duplicate delivery.
+sleep 3
+received_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
+node -e '
+const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const entityIds = Array.isArray(payload.entityIds) ? payload.entityIds : [];
+const probeDeliveries = entityIds.filter(id => id === "wm_process_restart_probe").length;
+if (payload.requestCount !== 1 || probeDeliveries !== 1) {
+  console.error(`FAIL: expected one sync request and one probe delivery; got ${payload.requestCount} requests and ${probeDeliveries} probe deliveries.`);
+  process.exit(1);
+}
+' <<<"$received_payload"
+
 echo 'PASS: queued synthetic mutation reached the mock API after the app process was killed, without reopening the app.'
