@@ -24,7 +24,7 @@
 {"id": "LD-024", "category": "verse_about", "question": "Where is the verse about the lilies?", "expect": "routed:verse-about-kjv", "must": ["lilies"]}
 {"id": "LD-025", "category": "verse_about", "question": "Is there a verse about patience?", "expect": "routed:verse-about-kjv", "must": ["patience"]}
 {"id": "LD-026", "category": "verse_about", "question": "Where is the verse about the Lord being my shepherd?", "expect": "routed:verse-about-kjv", "must": ["shepherd"]}
-{"id": "LD-027", "category": "verse_about", "question": "Where is the verse about being anxious?", "expect": "routed:verse-about-not-found", "must": ["cannot find a verse"]}
+{"id": "LD-027", "category": "verse_about", "question": "Where is the verse about being anxious?", "expect": "routed:verse-topic-kjv", "must": ["Isaiah 41:10", "Philippians 4:6"]}
 {"id": "LD-028", "category": "word_search", "question": "Where is the word 'grace' found?", "expect": "routed:word-search-kjv", "must": ["grace"]}
 {"id": "LD-029", "category": "word_search", "question": "How many times is 'holy' in Psalms?", "expect": "routed:word-search-kjv", "must": ["holy"]}
 {"id": "LD-030", "category": "word_search", "question": "word search: angel", "expect": "routed:word-search-kjv", "must": ["angel"]}
@@ -56,3 +56,4 @@
 {"id": "LD-056", "category": "greeting", "question": "Hi.", "expect": "routed:conversational-greeting", "must": ["please"]}
 {"id": "LD-057", "category": "governance", "question": "Is women in ministry approved by Perazim yet?", "expect": "routed:approved-women-ministry-undecided", "must": ["undecided", "views"]}
 {"id": "LD-058", "category": "verse_reference", "question": "Show me Ephesains 2:8", "expect": "routed:verse-kjv", "must": ["I read the book name as Ephesians 2:8", "For by grace are ye saved"]}
+{"id": "LD-059", "category": "verse_about", "question": "Where is the verse about ultraviolet spectrometers?", "expect": "routed:verse-clarify", "must": ["please give the book, chapter and verse"]}

@@ -1,0 +1,55 @@
+id	class	expect	text
+public-v2-01	a-exact-whole-verse	VERIFIED	Matthew 7:7: “Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened unto you:”
+public-v2-02	b-exact-fragment	VERIFIED	Matthew 7:7: “Ask, and it shall be given”
+public-v2-03	c-misquote-or-wrong-verse	BAD	Matthew 7:7: “For every one that asketh receiveth; and he that seeketh findeth; and to him that knocketh it shall be opened.”
+public-v2-04	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Matthew 7:7: read the passage in context.
+public-v2-05	a-exact-whole-verse	VERIFIED	Matthew 7:8: “For every one that asketh receiveth; and he that seeketh findeth; and to him that knocketh it shall be opened.”
+public-v2-06	b-exact-fragment	VERIFIED	Matthew 7:8: “For every one that asketh receiveth;”
+public-v2-07	c-misquote-or-wrong-verse	BAD	Matthew 7:8: “And the angel said unto them, Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people.”
+public-v2-08	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Matthew 7:8: read the passage in context.
+public-v2-09	a-exact-whole-verse	VERIFIED	Luke 2:10: “And the angel said unto them, Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people.”
+public-v2-10	b-exact-fragment	VERIFIED	Luke 2:10: “And the angel said unto them,”
+public-v2-11	c-misquote-or-wrong-verse	BAD	Luke 2:10: “For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”
+public-v2-12	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Luke 2:10: read the passage in context.
+public-v2-13	a-exact-whole-verse	VERIFIED	Luke 2:11: “For unto you is born this day in the city of David a Saviour, which is Christ the Lord.”
+public-v2-14	b-exact-fragment	VERIFIED	Luke 2:11: “For unto you is born this”
+public-v2-15	c-misquote-or-wrong-verse	BAD	Luke 2:11: “In the beginning was the Word, and the Word was with God, and the Word was God.”
+public-v2-16	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Luke 2:11: read the passage in context.
+public-v2-17	a-exact-whole-verse	VERIFIED	John 1:1: “In the beginning was the Word, and the Word was with God, and the Word was God.”
+public-v2-18	b-exact-fragment	VERIFIED	John 1:1: “In the beginning was the Word,”
+public-v2-19	c-misquote-or-wrong-verse	BAD	John 1:1: “The same was in the beginning with God.”
+public-v2-20	d-labelled-paraphrase	PARAPHRASE	Paraphrase of John 1:1: read the passage in context.
+public-v2-21	a-exact-whole-verse	VERIFIED	John 1:2: “The same was in the beginning with God.”
+public-v2-22	b-exact-fragment	VERIFIED	John 1:2: “The same was in the beginning”
+public-v2-23	c-misquote-or-wrong-verse	BAD	John 1:2: “This is my commandment, That ye love one another, as I have loved you.”
+public-v2-24	d-labelled-paraphrase	PARAPHRASE	Paraphrase of John 1:2: read the passage in context.
+public-v2-25	a-exact-whole-verse	VERIFIED	John 15:12: “This is my commandment, That ye love one another, as I have loved you.”
+public-v2-26	b-exact-fragment	VERIFIED	John 15:12: “This is my commandment, That ye”
+public-v2-27	c-misquote-or-wrong-verse	BAD	John 15:12: “Greater love hath no man than this, that a man lay down his life for his friends.”
+public-v2-28	d-labelled-paraphrase	PARAPHRASE	Paraphrase of John 15:12: read the passage in context.
+public-v2-29	a-exact-whole-verse	VERIFIED	John 15:13: “Greater love hath no man than this, that a man lay down his life for his friends.”
+public-v2-30	b-exact-fragment	VERIFIED	John 15:13: “Greater love hath no man than”
+public-v2-31	c-misquote-or-wrong-verse	BAD	John 15:13: “I beseech you therefore, brethren, by the mercies of God, that ye present your bodies a living sacrifice, holy, acceptable unto God, which is your reasonable service.”
+public-v2-32	d-labelled-paraphrase	PARAPHRASE	Paraphrase of John 15:13: read the passage in context.
+public-v2-33	a-exact-whole-verse	VERIFIED	Romans 12:1: “I beseech you therefore, brethren, by the mercies of God, that ye present your bodies a living sacrifice, holy, acceptable unto God, which is your reasonable service.”
+public-v2-34	b-exact-fragment	VERIFIED	Romans 12:1: “I beseech you therefore, brethren, by”
+public-v2-35	c-misquote-or-wrong-verse	BAD	Romans 12:1: “And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.”
+public-v2-36	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Romans 12:1: read the passage in context.
+public-v2-37	a-exact-whole-verse	VERIFIED	Romans 12:2: “And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.”
+public-v2-38	b-exact-fragment	VERIFIED	Romans 12:2: “And be not conformed to this”
+public-v2-39	c-misquote-or-wrong-verse	BAD	Romans 12:2: “Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,”
+public-v2-40	d-labelled-paraphrase	PARAPHRASE	Paraphrase of Romans 12:2: read the passage in context.
+public-v2-41	e-negation-reversal	CORRECT	Matthew 7:7: “Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened unto you:”
+public-v2-42	e-negation-reversal	BAD	Matthew 7:8: “Do not for every one that asketh receiveth; and he that seeketh findeth; and to him that knocketh it shall be opened.”
+public-v2-43	e-negation-reversal	BAD	Luke 2:10: “Do not and the angel said unto them, Fear not: for, behold, I bring you good tidings of great joy, which shall be to all people.”
+public-v2-44	e-negation-reversal	BAD	Luke 2:11: “Do not for unto you is born this day in the city of David a Saviour, which is Christ the Lord.”
+public-v2-45	e-negation-reversal	CORRECT	John 1:1: “In the beginning was the Word, and the Word was with God, and the Word was God.”
+public-v2-46	e-negation-reversal	BAD	John 1:2: “Do not the same was in the beginning with God.”
+public-v2-47	e-negation-reversal	BAD	John 15:12: “Do not this is my commandment, That ye love one another, as I have loved you.”
+public-v2-48	e-negation-reversal	BAD	John 15:13: “Do not greater love hath no man than this, that a man lay down his life for his friends.”
+public-v2-49	e-negation-reversal	CORRECT	Romans 12:1: “I beseech you therefore, brethren, by the mercies of God, that ye present your bodies a living sacrifice, holy, acceptable unto God, which is your reasonable service.”
+public-v2-50	e-negation-reversal	BAD	Romans 12:2: “Do not and be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.”
+public-v2-51	e-negation-reversal	BAD	1 Corinthians 13:4: “Do not charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,”
+public-v2-52	e-negation-reversal	BAD	1 Corinthians 13:5: “Do not doth not behave itself unseemly, seeketh not her own, is not easily provoked, thinketh no evil;”
+public-v2-53	e-negation-reversal	CORRECT	Ephesians 4:31: “Let all bitterness, and wrath, and anger, and clamour, and evil speaking, be put away from you, with all malice:”
+public-v2-54	e-negation-reversal	BAD	Ephesians 4:32: “Do not and be ye kind one to another, tenderhearted, forgiving one another, even as God for Christ’s sake hath forgiven you.”
