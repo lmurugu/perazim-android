@@ -86,7 +86,7 @@ public class BackgroundSyncProcessRecoveryTest {
         while (!hasScheduledWorkManagerJob(context) && SystemClock.elapsedRealtime() < deadline) {
             Thread.sleep(250L);
         }
-        assertTrue("Android JobScheduler must register WorkManager work before process death",
+        assertTrue("Android JobScheduler must register app-owned WorkManager work before process death",
                 hasScheduledWorkManagerJob(context));
     }
 
@@ -96,6 +96,7 @@ public class BackgroundSyncProcessRecoveryTest {
         for (JobInfo job : scheduler.getAllPendingJobs()) {
             ComponentName service = job.getService();
             if (service != null
+                    && context.getPackageName().equals(service.getPackageName())
                     && "androidx.work.impl.background.systemjob.SystemJobService".equals(service.getClassName())) {
                 return true;
             }
