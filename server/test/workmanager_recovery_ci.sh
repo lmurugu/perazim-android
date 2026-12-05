@@ -49,6 +49,25 @@ adb shell svc data disable || true  # the emulator image may not expose the phon
   -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
   --stacktrace
 
+# Keep the app process observable after the instrumentation runner exits. This
+# internal validation host does not issue network requests; the mock gate remains
+# closed until after the process-death transition below.
+activity_start="$(adb shell am start -W -n org.perazimchurch.app/org.perazimchurch.app.validation.MembershipValidationHostActivity)"
+if ! grep -F 'Status: ok' <<<"$activity_start" >/dev/null; then
+  echo 'FAIL: internal validation host did not start.' >&2
+  exit 1
+fi
+app_pid=''
+for _ in $(seq 1 20); do
+  app_pid="$(adb shell pidof org.perazimchurch.app 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$app_pid" ]]; then break; fi
+  sleep 0.25
+done
+if [[ -z "$app_pid" ]]; then
+  echo 'FAIL: validation host did not leave the app process alive before the process-death check.' >&2
+  exit 1
+fi
+
 # The mock cannot accept sync work before the CI harness opens this gate. This
 # proves the successful canary delivery occurs only after the app process exits.
 pre_kill_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
@@ -62,22 +81,18 @@ if (payload.deliveryEnabled !== false || payload.requestCount !== 0) {
 
 # Kill the app process, not force-stop it, so JobScheduler may restart persisted work.
 # Do not open the app again; restore network and wait for the mock API to receive the row.
-app_pid="$(adb shell pidof org.perazimchurch.app | tr -d '\r')"
-if [[ -z "$app_pid" ]]; then
-  echo 'FAIL: target app process was not alive before the process-death check.' >&2
-  exit 1
-fi
 adb shell am kill org.perazimchurch.app
-process_killed=false
+process_transition=false
 for _ in $(seq 1 20); do
-  if [[ -z "$(adb shell pidof org.perazimchurch.app | tr -d '\r')" ]]; then
-    process_killed=true
+  current_app_pid="$(adb shell pidof org.perazimchurch.app 2>/dev/null | tr -d '\r' || true)"
+  if [[ -z "$current_app_pid" || "$current_app_pid" != "$app_pid" ]]; then
+    process_transition=true
     break
   fi
   sleep 0.25
 done
-if [[ "$process_killed" != true ]]; then
-  echo 'FAIL: target app process remained alive after am kill.' >&2
+if [[ "$process_transition" != true ]]; then
+  echo 'FAIL: target app process did not exit or restart after am kill.' >&2
   exit 1
 fi
 curl -fsS -X POST http://127.0.0.1:18080/__enable_delivery >/dev/null
