@@ -44,11 +44,31 @@ adb shell svc data disable || true  # the emulator image may not expose the phon
 # Instrumentation shutdown can stop its target process. Clear only the isolated
 # validation package's synthetic state, then seed the recovery row from a
 # shell-only validation activity so the harness controls the subsequent death.
-adb shell pm clear org.perazimchurch.app.validation
+validation_apk='build/outputs/apk/validation/app-validation.apk'
+if [[ ! -f "$validation_apk" ]]; then
+  echo 'FAIL: validation APK not found at build/outputs/apk/validation/app-validation.apk.' >&2
+  exit 1
+fi
+install_output="$(adb install -r "$validation_apk" 2>&1)" || {
+  printf 'FAIL: could not install validation APK:\n%s\n' "$install_output" >&2
+  exit 1
+}
+if ! grep -Fx 'Success' <<<"$install_output" >/dev/null; then
+  printf 'FAIL: validation APK install did not report Success:\n%s\n' "$install_output" >&2
+  exit 1
+fi
+clear_output="$(adb shell pm clear org.perazimchurch.app.validation 2>&1)" || {
+  printf 'FAIL: could not clear isolated validation package:\n%s\n' "$clear_output" >&2
+  exit 1
+}
+if ! grep -Fx 'Success' <<<"$clear_output" >/dev/null; then
+  printf 'FAIL: isolated validation package clear did not report Success:\n%s\n' "$clear_output" >&2
+  exit 1
+fi
 adb logcat -c
 activity_start="$(adb shell am start -W -n org.perazimchurch.app.validation/org.perazimchurch.app.validation.R9RecoveryFixtureActivity)"
 if ! grep -F 'Status: ok' <<<"$activity_start" >/dev/null; then
-  echo 'FAIL: validation-only recovery fixture activity did not start.' >&2
+  printf 'FAIL: validation-only recovery fixture activity did not start:\n%s\n' "$activity_start" >&2
   exit 1
 fi
 
