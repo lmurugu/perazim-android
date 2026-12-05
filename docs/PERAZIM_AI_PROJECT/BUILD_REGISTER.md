@@ -248,8 +248,9 @@ Scope: `GamesHubDialog.java` only. On top of `7241d767`.
 Scope: `GamesHubDialog.java` only. The hub is the one from `d360530` again, with the quiz changes kept. The Continue card uses the 56 dp quiz art, so there is no wide banner. The game-card progress line is 10 sp, up from 8 sp. The failed-level result line is "Not this time. Let's try the level again."
 
 - Version: `versionCodeOverride` stays 77.
-- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 37s.
-- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped.
-- APK: 73,858,438 bytes, versionCode 77, versionName 2.2.3. SHA-256 `5fdebe8a591bb341e291a2defb82a371d360df70879e7612908cb8724fc60fc6`.
-- PC renders: the restored hub top and picker, from an uncommitted test driver. The failed-level test passes, and it finds the new result line.
+- Build: `./gradlew --offline --no-daemon --max-workers=2 assembleValidation compileValidationJavaWithJavac testValidationUnitTest --tests 'org.perazimchurch.app.domain.games.*' --tests 'org.perazimchurch.app.games.*'`, exit 0, BUILD SUCCESSFUL in 1m 7s. That final run also included `--tests org.perazimchurch.app.screenshots.GamesQuizScreenshotTest -Dperazim.screenshots=true`.
+- Tests: 38 suites, 253 tests, 0 failures, 0 errors, 0 skipped. The screenshot test class adds 4 passing tests in the same run.
+- APK: 73,858,471 bytes, versionCode 77, versionName 2.2.3. SHA-256 `a27e949f0f1c513123ad889aaa86361f56018f51847fc6138deedc89fd457eb9`.
+- Progress line on the game tiles: it wraps onto as many lines as it needs, with no ellipsis, so the full progress shows. Two lines was tried first, and it clipped the "Solved" text on four tiles. Tiles in the same row can differ in height as a result.
+- PC renders: the restored hub top and picker, with wrapped progress lines, from an uncommitted test driver. Copies are in `/home/murugu/perazim-phone-backups/screenshots/` with the prefix `games-mockup-parity-v77c-`.
 - Phone: not installed. Not pushed.

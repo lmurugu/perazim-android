@@ -997,8 +997,8 @@ public final class GamesHubDialog extends Dialog {
         TextView type = pickerText(family, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
         body.addView(type);
         TextView saved = pickerText(progress, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
-        saved.setSingleLine(true);
-        saved.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        // Wraps onto as many lines as it needs, so the full progress shows on each tile. No ellipsis.
+        saved.setMaxLines(Integer.MAX_VALUE);
         body.addView(saved);
         TextView arrow = pickerText("›", 18, true, PerazimTheme.COLOR_SUCCESS);
         card.addView(arrow, new LinearLayout.LayoutParams(dp(16), -2));
