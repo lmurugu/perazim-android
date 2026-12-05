@@ -33,9 +33,14 @@ def configuredApiBaseUrl = { String propertyName, boolean allowLocalHttp, boolea
 }
 def localApiBaseUrl = configuredApiBaseUrl('perazimLocalApiBaseUrl', true, false)
 def pilotApiBaseUrl = configuredApiBaseUrl('perazimPilotApiBaseUrl', false, true)
+def androidTestBuildType = providers.gradleProperty('perazimAndroidTestBuildType').orElse('debug').get()
+if (!(androidTestBuildType in ['debug', 'validation'])) {
+    throw new GradleException('perazimAndroidTestBuildType must be debug or validation')
+}
 
 android {
     namespace 'org.perazimchurch.app'
+    testBuildType androidTestBuildType
     compileSdk 36
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     packagingOptions {
@@ -104,10 +109,12 @@ android {
             // Debug/validation only: on-phone Qwen. Release keeps it off until gate L7 passes.
             buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
         }
-        // Validation build: debuggable, on-phone Qwen enabled. Not a release build; release stays off until gate L7.
+        // Validation build: isolated app ID and loopback-only test traffic; no online origin or AI relay.
         validation {
             initWith debug
-            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
+            applicationIdSuffix '.validation'
+            buildConfigField "String", "API_BASE_URL", '""'
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         }
         release {
             minifyEnabled true
