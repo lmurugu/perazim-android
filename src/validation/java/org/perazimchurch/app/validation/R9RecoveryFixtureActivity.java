@@ -9,6 +9,7 @@ import android.util.Log;
 /** Shell-only validation entry point; it prepares synthetic work and exits without sending it. */
 public final class R9RecoveryFixtureActivity extends Activity {
     private static final String TAG = "R9RecoveryFixture";
+    private volatile boolean prepared;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -16,8 +17,7 @@ public final class R9RecoveryFixtureActivity extends Activity {
         Thread setup = new Thread(() -> {
             try {
                 R9RecoveryFixture.prepare(getApplicationContext());
-                Log.i(TAG, "R9_FIXTURE_PROCESS name=" + Application.getProcessName()
-                        + " pid=" + Process.myPid());
+                prepared = true;
             } catch (Exception failure) {
                 Log.e(TAG, "R9_FIXTURE_FAIL type=" + failure.getClass().getSimpleName());
             } finally {
@@ -25,5 +25,14 @@ public final class R9RecoveryFixtureActivity extends Activity {
             }
         }, "r9-synthetic-fixture");
         setup.start();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (prepared) {
+            Log.i(TAG, "R9_FIXTURE_PROCESS name=" + Application.getProcessName()
+                    + " pid=" + Process.myPid());
+        }
     }
 }
