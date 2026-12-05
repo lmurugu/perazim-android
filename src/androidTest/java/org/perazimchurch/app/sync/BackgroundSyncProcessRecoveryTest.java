@@ -2,9 +2,11 @@ package org.perazimchurch.app.sync;
 
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
+import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Process;
 import android.os.SystemClock;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -17,7 +19,6 @@ import org.junit.runner.RunWith;
 import org.perazimchurch.app.data.local.entity.SyncQueueEntity;
 import org.perazimchurch.app.data.local.session.SessionManager;
 import org.perazimchurch.app.data.remote.ApiClient;
-import org.perazimchurch.app.validation.R9ProcessHoldService;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -35,16 +36,8 @@ public class BackgroundSyncProcessRecoveryTest {
     @Test
     public void queuedSyntheticMutationIsPersistedForBackgroundDelivery() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        android.content.SharedPreferences holdState = context.getSharedPreferences("r9_process_hold", Context.MODE_PRIVATE);
-        assertTrue("Process hold marker must start clean", holdState.edit().clear().commit());
-        context.startService(new Intent(context, R9ProcessHoldService.class));
-        long serviceDeadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(10);
-        while (!holdState.getBoolean("started", false) && SystemClock.elapsedRealtime() < serviceDeadline) {
-            Thread.sleep(100L);
-        }
-        assertTrue("Non-exported process hold service must start for the process-death check",
-                holdState.getBoolean("started", false));
-        assertTrue("Process hold service must run in a live process", holdState.getInt("pid", -1) > 0);
+        SharedPreferences processMarker = context.getSharedPreferences("r9_process_identity", Context.MODE_PRIVATE);
+        assertTrue("Process marker must start clean", processMarker.edit().clear().commit());
 
         ApiClient.setBaseUrl(context, "http://127.0.0.1:18080");
         assertTrue("Mock server URL must be durable before process death",
@@ -101,6 +94,15 @@ public class BackgroundSyncProcessRecoveryTest {
         }
         assertTrue("Android JobScheduler must register app-owned WorkManager work before process death",
                 hasScheduledWorkManagerJob(context));
+
+        String processName = Application.getProcessName();
+        assertNotNull("Instrumented process name must be available for the CI death check", processName);
+        assertFalse("Instrumented process name must not be blank", processName.trim().isEmpty());
+        assertTrue("Instrumented process identity must be durable before process death",
+                processMarker.edit()
+                        .putInt("fixture_pid", Process.myPid())
+                        .putString("fixture_process_name", processName)
+                        .commit());
     }
 
     private static boolean hasScheduledWorkManagerJob(Context context) {

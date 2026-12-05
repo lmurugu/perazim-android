@@ -49,16 +49,11 @@ adb shell svc data disable || true  # the emulator image may not expose the phon
   -Pandroid.testInstrumentationRunnerArguments.class=org.perazimchurch.app.sync.BackgroundSyncProcessRecoveryTest \
   --stacktrace
 
-# The instrumentation test starts a non-exported, non-sticky service that keeps
-# the app process observable until this harness performs the process-death check.
-app_pid=''
-for _ in $(seq 1 20); do
-  app_pid="$(adb shell pidof org.perazimchurch.app 2>/dev/null | tr -d '\r' || true)"
-  if [[ -n "$app_pid" ]]; then break; fi
-  sleep 0.25
-done
-if [[ -z "$app_pid" ]]; then
-  echo 'FAIL: validation host did not leave the app process alive before the process-death check.' >&2
+process_marker="$(adb shell run-as org.perazimchurch.app cat shared_prefs/r9_process_identity.xml 2>/dev/null || true)"
+fixture_pid="$(sed -n 's/.*name="fixture_pid" value="\([0-9][0-9]*\)".*/\1/p' <<<"$process_marker")"
+fixture_process_name="$(sed -n 's/.*<string name="fixture_process_name">\([^<]*\)<\/string>.*/\1/p' <<<"$process_marker")"
+if [[ -z "$fixture_pid" || -z "$fixture_process_name" ]]; then
+  echo 'FAIL: process identity marker was not persisted by the instrumentation test.' >&2
   exit 1
 fi
 
@@ -73,22 +68,28 @@ if (payload.deliveryEnabled !== false || payload.requestCount !== 0) {
 }
 ' <<<"$pre_kill_payload"
 
-# Kill the app process, not force-stop it, so JobScheduler may restart persisted work.
-# Do not open the app again; restore network and wait for the mock API to receive the row.
-adb shell am kill org.perazimchurch.app
+# The instrumentation runner may already have ended its process. If it remains
+# alive, kill that exact process name and confirm the recorded PID is gone.
 process_transition=false
-for _ in $(seq 1 20); do
-  current_app_pid="$(adb shell pidof org.perazimchurch.app 2>/dev/null | tr -d '\r' || true)"
-  if [[ -z "$current_app_pid" || "$current_app_pid" != "$app_pid" ]]; then
-    process_transition=true
-    break
-  fi
-  sleep 0.25
-done
+current_pids="$(adb shell pidof "$fixture_process_name" 2>/dev/null | tr -d '\r' || true)"
+if [[ " $current_pids " =~ " $fixture_pid " ]]; then
+  adb shell am kill "$fixture_process_name"
+  for _ in $(seq 1 20); do
+    current_pids="$(adb shell pidof "$fixture_process_name" 2>/dev/null | tr -d '\r' || true)"
+    if [[ ! " $current_pids " =~ " $fixture_pid " ]]; then
+      process_transition=true
+      break
+    fi
+    sleep 0.25
+  done
+else
+  process_transition=true
+fi
 if [[ "$process_transition" != true ]]; then
-  echo 'FAIL: target app process did not exit or restart after am kill.' >&2
+  echo 'FAIL: recorded instrumentation process remained alive after the kill check.' >&2
   exit 1
 fi
+echo "Confirmed fixture process ${fixture_process_name} PID ${fixture_pid} exited before delivery was enabled."
 curl -fsS -X POST http://127.0.0.1:18080/__enable_delivery >/dev/null
 adb shell svc wifi enable
 adb shell svc data enable || true
