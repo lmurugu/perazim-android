@@ -47,6 +47,7 @@ import org.perazimchurch.app.domain.model.ScriptureReference;
 import org.perazimchurch.app.data.mapper.BibleMapper;
 import org.perazimchurch.app.data.local.seeder.BibleDataSeeder;
 import org.perazimchurch.app.presentation.bible.HighlightColors;
+import org.perazimchurch.app.presentation.bible.BibleNoteReferences;
 import org.perazimchurch.app.domain.model.BibleBook;
 import org.perazimchurch.app.domain.model.BibleVerse;
 import org.perazimchurch.app.domain.model.WordHighlight;
@@ -60,6 +61,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Interactive full-featured Holy Scripture reader dialog powered by {@link BibleViewModel}.
@@ -377,7 +379,12 @@ public class BibleReaderDialog extends Dialog {
                 readerFrame.setOnApplyWindowInsetsListener((v, insets) -> {
                     android.graphics.Insets bars = insets.getInsets(
                             android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
-                    v.setPadding(0, bars.top, 0, bars.bottom);
+                    int bottomInset = bars.bottom;
+                    if (noteEditorView != null) {
+                        bottomInset = Math.max(bottomInset,
+                                insets.getInsets(android.view.WindowInsets.Type.ime()).bottom);
+                    }
+                    v.setPadding(0, bars.top, 0, bottomInset);
                     return insets;
                 });
                 readerFrame.requestApplyInsets();
@@ -1107,7 +1114,7 @@ public class BibleReaderDialog extends Dialog {
             chapterNavBar.setVisibility(View.GONE);
             etSearchQuery.requestFocus();
             showKeyboard(etSearchQuery);
-            if (!searchResults.isEmpty()) {
+            if (!searchResults.isEmpty() || progress.isTabPending()) {
                 renderVerseList(searchResults, true);
             }
         } else {
@@ -1119,6 +1126,20 @@ public class BibleReaderDialog extends Dialog {
     }
 
     private String lastQuery = "";
+    /** Search results are listed this many at a time; "Show more" adds the next page. */
+    private static final int SEARCH_PAGE = 50;
+    /** How many search rows are listed now: the first page, plus one page for each "Show more" tap. */
+    private int searchVisibleCount = SEARCH_PAGE;
+    /** AI overview for lastQuery, set once it is built; null while building or when there is none. */
+    private org.perazimchurch.app.ai.search.SearchOverview searchOverview;
+    /** True from the start of a search until its overview is built or has failed; the reader shows a placeholder meanwhile. */
+    private boolean searchOverviewPending;
+    /** The Bible tab's search: its normal rows, and the meanings and shared matches that enrich them. */
+    private final org.perazimchurch.app.ai.search.SearchProgress progress = new org.perazimchurch.app.ai.search.SearchProgress();
+    /** After these budgets, a source that has not answered ends with a message instead of a spinner. */
+    private static final long SEARCH_TAB_BUDGET_MS = 20_000L;
+    private static final long SEARCH_SHARED_BUDGET_MS = 60_000L;
+    private static final long SEARCH_OVERVIEW_BUDGET_MS = 60_000L;
 
     private void performSearch(String query) {
         lastQuery = query;
@@ -1127,6 +1148,13 @@ public class BibleReaderDialog extends Dialog {
             Toast.makeText(getContext(), "Please enter a keyword to search", Toast.LENGTH_SHORT).show();
             return;
         }
+        // Answers from any earlier search are ignored from here on, including for a reference that opens below.
+        progress.clear();
+        searchVisibleCount = SEARCH_PAGE;
+        hideKeyboard(etSearchQuery);
+        searchOverview = null;
+        searchOverviewPending = false;
+        searchResults.clear();
 
         // A typed reference such as "John 3:16" opens the passage directly, offline.
         ScriptureReference reference = ScriptureReference.parse(query);
@@ -1141,17 +1169,213 @@ public class BibleReaderDialog extends Dialog {
         tvEmptyState.setVisibility(View.GONE);
         clearVerseViews();
 
+        // The Bible tab's own search shows the rows, which appear as soon as it answers. The shared enrichment (meanings and shared
+        // KJV matches) runs alongside, shows as "checking meanings", and merges in when it finishes. The overview placeholder shows
+        // until the overview is built or has failed.
+        final int generation = progress.start();
+        final String askedFor = query;
+        searchOverviewPending = true;
+        final android.os.Handler mainThread = new android.os.Handler(android.os.Looper.getMainLooper());
+        renderVerseList(searchResults, true);
+
         bibleViewModel.searchScripture(currentTranslation, query, results -> {
-            loadingProgress.setVisibility(View.GONE);
-            searchResults.clear();
-            if (results != null && !results.isEmpty()) {
-                searchResults.addAll(results);
-                renderVerseList(searchResults, true);
+            if (results == null) {
+                // The search failed: its spinner ends with a message rather than an empty result.
+                progress.tabFailed(generation, "The Bible search did not finish. Try the search again.");
             } else {
-                tvEmptyState.setText("No scripture verses found matching \"" + query + "\".");
-                tvEmptyState.setVisibility(View.VISIBLE);
+                progress.tabAnswered(generation, results);
             }
+            onSearchSourceAnswered(generation);
         });
+        mainThread.postDelayed(() -> {
+            if (progress.tabFailed(generation, "The Bible search took too long. Try the search again.")) {
+                onSearchSourceAnswered(generation);
+            }
+        }, SEARCH_TAB_BUDGET_MS);
+
+        // The shared enrichment runs in the background and answers on the main thread through the Handler, because a dialog's
+        // context is a wrapper rather than the Activity. A routine failure is logged and ends the enrichment with a note.
+        final android.content.Context appContext = getContext().getApplicationContext();
+        try {
+            org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> {
+                final long startedAt = android.os.SystemClock.elapsedRealtime();
+                android.util.Log.i("BibleSearchTiming", "source=shared started generation=" + generation);
+                org.perazimchurch.app.ai.search.BibleSearchService.Result found = null;
+                String failure = null;
+                try {
+                    found = org.perazimchurch.app.ai.search.BibleSearchService.searchAll(appContext, askedFor);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("BibleReaderDialog", "Shared Bible search failed", e);
+                    failure = "Meanings could not be checked, so these are the Bible tab's matches only.";
+                }
+                android.util.Log.i("BibleSearchTiming", "source=shared finished generation=" + generation
+                        + " hits=" + (found == null ? -1 : found.hits.size())
+                        + " entries=" + (found == null ? -1 : found.entries.size())
+                        + " elapsedMs=" + (android.os.SystemClock.elapsedRealtime() - startedAt));
+                final org.perazimchurch.app.ai.search.BibleSearchService.Result answered = found;
+                final String note = failure;
+                mainThread.post(() -> {
+                    if (answered != null) {
+                        progress.sharedAnswered(generation, answered.entries, answered.hits);
+                    } else {
+                        progress.sharedFailed(generation, note);
+                    }
+                    onSearchSourceAnswered(generation);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            android.util.Log.w("BibleReaderDialog", "Shared Bible search was not queued", e);
+            progress.sharedFailed(generation, "Meanings could not be checked right now, so these are the Bible tab's matches only.");
+            onSearchSourceAnswered(generation);
+        }
+        mainThread.postDelayed(() -> {
+            if (progress.sharedFailed(generation, "Meanings did not finish in time, so these are the Bible tab's matches only.")) {
+                onSearchSourceAnswered(generation);
+            }
+        }, SEARCH_SHARED_BUDGET_MS);
+
+        // The overview has its own budget, so its placeholder cannot stay up indefinitely.
+        mainThread.postDelayed(() -> {
+            if (!progress.isCurrent(generation) || !searchOverviewPending) return;
+            searchOverviewPending = false;
+            if (isSearchMode) renderVerseList(searchResults, true);
+        }, SEARCH_OVERVIEW_BUDGET_MS);
+        bibleViewModel.buildSearchOverview(getContext(), query, overview -> {
+            if (!progress.isCurrent(generation) || !searchOverviewPending) return;
+            searchOverviewPending = false;
+            searchOverview = overview;
+            if (isSearchMode) renderVerseList(searchResults, true);
+        });
+    }
+
+    /** Redraws the one list from the answers so far. Ignored once a newer search has started. */
+    private void onSearchSourceAnswered(int generation) {
+        if (!progress.isCurrent(generation)) return;
+        searchResults.clear();
+        searchResults.addAll(progress.rows());
+        if (isSearchMode) renderVerseList(searchResults, true);
+    }
+
+    /** The overview's place while it is built: shown as soon as a search starts. */
+    private View createOverviewPendingCard() {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable frame = new GradientDrawable();
+        frame.setCornerRadius(dp(14));
+        frame.setStroke(dp(1), GlassKit.accent());
+        card.setBackground(frame);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = dp(12);
+        card.setLayoutParams(cardParams);
+        TextView title = GlassKit.text(getContext(), "AI OVERVIEW", 11, true, GlassKit.accent());
+        title.setLetterSpacing(0.06f);
+        card.addView(title);
+        card.addView(GlassKit.text(getContext(), "Preparing the overview from the sourced reference data…", 13, false, GlassKit.muted()));
+        return card;
+    }
+
+    /** Source-labelled meanings and definitions from the approved reference data; never generated text. */
+    private View createMeaningsCard(List<org.perazimchurch.app.ai.search.BibleSearchService.Entry> entries) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.addView(GlassKit.text(getContext(), "Meanings and definitions, from sources", 11, true, GlassKit.accent()));
+        if (entries == null || entries.isEmpty()) {
+            // Nothing sourced to show, so no card. The overview and the rows still show what the sources found.
+            return null;
+        }
+        for (org.perazimchurch.app.ai.search.BibleSearchService.Entry entry : entries) {
+            card.addView(GlassKit.text(getContext(), entry.label, 12, true, GlassKit.text()));
+            card.addView(GlassKit.text(getContext(), entry.text, 13, false, GlassKit.muted()));
+        }
+        return card;
+    }
+
+    /**
+     * The AI overview: root meanings from the Hebrew or Greek behind the search words, then the verses it cites. Each
+     * cited verse opens the reader at that verse.
+     */
+    private View createSearchOverviewCard(org.perazimchurch.app.ai.search.SearchOverview overview) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable frame = new GradientDrawable();
+        frame.setCornerRadius(dp(14));
+        frame.setStroke(dp(1), GlassKit.accent());
+        card.setBackground(frame);
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = dp(12);
+        card.setLayoutParams(cardParams);
+
+        TextView title = GlassKit.text(getContext(), "AI OVERVIEW", 11, true, GlassKit.accent());
+        title.setLetterSpacing(0.06f);
+        card.addView(title);
+
+        for (org.perazimchurch.app.ai.search.SearchOverview.RootNote root : overview.roots) {
+            StringBuilder line = new StringBuilder("\u201C").append(root.term).append("\u201D: ");
+            if (!root.original.isEmpty()) {
+                line.append(root.original).append(' ');
+            }
+            if (!root.transliteration.isEmpty()) {
+                line.append('(').append(root.transliteration).append(") ");
+            }
+            line.append("\u2014 ").append(root.meaning.isEmpty() ? "" : root.meaning + " ")
+                    .append('[').append(root.strongsCode).append(']');
+            if (!root.alsoIn.isEmpty()) {
+                // The same Greek or Hebrew word elsewhere, so a verse whose KJV wording differs still links to its root.
+                line.append(". Also used in ");
+                for (int i = 0; i < root.alsoIn.size(); i++) {
+                    org.perazimchurch.app.ai.search.SearchOverview.VerseRef ref = root.alsoIn.get(i);
+                    BibleBook book = bookMap.get(BibleMapper.getBookIdFromNumber(ref.bookNumber));
+                    String name = book != null ? book.getName() : BibleMapper.getBookIdFromNumber(ref.bookNumber);
+                    if (i > 0) {
+                        line.append("; ");
+                    }
+                    line.append(name).append(' ').append(ref.chapter).append(':').append(ref.verse);
+                }
+                line.append('.');
+            }
+            TextView rootView = GlassKit.text(getContext(), line.toString(), 14, false, GlassKit.text());
+            rootView.setPadding(0, dp(8), 0, 0);
+            card.addView(rootView);
+        }
+
+        // The counts are split so they can be checked: gloss-only verses are counted here but are not in the Bible list below.
+        String summary = "Matched " + overview.totalVerses + " verses for any search word ("
+                + overview.kjvVerses + " with the word in KJV text, " + overview.glossOnlyVerses
+                + " by original-word gloss only). Showing " + overview.verses.size() + ":";
+        TextView summaryView = GlassKit.text(getContext(), summary, 12, true, GlassKit.text());
+        summaryView.setPadding(0, dp(10), 0, 0);
+        card.addView(summaryView);
+
+        for (final org.perazimchurch.app.ai.search.SearchOverview.VerseRef ref : overview.verses) {
+            BibleBook book = bookMap.get(BibleMapper.getBookIdFromNumber(ref.bookNumber));
+            String bookName = book != null ? book.getName() : BibleMapper.getBookIdFromNumber(ref.bookNumber);
+            String citation = bookName + " " + ref.chapter + ":" + ref.verse;
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(citation);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(GlassKit.accent()), 0, citation.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, citation.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append("  ").append(ref.kjvText);
+            TextView verseLink = new TextView(getContext());
+            verseLink.setText(sb);
+            verseLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            verseLink.setTextColor(GlassKit.text());
+            verseLink.setPadding(0, dp(6), 0, 0);
+            verseLink.setOnClickListener(v -> openSearchVerse(ref.bookNumber, ref.chapter, ref.verse));
+            card.addView(verseLink);
+        }
+        return card;
+    }
+
+    /** Opens the reader at one verse, for a verse tapped in the search results or the AI overview. */
+    private void openSearchVerse(int bookNumber, int chapter, int verse) {
+        pendingScrollVerse = verse;
+        loadChapterVerses(BibleMapper.getBookIdFromNumber(bookNumber), chapter);
     }
 
     private void navigateChapter(int delta) {
@@ -1211,26 +1435,89 @@ public class BibleReaderDialog extends Dialog {
     private boolean freshRender = false;
 
     private void renderVerseList(@NonNull List<BibleVerse> verses, boolean isSearchResult) {
+        // A search whose normal rows are still pending keeps the fresh flag, so its first page starts at the top.
+        boolean searchLoading = isSearchResult && progress.isTabPending();
         boolean fresh = freshRender;
-        freshRender = false;
+        freshRender = searchLoading && fresh;
         final int keepScrollY = versesScrollView != null ? versesScrollView.getScrollY() : 0;
         clearVerseViews();
         if (isSearchResult) {
-            TextView searchSummary = GlassKit.text(getContext(), "Found " + verses.size() + " verses", 11, true, GlassKit.accent());
-            searchSummary.setLetterSpacing(0.06f);
-            searchSummary.setPadding(0, 0, 0, dp(12));
-            versesContainer.addView(searchSummary);
+            loadingProgress.setVisibility(searchLoading ? View.VISIBLE : View.GONE);
+            if (!searchLoading) {
+                View meanings = createMeaningsCard(progress.entries());
+                if (meanings != null) {
+                    versesContainer.addView(meanings);
+                }
+                // The usable rows are already shown; this line says the meanings are still being checked, or why they are not.
+                if (progress.isSharedPending()) {
+                    versesContainer.addView(GlassKit.text(getContext(), "Checking meanings…", 12, false, GlassKit.muted()));
+                } else if (progress.sharedNote() != null) {
+                    versesContainer.addView(GlassKit.text(getContext(), progress.sharedNote(), 12, false, GlassKit.muted()));
+                }
+            }
+            if (searchOverviewPending) {
+                versesContainer.addView(createOverviewPendingCard());
+            } else if (searchOverview != null && !searchOverview.isEmpty()) {
+                versesContainer.addView(createSearchOverviewCard(searchOverview));
+            } else if (!searchLoading) {
+                versesContainer.addView(GlassKit.text(getContext(),
+                        "Overview: no sourced overview is available for this search.", 12, false, GlassKit.muted()));
+            }
+            // The empty state comes from the same progress the rows are built from: a note when the normal search failed, or the
+            // no-match message once it has finished with nothing and no enrichment is still running.
+            if (!searchLoading && progress.tabNote() != null) {
+                tvEmptyState.setText(progress.tabNote());
+                tvEmptyState.setVisibility(View.VISIBLE);
+            } else if (!searchLoading && progress.isEmptyResult()) {
+                tvEmptyState.setText("No scripture verses found matching \"" + lastQuery + "\".");
+                tvEmptyState.setVisibility(View.VISIBLE);
+            } else {
+                tvEmptyState.setVisibility(View.GONE);
+            }
+            if (!searchLoading) {
+                // Honest count: the rows shown, and every match behind them.
+                int shown = Math.min(verses.size(), searchVisibleCount);
+                String countLabel = shown == verses.size()
+                        ? "Found " + verses.size() + " verses"
+                        : "Showing " + shown + " of " + verses.size() + " verses";
+                TextView searchSummary = GlassKit.text(getContext(), countLabel, 11, true, GlassKit.accent());
+                searchSummary.setLetterSpacing(0.06f);
+                searchSummary.setPadding(0, 0, 0, dp(12));
+                versesContainer.addView(searchSummary);
+            }
+            if (!searchLoading && !searchOverviewPending) {
+                TextView saveSearch = GlassKit.orangeButton(getContext(), "Save search as a note", 12);
+                saveSearch.setPadding(dp(14), 0, dp(14), 0);
+                saveSearch.setOnClickListener(v -> saveSearchAsNote());
+                LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-2, dp(38));
+                saveParams.setMargins(0, 0, 0, dp(8));
+                versesContainer.addView(saveSearch, saveParams);
+            }
         }
-        if (isSearchResult && !verses.isEmpty()) {
-            TextView saveAll = GlassKit.orangeButton(getContext(), "Save all to a topic", 12);
+        if (isSearchResult && !searchLoading && !verses.isEmpty()) {
+            TextView saveAll = GlassKit.orangeButton(getContext(), "Save all " + verses.size() + " to a topic", 12);
             saveAll.setPadding(dp(14), 0, dp(14), 0);
             saveAll.setOnClickListener(v -> showSaveAllToTopic(new ArrayList<>(verses)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
             lp.setMargins(0, 0, 0, dp(12));
             versesContainer.addView(saveAll, lp);
         }
-        for (final BibleVerse verse : verses) {
-            versesContainer.addView(createVerseRow(verse, isSearchResult));
+        // Search results load a page at a time; the count above says how many matches are listed.
+        int rowLimit = isSearchResult ? Math.min(verses.size(), searchVisibleCount) : verses.size();
+        for (int i = 0; i < rowLimit; i++) {
+            versesContainer.addView(createVerseRow(verses.get(i), isSearchResult));
+        }
+        if (isSearchResult && rowLimit < verses.size()) {
+            int next = Math.min(SEARCH_PAGE, verses.size() - rowLimit);
+            TextView more = GlassKit.orangeButton(getContext(),
+                    "Show " + next + " more (" + rowLimit + " of " + verses.size() + " shown)", 12);
+            more.setOnClickListener(v -> {
+                searchVisibleCount += SEARCH_PAGE;
+                renderVerseList(searchResults, true);
+            });
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(36));
+            moreParams.setMargins(0, 0, 0, dp(12));
+            versesContainer.addView(more, moreParams);
         }
         if (!fresh) {
             // In-place update (highlight, bookmark, focus): keep the reader where it was, no animation.
@@ -1263,6 +1550,10 @@ public class BibleReaderDialog extends Dialog {
         boolean isCornerstone = "2SA".equals(verse.getBookId()) && verse.getChapterNumber() == 5 && verse.getVerseNumber() == 20;
         styleVerseRow(row, verse, isSearchResult);
         GlassKit.keep(row);
+        if (isSearchResult) {
+            row.setOnClickListener(v -> openSearchVerse(BibleMapper.resolveBookNumber(verse.getBookId()),
+                    verse.getChapterNumber(), verse.getVerseNumber()));
+        }
 
         String label = isSearchResult ? formatCitation(verse) : String.valueOf(verse.getVerseNumber());
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
@@ -1368,6 +1659,13 @@ public class BibleReaderDialog extends Dialog {
             tvNoteContent.setTypeface(Typeface.DEFAULT, Typeface.ITALIC);
             row.addView(tvNoteContent, GlassKit.matchWrap(getContext(), 6));
         }
+        if (isSearchResult) {
+            // Clip this one verse to a topic, through the same topic storage as Save all.
+            TextView saveOne = GlassKit.text(getContext(), "Save to a topic", 12, true, GlassKit.accent());
+            saveOne.setPadding(0, dp(6), 0, 0);
+            saveOne.setOnClickListener(v -> showSaveAllToTopic(new ArrayList<>(java.util.Collections.singletonList(verse))));
+            row.addView(saveOne);
+        }
 
         LinearLayout.LayoutParams lpRow = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1382,7 +1680,10 @@ public class BibleReaderDialog extends Dialog {
                 row.setAlpha(0.35f);
             }
         }
-        row.setOnClickListener(v -> onVerseTapped(verse));
+        if (!isSearchResult) {
+            // A search result keeps the click set above, which opens its exact reference.
+            row.setOnClickListener(v -> onVerseTapped(verse));
+        }
         return row;
     }
 
@@ -2380,6 +2681,8 @@ public class BibleReaderDialog extends Dialog {
         dot.setColor(Color.parseColor(hex));
         dot.setStroke(active ? dp(3) : dp(1), active ? COLOR_PURPLE_DARK() : Color.parseColor("#33000000"));
         swatch.setBackground(dot);
+        swatch.setFocusable(false);
+        swatch.setFocusableInTouchMode(false);
         swatch.setOnClickListener(onClick);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
         lp.setMargins(dp(4), dp(4), dp(4), dp(4));
@@ -2670,6 +2973,8 @@ public class BibleReaderDialog extends Dialog {
     private View notesScrimView;
     private View chapterCardView;
     private LinearLayout notesPanelList;
+    private EditText notesPanelSearch;
+    private List<org.perazimchurch.app.domain.model.BibleNote> notesPanelNotes = Collections.emptyList();
 
     /** Which card is open: "notes", "topics" or "topic-save"; empty when none. */
     private String cardKind = "";
@@ -2803,6 +3108,30 @@ public class BibleReaderDialog extends Dialog {
         header.addView(close);
         panel.addView(header);
 
+        notesPanelSearch = null;
+        notesPanelNotes = Collections.emptyList();
+        if ("notes".equals(kind)) {
+            EditText search = new EditText(getContext());
+            search.setSingleLine(true);
+            search.setHint("Search notes by topic, verse, date or text");
+            search.setTextColor(notesInk());
+            search.setHintTextColor(notesMuted());
+            search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            search.setPadding(dp(10), dp(7), dp(10), dp(7));
+            search.setBackground(cardTile(false));
+            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(44));
+            searchParams.setMargins(0, dp(8), 0, dp(8));
+            panel.addView(search, searchParams);
+            notesPanelSearch = search;
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    renderNotesPanel(notesPanelNotes);
+                }
+                @Override public void afterTextChanged(android.text.Editable s) { }
+            });
+        }
+
         notesPanelList = new LinearLayout(getContext());
         notesPanelList.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(getContext());
@@ -2874,6 +3203,8 @@ public class BibleReaderDialog extends Dialog {
         }
         notesPanelView = null;
         notesPanelList = null;
+        notesPanelSearch = null;
+        notesPanelNotes = Collections.emptyList();
         cardKind = "";
     }
 
@@ -2883,39 +3214,120 @@ public class BibleReaderDialog extends Dialog {
             if (notesPanelList == null) {
                 return;
             }
-            notesPanelList.removeAllViews();
-            if (notes.isEmpty()) {
-                notesPanelList.addView(GlassKit.text(getContext(),
-                        "No notes yet. Write a note and link the verses it talks about.", 13, false, notesMuted()));
-            }
+            notesPanelNotes = notes == null ? Collections.emptyList() : notes;
+            renderNotesPanel(notesPanelNotes);
+        });
+    }
+
+    private void renderNotesPanel(List<org.perazimchurch.app.domain.model.BibleNote> notes) {
+        if (notesPanelList == null) return;
+        notesPanelList.removeAllViews();
+        String query = notesPanelSearch == null ? "" : notesPanelSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
+        int shown = 0;
+        if (notes != null) {
             for (final org.perazimchurch.app.domain.model.BibleNote note : notes) {
-                String plain = android.text.Html.fromHtml(note.getBody(), android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim();
-                TextView body = GlassKit.text(getContext(), plain.length() > 140 ? plain.substring(0, 140) + "..." : plain,
-                        14, false, notesInk());
-                body.setOnClickListener(v -> showNoteEditor(note));
-                body.setPadding(0, dp(10), 0, dp(4));
-                notesPanelList.addView(body);
-                LinearLayout links = new LinearLayout(getContext());
-                links.setOrientation(LinearLayout.HORIZONTAL);
-                for (final org.perazimchurch.app.domain.model.VerseLocation loc : note.getLinks()) {
-                    TextView chip = GlassKit.text(getContext(), BibleDataSeeder.canonicalBookName(loc.bookNumber)
-                            + " " + loc.chapter + ":" + loc.verse, 12, true, GlassKit.light() ? GlassKit.accent() : Color.parseColor("#B8530F"));
-                    chip.setPadding(dp(8), dp(4), dp(8), dp(4));
+                final String topic = note.getTopicHtml() == null || note.getTopicHtml().isEmpty()
+                        ? (note.getTopics().isEmpty() ? "" : note.getTopics().get(0))
+                        : htmlText(note.getTopicHtml());
+                final String subtopic = htmlText(note.getSubtopicHtml());
+                final String bodyText = htmlText(note.getBody());
+                final String references = note.getVerseReferences() == null || note.getVerseReferences().trim().isEmpty()
+                        ? BibleNoteReferences.compress(note.getLinks()) : note.getVerseReferences();
+                final String timestamp = noteTimestamp(note.getUpdatedMillis());
+                if (!noteMatches(query, topic, subtopic, bodyText, references, timestamp, note.getUpdatedMillis())) continue;
+                shown++;
+
+                TextView title = new TextView(getContext());
+                CharSequence styledTitle = note.getTopicHtml() == null || note.getTopicHtml().isEmpty()
+                        ? topic : android.text.Html.fromHtml(note.getTopicHtml(), android.text.Html.FROM_HTML_MODE_COMPACT);
+                title.setText(styledTitle == null || styledTitle.length() == 0 ? "Untitled note" : styledTitle);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                title.setTypeface(Typeface.DEFAULT_BOLD);
+                title.setTextColor(notesInk());
+                title.setPadding(0, dp(10), 0, dp(2));
+                title.setOnClickListener(v -> showNoteEditor(note));
+                notesPanelList.addView(title);
+
+                if (!subtopic.trim().isEmpty()) {
+                    TextView sub = new TextView(getContext());
+                    sub.setText(note.getSubtopicHtml().isEmpty() ? subtopic
+                            : android.text.Html.fromHtml(note.getSubtopicHtml(), android.text.Html.FROM_HTML_MODE_COMPACT));
+                    sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    sub.setTypeface(Typeface.DEFAULT_BOLD);
+                    sub.setTextColor(GlassKit.accent());
+                    sub.setOnClickListener(v -> showNoteEditor(note));
+                    notesPanelList.addView(sub);
+                }
+
+                if (!bodyText.isEmpty()) {
+                    TextView body = new TextView(getContext());
+                    CharSequence styledBody = android.text.Html.fromHtml(
+                            note.getBody() == null ? "" : note.getBody(), android.text.Html.FROM_HTML_MODE_COMPACT);
+                    body.setText(styledBody.length() > 220 ? styledBody.subSequence(0, 220) + "…" : styledBody);
+                    body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    body.setTextColor(notesInk());
+                    body.setOnClickListener(v -> showNoteEditor(note));
+                    notesPanelList.addView(body);
+                }
+
+                TextView date = GlassKit.text(getContext(), "Updated " + timestamp, 11, false, notesMuted());
+                date.setPadding(0, dp(4), 0, dp(2));
+                notesPanelList.addView(date);
+
+                LinearLayout chips = new LinearLayout(getContext());
+                chips.setOrientation(LinearLayout.HORIZONTAL);
+                for (final BibleNoteReferences.Reference reference : BibleNoteReferences.parse(references)) {
+                    TextView chip = GlassKit.text(getContext(), reference.label, 12, true,
+                            GlassKit.light() ? GlassKit.accent() : Color.parseColor("#B8530F"));
+                    chip.setPadding(dp(8), dp(5), dp(8), dp(5));
                     chip.setClickable(true);
                     chip.setOnClickListener(v -> {
                         dismissNotesPanel();
-                        jumpToVerse(loc);
+                        openSearchVerse(reference.target.bookNumber, reference.target.chapter,
+                                reference.target.namesVerse() ? reference.target.verseStart : 1);
                     });
-                    links.addView(chip);
+                    chips.addView(chip);
                 }
-                notesPanelList.addView(links);
+                if (chips.getChildCount() > 0) {
+                    HorizontalScrollView refScroll = new HorizontalScrollView(getContext());
+                    refScroll.setHorizontalScrollBarEnabled(false);
+                    refScroll.addView(chips);
+                    notesPanelList.addView(refScroll);
+                }
                 if (!note.getTopics().isEmpty()) {
                     TextView tags = GlassKit.text(getContext(), "#" + android.text.TextUtils.join("  #", note.getTopics()),
                             11, true, COLOR_ACCENT_ORANGE());
                     notesPanelList.addView(tags);
                 }
             }
-        });
+        }
+        if (shown == 0) {
+            notesPanelList.addView(GlassKit.text(getContext(), query.isEmpty()
+                    ? "No notes yet. Create a note or save an overview from Bible Search."
+                    : "No notes match that search. Try a date, topic, verse or word from the note.",
+                    13, false, notesMuted()));
+        }
+    }
+
+    private boolean noteMatches(String query, String topic, String subtopic, String body, String refs,
+                                String timestamp, long updatedMillis) {
+        if (query.isEmpty()) return true;
+        return topic.toLowerCase(Locale.ROOT).contains(query)
+                || subtopic.toLowerCase(Locale.ROOT).contains(query)
+                || body.toLowerCase(Locale.ROOT).contains(query)
+                || refs.toLowerCase(Locale.ROOT).contains(query)
+                || timestamp.toLowerCase(Locale.ROOT).contains(query)
+                || String.valueOf(updatedMillis).contains(query);
+    }
+
+    private String htmlText(String html) {
+        if (html == null || html.isEmpty()) return "";
+        return android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim();
+    }
+
+    private String noteTimestamp(long millis) {
+        return new java.text.SimpleDateFormat("EEE, d MMM yyyy · h:mm a", Locale.getDefault())
+                .format(new java.util.Date(millis));
     }
 
     /** Opens a verse from a note link: loads its chapter and scrolls to the verse. */
@@ -2924,7 +3336,7 @@ public class BibleReaderDialog extends Dialog {
         loadChapterVerses(BibleMapper.getBookIdFromNumber(loc.bookNumber), loc.chapter);
     }
 
-    /** Full-screen note editor on the gradient background: rich text, linked verses and topics. */
+    /** Full-screen editor with four independently formatted note sections. */
     private View noteEditorView;
 
     private void showNoteEditor(@Nullable final org.perazimchurch.app.domain.model.BibleNote existing) {
@@ -2933,16 +3345,13 @@ public class BibleReaderDialog extends Dialog {
         }
         dismissNoteEditor();
         dismissNotesPanel();
-        final List<org.perazimchurch.app.domain.model.VerseLocation> links = new ArrayList<>();
-        if (existing != null) {
-            links.addAll(existing.getLinks());
-        }
         final LinearLayout editor = new LinearLayout(getContext());
         GlassKit.keep(editor);
         editor.setOrientation(LinearLayout.VERTICAL);
         editor.setBackground(PerazimTheme.createBackgroundGradient());
         editor.setClickable(true);
         editor.setPadding(dp(16), dp(12), dp(16), dp(8));
+        editor.setFocusableInTouchMode(true);
 
         // Top bar: back, title, save
         LinearLayout top = new LinearLayout(getContext());
@@ -2958,34 +3367,69 @@ public class BibleReaderDialog extends Dialog {
         top.addView(save, new LinearLayout.LayoutParams(-2, dp(34)));
         editor.addView(top);
 
-        // Scrolling content: topic (H1), body, linked verses, verse reference
+        // The editor scrolls independently of the pinned format dock and resizes above the soft keyboard.
         ScrollView content = new ScrollView(getContext());
         LinearLayout column = new LinearLayout(getContext());
         column.setOrientation(LinearLayout.VERTICAL);
         content.addView(column);
         editor.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // Topic is the H1 heading at the very top of the note
+        column.addView(noteSectionLabel("Topic"));
         final EditText topicField = new EditText(getContext());
-        topicField.setHint("Topic");
-        topicField.setSingleLine(true);
+        topicField.setHint("Add a topic");
+        topicField.setSingleLine(false);
+        topicField.setMinLines(1);
+        topicField.setMaxLines(3);
         topicField.setBackground(null);
         topicField.setTypeface(Typeface.DEFAULT_BOLD);
         topicField.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         topicField.setTextColor(GlassKit.text());
         topicField.setHintTextColor(GlassKit.muted());
-        if (existing != null && !existing.getTopics().isEmpty()) {
-            topicField.setText(existing.getTopics().get(0));
+        if (existing != null) {
+            String html = existing.getTopicHtml();
+            String plain = existing.getTopics().isEmpty() ? "" : existing.getTopics().get(0);
+            topicField.setText(html == null || html.isEmpty() ? plain
+                    : android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT));
         }
         column.addView(topicField, GlassKit.matchWrap(getContext(), 8));
 
-        // Body: first line can be the H2 subtopic; the description hint is overwritten by typing
+        column.addView(noteSectionLabel("Subtopic"));
+        final EditText subtopicField = new EditText(getContext());
+        subtopicField.setGravity(Gravity.TOP | Gravity.START);
+        subtopicField.setMinLines(1);
+        subtopicField.setTextColor(GlassKit.text());
+        subtopicField.setHint("Add a subtopic");
+        subtopicField.setHintTextColor(GlassKit.muted());
+        subtopicField.setBackground(null);
+        if (existing != null && existing.getSubtopicHtml() != null && !existing.getSubtopicHtml().isEmpty()) {
+            subtopicField.setText(android.text.Html.fromHtml(existing.getSubtopicHtml(), android.text.Html.FROM_HTML_MODE_COMPACT));
+        }
+        column.addView(subtopicField, GlassKit.matchWrap(getContext(), 8));
+
+        column.addView(noteSectionLabel("Verses"));
+        final EditText references = new EditText(getContext());
+        references.setGravity(Gravity.TOP | Gravity.START);
+        references.setMinLines(2);
+        references.setTextColor(GlassKit.text());
+        references.setHint("Isaiah 40:12, Psalm 91:1-10");
+        references.setHintTextColor(GlassKit.muted());
+        references.setBackground(null);
+        references.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        if (existing != null) {
+            String refs = existing.getVerseReferences();
+            references.setText(refs == null || refs.trim().isEmpty()
+                    ? BibleNoteReferences.compress(existing.getLinks()) : refs);
+        }
+        column.addView(references, GlassKit.matchWrap(getContext(), 8));
+
+        column.addView(noteSectionLabel("Body / Overview"));
         final EditText body = new EditText(getContext());
         body.setGravity(Gravity.TOP | Gravity.START);
         body.setMinLines(6);
         body.setTypeface(Typeface.SERIF);
         body.setTextColor(GlassKit.text());
-        body.setHint("Subtopic, then your notes. Use the toolbar to format.");
+        body.setHint("Write your overview or study notes here");
         body.setHintTextColor(GlassKit.muted());
         body.setBackground(null);
         if (existing != null && existing.getBody() != null) {
@@ -2993,33 +3437,7 @@ public class BibleReaderDialog extends Dialog {
         }
         column.addView(body, GlassKit.matchWrap(getContext(), 8));
 
-        // Linked verses below the body
-        final LinearLayout linkBox = new LinearLayout(getContext());
-        linkBox.setOrientation(LinearLayout.VERTICAL);
-        linkBox.setPadding(0, dp(12), 0, dp(12));
-        column.addView(linkBox);
-        final Runnable[] redraw = new Runnable[1];
-        redraw[0] = () -> {
-            linkBox.removeAllViews();
-            for (final org.perazimchurch.app.domain.model.VerseLocation loc : links) {
-                TextView row = GlassKit.text(getContext(), BibleDataSeeder.canonicalBookName(loc.bookNumber)
-                        + " " + loc.chapter + ":" + loc.verse + "  ·  tap to remove", 13, false, GlassKit.accent());
-                row.setPadding(0, dp(6), 0, dp(6));
-                row.setOnClickListener(v -> {
-                    links.remove(loc);
-                    redraw[0].run();
-                });
-                linkBox.addView(row);
-            }
-        };
-        redraw[0].run();
-        final EditText reference = new EditText(getContext());
-        reference.setHint("Link a verse, e.g. John 3:16");
-        reference.setSingleLine(true);
-        reference.setBackground(null);
-        reference.setTextColor(GlassKit.text());
-        reference.setHintTextColor(GlassKit.muted());
-        column.addView(reference, GlassKit.matchWrap(getContext(), 8));
+        final EditText[] activeField = {body};
 
         if (existing != null) {
             TextView delete = GlassKit.text(getContext(), "Delete note", 12, true, COLOR_ACCENT_ORANGE());
@@ -3032,7 +3450,9 @@ public class BibleReaderDialog extends Dialog {
             column.addView(delete);
         }
 
-        // Formatting toolbar: docked above the keyboard while typing, or opened from the menu button.
+        // Formatting toolbar is pinned to the editor bottom and opens as soon as a note
+        // field receives focus. The reader frame reserves the IME inset on Android 11+
+        // so this dock remains above the keyboard instead of being covered by it.
         final LinearLayout dock = new LinearLayout(getContext());
         dock.setOrientation(LinearLayout.VERTICAL);
         final HorizontalScrollView toolbarScroll = new HorizontalScrollView(getContext());
@@ -3049,64 +3469,89 @@ public class BibleReaderDialog extends Dialog {
         dock.addView(menu, new LinearLayout.LayoutParams(-2, -2));
         editor.addView(dock);
 
-        toolbar.addView(toolButton("B", () -> applyFormat(body, new android.text.style.StyleSpan(Typeface.BOLD)), true));
-        toolbar.addView(toolButton("I", () -> applyFormat(body, new android.text.style.StyleSpan(Typeface.ITALIC)), false));
-        toolbar.addView(toolButton("U", () -> applyFormat(body, new android.text.style.UnderlineSpan()), false));
-        toolbar.addView(toolButton("S", () -> applyFormat(body, new android.text.style.StrikethroughSpan()), false));
-        toolbar.addView(toolButton("H1", () -> applyHeading(body, 2.0f), true));
-        toolbar.addView(toolButton("H2", () -> applyHeading(body, 1.6f), true));
-        toolbar.addView(toolButton("H3", () -> applyHeading(body, 1.3f), true));
-        toolbar.addView(toolButton("H4", () -> applyHeading(body, 1.1f), true));
-        toolbar.addView(toolButton("☐", () -> toggleCheckbox(body), false));
+        toolbar.addView(toolButton("B", () -> applyFormat(activeField[0], new android.text.style.StyleSpan(Typeface.BOLD)), true));
+        toolbar.addView(toolButton("I", () -> applyFormat(activeField[0], new android.text.style.StyleSpan(Typeface.ITALIC)), false));
+        toolbar.addView(toolButton("U", () -> applyFormat(activeField[0], new android.text.style.UnderlineSpan()), false));
+        toolbar.addView(toolButton("S", () -> applyFormat(activeField[0], new android.text.style.StrikethroughSpan()), false));
+        toolbar.addView(toolButton("H1", () -> applyHeading(activeField[0], 2.0f), true));
+        toolbar.addView(toolButton("H2", () -> applyHeading(activeField[0], 1.6f), true));
+        toolbar.addView(toolButton("H3", () -> applyHeading(activeField[0], 1.3f), true));
+        toolbar.addView(toolButton("H4", () -> applyHeading(activeField[0], 1.1f), true));
+        toolbar.addView(toolButton("☐", () -> toggleCheckbox(activeField[0]), false));
         final String[] fonts = {"serif", "sans-serif", "monospace"};
         final int[] fontIndex = {0};
         toolbar.addView(toolButton("Aa", () -> {
             fontIndex[0] = (fontIndex[0] + 1) % fonts.length;
-            applyFormat(body, new android.text.style.TypefaceSpan(fonts[fontIndex[0]]));
+            applyFormat(activeField[0], new android.text.style.TypefaceSpan(fonts[fontIndex[0]]));
         }, false));
         for (final HighlightColors.Colour colour : HighlightColors.ALL) {
-            toolbar.addView(swatchView(colour.swatch, false, v -> applyFormat(body,
+            toolbar.addView(swatchView(colour.swatch, false, v -> applyFormat(activeField[0],
                     new android.text.style.BackgroundColorSpan(Color.parseColor(colour.tint)))));
         }
-        toolbar.addView(toolButton("✕", () -> clearFormat(body), false));
+        toolbar.addView(toolButton("✕", () -> clearFormat(activeField[0]), false));
 
         menu.setOnClickListener(v -> toolbarScroll.setVisibility(
                 toolbarScroll.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        // Show the tools above the keyboard when it opens, and tuck them into the menu when it closes.
-        final boolean[] keyboardUp = {false};
-        editor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            android.graphics.Rect visible = new android.graphics.Rect();
-            editor.getWindowVisibleDisplayFrame(visible);
-            int hidden = editor.getRootView().getHeight() - visible.bottom;
-            boolean up = hidden > dp(120);
-            if (up != keyboardUp[0]) {
-                keyboardUp[0] = up;
-                toolbarScroll.setVisibility(up ? View.VISIBLE : View.GONE);
-                menu.setVisibility(up ? View.GONE : View.VISIBLE);
+        // Resize the dialog on older Android versions. Android 11+ also applies the IME
+        // inset to readerFrame in applyWindowChrome(), since this dialog draws edge-to-edge.
+        if (getWindow() != null) {
+            getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        }
+        View.OnFocusChangeListener rememberActiveField = (v, hasFocus) -> {
+            if (hasFocus && v instanceof EditText) {
+                activeField[0] = (EditText) v;
+                toolbarScroll.setVisibility(View.VISIBLE);
             }
-        });
+        };
+        topicField.setOnFocusChangeListener(rememberActiveField);
+        subtopicField.setOnFocusChangeListener(rememberActiveField);
+        references.setOnFocusChangeListener(rememberActiveField);
+        body.setOnFocusChangeListener(rememberActiveField);
 
         save.setOnClickListener(v -> {
-            String ref = reference.getText().toString().trim();
-            ScriptureReference parsed = ScriptureReference.parse(ref);
-            if (!ref.isEmpty() && parsed != null && parsed.namesVerse()) {
-                links.add(new org.perazimchurch.app.domain.model.VerseLocation(parsed.bookNumber, parsed.chapter, parsed.verseStart));
-            }
+            String refs = references.getText().toString().trim();
+            List<org.perazimchurch.app.domain.model.VerseLocation> links = BibleNoteReferences.toLinks(refs);
             List<String> topics = new ArrayList<>();
-            if (!topicField.getText().toString().trim().isEmpty()) {
-                topics.add(topicField.getText().toString().trim());
+            String topicText = topicField.getText().toString().trim();
+            if (!topicText.isEmpty()) {
+                topics.add(topicText.replace(',', ' '));
             }
             String html = android.text.Html.toHtml(body.getText(), android.text.Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE);
-            bibleViewModel.saveNote(existing == null ? 0L : existing.getId(), html, links, topics, id -> {
-                Toast.makeText(getContext(), "Note saved", Toast.LENGTH_SHORT).show();
-                dismissNoteEditor();
-                showNotesDialog();
-            });
+            String topicMarkup = android.text.Html.toHtml(topicField.getText(), android.text.Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE);
+            String subtopicMarkup = android.text.Html.toHtml(subtopicField.getText(), android.text.Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE);
+            bibleViewModel.saveNote(existing == null ? 0L : existing.getId(), html, topicMarkup, subtopicMarkup,
+                    refs, links, topics, id -> {
+                        if (id <= 0L) {
+                            Toast.makeText(getContext(), "Could not save note. Please try again.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        Toast.makeText(getContext(), "Note saved with date and time", Toast.LENGTH_SHORT).show();
+                        dismissNoteEditor();
+                        showNotesDialog();
+                    });
         });
 
         readerFrame.addView(editor, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         noteEditorView = editor;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Re-dispatch after attachment so readerFrame reserves the IME space if the
+            // editor was opened from a search screen that already had the keyboard up.
+            readerFrame.requestApplyInsets();
+        }
+        editor.post(() -> {
+            editor.requestFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                    getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(editor.getWindowToken(), 0);
+        });
+    }
+
+    private TextView noteSectionLabel(String label) {
+        TextView heading = GlassKit.text(getContext(), label, 12, true, GlassKit.accent());
+        heading.setPadding(dp(4), dp(12), dp(4), dp(2));
+        return heading;
     }
 
     private void dismissNoteEditor() {
@@ -3114,6 +3559,9 @@ public class BibleReaderDialog extends Dialog {
             readerFrame.removeView(noteEditorView);
         }
         noteEditorView = null;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && readerFrame != null) {
+            readerFrame.requestApplyInsets();
+        }
     }
 
     private TextView toolButton(String label, Runnable action, boolean bold) {
@@ -3126,6 +3574,9 @@ public class BibleReaderDialog extends Dialog {
         chip.setColor(GlassKit.light() ? Color.parseColor("#E6FFFFFF") : Color.parseColor("#CC2E1B4A"));
         button.setBackground(chip);
         button.setClickable(true);
+        // Keep the EditText selection/focus so formatting applies to the field the reader was editing.
+        button.setFocusable(false);
+        button.setFocusableInTouchMode(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, 0, dp(6), 0);
         button.setLayoutParams(lp);
@@ -3336,6 +3787,83 @@ public class BibleReaderDialog extends Dialog {
                 notesPanelList.addView(body);
             }
         });
+    }
+
+    /** Saves the current search query, compressed references, and the sourced overview as a four-part note. */
+    private void saveSearchAsNote() {
+        if (lastQuery == null || lastQuery.trim().isEmpty()) return;
+        String references = BibleNoteReferences.fromVerses(searchResults);
+        if (references.isEmpty() && searchOverview != null) {
+            List<org.perazimchurch.app.domain.model.VerseLocation> overviewLinks = new ArrayList<>();
+            for (org.perazimchurch.app.ai.search.SearchOverview.VerseRef ref : searchOverview.verses) {
+                overviewLinks.add(new org.perazimchurch.app.domain.model.VerseLocation(
+                        ref.bookNumber, ref.chapter, ref.verse));
+            }
+            references = BibleNoteReferences.compress(overviewLinks);
+        }
+
+        String bodyHtml = buildSavedSearchOverview();
+        String topicHtml = htmlParagraph("Bible Search", "h2");
+        String subtopicHtml = htmlParagraph(lastQuery.trim(), "h3");
+        final String savedReferences = references;
+        bibleViewModel.saveNote(0L, bodyHtml, topicHtml, subtopicHtml, savedReferences,
+                BibleNoteReferences.toLinks(savedReferences), Collections.singletonList("Bible Search"), id -> {
+                    if (id <= 0L) {
+                        Toast.makeText(getContext(), "Could not save this search note. Please try again.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Toast.makeText(getContext(), "Search saved to Notes", Toast.LENGTH_SHORT).show();
+                    showNotesDialog();
+                });
+    }
+
+    /** Copies only source-backed overview material that is currently displayed for the search. */
+    private String buildSavedSearchOverview() {
+        StringBuilder html = new StringBuilder();
+        html.append(htmlParagraph("Search overview: " + lastQuery.trim(), "h2"));
+        boolean hasContent = false;
+        if (searchOverview != null && !searchOverview.isEmpty()) {
+            html.append(htmlParagraph("Matched " + searchOverview.totalVerses + " verses for any search word; "
+                    + searchOverview.kjvVerses + " are in KJV wording and " + searchOverview.glossOnlyVerses
+                    + " are found by original-word gloss.", "p"));
+            for (org.perazimchurch.app.ai.search.SearchOverview.RootNote root : searchOverview.roots) {
+                StringBuilder line = new StringBuilder("“").append(root.term).append("”");
+                if (!root.original.isEmpty()) line.append(" — ").append(root.original);
+                if (!root.transliteration.isEmpty()) line.append(" (").append(root.transliteration).append(')');
+                if (!root.meaning.isEmpty()) line.append(": ").append(root.meaning);
+                if (!root.strongsCode.isEmpty()) line.append(" [").append(root.strongsCode).append(']');
+                if (!root.alsoIn.isEmpty()) {
+                    line.append(". Also used in ");
+                    for (int i = 0; i < root.alsoIn.size(); i++) {
+                        org.perazimchurch.app.ai.search.SearchOverview.VerseRef ref = root.alsoIn.get(i);
+                        if (i > 0) line.append("; ");
+                        line.append(BibleDataSeeder.canonicalBookName(ref.bookNumber)).append(' ')
+                                .append(ref.chapter).append(':').append(ref.verse);
+                    }
+                }
+                html.append(htmlParagraph(line.toString(), "p"));
+                hasContent = true;
+            }
+            for (org.perazimchurch.app.ai.search.SearchOverview.VerseRef ref : searchOverview.verses) {
+                String citation = BibleDataSeeder.canonicalBookName(ref.bookNumber) + " " + ref.chapter + ":" + ref.verse;
+                html.append(htmlParagraph(citation + " — " + ref.kjvText, "p"));
+                hasContent = true;
+            }
+        }
+        if (!hasContent && progress.entries() != null) {
+            for (org.perazimchurch.app.ai.search.BibleSearchService.Entry entry : progress.entries()) {
+                html.append(htmlParagraph(entry.label + ": " + entry.text, "p"));
+                hasContent = true;
+            }
+        }
+        if (!hasContent) {
+            html.append(htmlParagraph("No sourced overview was available when this note was saved.", "p"));
+        }
+        return html.toString();
+    }
+
+    private String htmlParagraph(String text, String tag) {
+        return "<" + tag + ">" + android.text.Html.escapeHtml(text == null ? "" : text) + "</" + tag + ">";
     }
 
     /** Saves every verse of the current search results under one topic: same card, with the topics as quick picks. */

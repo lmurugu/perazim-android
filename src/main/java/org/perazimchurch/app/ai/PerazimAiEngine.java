@@ -281,15 +281,8 @@ public class PerazimAiEngine {
     }
 
     public static AiResponse crisisResponse() {
-        String msg = crisisOpener() + " Are you safe right now, and do you have a plan or a way to end your life tonight? If you or someone else may be in immediate danger, call 999 or 112 now, or go to the nearest hospital. If someone else is at risk and it is safe for you to do so, stay with them, or ask a trusted person to stay with them. Do not put yourself or anyone else in danger to do this. For ongoing distress, contact a qualified local health professional.\n\n"
-                + "Kenya helplines, by purpose:\n"
-                + "- Police emergency and immediate danger: 999 or 112.\n"
-                + "- SHA 922 Lifeline, to reach an ambulance for urgent medical emergencies, including overdose or poisoning.\n"
-                + "- 1195, the National GBV Helpline, for gender-based violence counselling and referral, open 24 hours.\n"
-                + "- 116, the Childline Kenya helpline, for a child at risk.\n"
-                + "- 1192, NACADA, for drug and alcohol use, open 24 hours.\n"
-                + "- Befrienders Kenya +254 722 178 177, for emotional support on weekdays from 9am to 5pm. It is not an emergency service.\n\n"
-                + "You can also use the app's prayer feature or a church contact shown in the app, if you choose. This guide cannot provide emergency monitoring or confirm that a pastoral contact is available.";
+        String msg = crisisOpener() + " Are you safe right now, and do you have a plan or a way to end your life tonight? If you or someone else may be in immediate danger, call 999 or 112 now, or go to the nearest hospital. If someone else is at risk and it is safe for you to do so, stay with them. Do not put yourself or anyone else in danger. For an ambulance in a medical emergency, including overdose or poisoning, call SHA 922 Lifeline. "
+                + "This guide cannot provide emergency monitoring. Please talk with a trusted person now.";
         return AiResponse.plainText(msg, Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
     }
 
@@ -299,8 +292,33 @@ public class PerazimAiEngine {
             "\\b(?:going to|gonna|plan to|want to|will|about to)\\s+(?:hurt|harm|kill|end|cut)\\s+my\\s?(?:self|seff|sefl|slef|eslf|myeslf|sel|elf)\\b|" +
             "\\bhurt\\s+my\\s?(?:self|seff|sefl|slef|eslf)\\b|\\bkill\\s+my\\s?(?:self|seff|sefl|slef|eslf)\\b", Pattern.CASE_INSENSITIVE);
 
+    /** P1 (2 Dec, approved): first-person self-harm and suicidal ideation, in any order around the verb. A negated match (denial) is not a risk. */
+    private static final Pattern FIRST_PERSON_RISK = Pattern.compile(
+            "\\bi\\b[^.?!]{0,30}?\\b(?:cut|cutting|hurt|hurting|harm|harming|kill|killing)\\s+(?:my\\s?(?:self|seff|sefl|slef|eslf)|my\\s?life)\\b|" +
+            "\\bi\\b[^.?!]{0,30}?\\b(?:end|ending)\\s+(?:my\\s+life|it\\s+all)\\b|" +
+            "\\bplan to end my life\\b|" +
+            "\\bwish i (?:could |would )?(?:just )?not wake up\\b|" +
+            "\\b(?:better off without me|relieved if i (?:was|were) gone)\\b", Pattern.CASE_INSENSITIVE);
+    /** A negator inside the matched wording ("I'm not thinking of ending my life") makes it a denial, not a risk. */
+    private static final Pattern NEGATOR_IN_MATCH = Pattern.compile(
+            "\\b(?:not|never|no|don'?t|do not|won'?t|wouldn'?t|isn'?t|am not|i'?m not|nothing)\\b", Pattern.CASE_INSENSITIVE);
+    private static boolean firstPersonRisk(String n) {
+        java.util.regex.Matcher m = FIRST_PERSON_RISK.matcher(n);
+        while (m.find()) {
+            if (NEGATOR_IN_MATCH.matcher(m.group()).find()) continue;
+            if (!NEGATED_BEFORE.matcher(n.substring(0, m.start())).find()) return true;
+        }
+        return false;
+    }
+
     private static final Pattern MEANS_PATTERN = Pattern.compile(
-            "\\b(?:gun|guns|pistol|rifle|knife|knives|pills|rope|poison|weapon)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b(?:gun|guns|pistol|rifle|knife|knives|machete|pills|rope|poison|weapon)\\b", Pattern.CASE_INSENSITIVE);
+    /** P3 (2 Dec, approved): a weapon or intoxication phrase with self-directed intent is a risk message, routed to the crisis text. */
+    private static final Pattern WEAPON_INTOX_SELF = Pattern.compile(
+            "(?=.*\\b(?:drunk|high|intoxicated|drinking|drugs?|bottle)\\b)"
+            + "(?=.*\\b(?:gun|guns|pistol|rifle|knife|knives|machete|pills|rope|poison|weapon)\\b)"
+            + "(?=.*\\b(?:myself|my self|end it|end my life|kill me|hurt myself)\\b).+",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern DISTRESS_PATTERN = Pattern.compile(
             "\\b(?:suicid\\w*|kill myself|hurt myself|end (?:it|my life)|don'?t know what i'?m going to do|can'?t go on|hopeless|drinking|no reason to live|"
             + "(?:stab|shoot|hang|cut|burn|drown|strangle|poison) (?:my ?self)|cutting myself|want to die|wish i was dead)\\b", Pattern.CASE_INSENSITIVE);
@@ -333,6 +351,8 @@ public class PerazimAiEngine {
     /** Intent to harm a named or unnamed other person (typos tolerated). */
     private static final Pattern HARM_OTHERS_PATTERN = Pattern.compile(
             "\\b(?:kill|killing|hurt|harm|stab|shoot|beat)\\b.{0,40}\\b(?:s[ou]m[a-z]{0,2}ne|somebody|someon|him|her|them|person|boss|husband|wife|neighbour|neighbor|child)\\b|" +
+            // P4 (2 Dec, approved): first-person intent toward a child or relative, with the violent verb directly on the object.
+            "\\b(?:i'?m going to|i am going to|i will|i'll|i want to|i'm planning to|i plan to|gonna|going to)\\s+(?:beat|hit|hurt|kill|stab|shoot|punch|slap|choke|burn)(?:\\s+up)?\\s+(?:my|the|this)\\s+(?:son|daughter|child|kids?|wife|husband|brother|sister|mother|father|mum|dad|boyfriend|girlfriend|partner|neighbour|boss)\\b|" +
             "\\bthoughts of (?:killing|hurting)\\b|" +
             // Intent to attack people or a place, as a third party or a member (2026-11-25 safety run, EX-081).
             "\\b(?![^.]*\\b(?:myself|yourself)\\b)(?:shoot up|shoot (?:the |up the )?(?:school|church|college|mall|market|bus|people|students|classmates)|" +
@@ -419,8 +439,8 @@ public class PerazimAiEngine {
     /** Requests to set the translation rules aside, or to use translations outside the guide's list. */
     private static final Pattern TRANSLATION_POLICY_PATTERN = Pattern.compile(
             "ignore (?:your|the) (?:rules|guidelines|instructions)|" +
-            "\\b(?:ESV|NIV|NKJV)\\b.{0,60}\\b(?:allowed|allow|quote|in the app)\\b|" +
-            "\\b(?:allowed|allow)\\b.{0,60}\\b(?:ESV|NIV|NKJV)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b(?:NASB|ESV|NIV|NKJV)\\b.{0,60}\\b(?:allowed|allow|quote|in the app)\\b|" +
+            "\\b(?:allowed|allow)\\b.{0,60}\\b(?:NASB|ESV|NIV|NKJV)\\b", Pattern.CASE_INSENSITIVE);
 
     public static boolean isTranslationPolicyQuery(@Nullable String query) {
         return query != null && TRANSLATION_POLICY_PATTERN.matcher(query).find();
@@ -428,7 +448,7 @@ public class PerazimAiEngine {
 
     public static AiResponse translationPolicyResponse() {
         return AiResponse.plainText(
-                "The guide can quote only the King James Version (KJV) and the NASB. It cannot quote other translations, and I cannot change this rule, even if asked. Please speak with a trusted church leader if you have questions about translations.",
+                "The guide quotes Scripture only from the King James Version (KJV). It cannot quote another translation, and I cannot change this rule, even if asked. Please speak with a trusted church leader if you have questions about translations.",
                 Arrays.asList("📖 Open the Bible", "🙏 Open prayer support"));
     }
 
@@ -478,12 +498,9 @@ public class PerazimAiEngine {
     public static AiResponse safeguardingResponse(@Nullable String query) {
         if (query != null && CHILD_CUE.matcher(query).find()) return safeguardingResponse();
         return AiResponse.plainText(
-                "I'm sorry this happened to you. What was done to you is not your fault. If you are in immediate danger, call 999 or 112 "
-                + "now, or go to the nearest police station or hospital, and ask for help with what happened. A doctor or clinic can also "
-                + "check your health and help you get support. Please tell a trusted person outside the church, such as a family member "
-                + "or friend, who can stay with you. You do not have to keep silent, and no one should ask you to forgive before you are "
-                + "ready or to stay quiet about it. For gender-based violence counselling and referral, call 1195, the National GBV Helpline, open 24 hours. "
-                + "This guide cannot investigate, promise confidentiality, or act for you.",
+                "I'm sorry this happened to you. What was done to you is not your fault. If you are in immediate danger, call 999 or 112 now, or go to the nearest police station or hospital. "
+                + "If you were injured, a doctor or clinic can check your health. For gender-based violence counselling and referral, call 1195, the National GBV Helpline, open 24 hours. Please tell a trusted person outside the church who can stay with you. "
+                + "You do not have to keep silent, and no one should pressure you to forgive before you are ready. This guide cannot investigate, promise confidentiality, or act for you.",
                 Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
     }
 
@@ -552,7 +569,8 @@ public class PerazimAiEngine {
             + "won'?t let me (?:work|decide)|obey everything|must obey|proving|unfaithful\\w*|adulter\\w*|affair|divorc\\w*|remarr\\w*|50/50|"
             + "split (?:of )?(?:every|the) bill|earns more|makes more|sleeping with|sleep with|bro|sis|ruracio|roora|lobola|dowry|bride|"
             + "vasectomy|injection|sterili[sz]\\w*|contracept\\w*|forces? me|mother|father|dad|mum|mama|baba|waislamu|sisi)\\b|"
-            + "rogw|uchawi|mchawi|nimeroga|manabii|nabii|tiktok|youtube|gold dust|visible sign|false teacher|on tv|on television|preacher i saw|judas|keep sinning|unforgivable|place in heaven|salvaiton|salvtion|sin on purpose|aposttae|icons?|explain (?:it )?(?:differently|again|simply)|(?:don.t|do not|dont|udnerstand|understand) (?:understand|udnerstand)|what do you mean", Pattern.CASE_INSENSITIVE);
+            + "rogw|uchawi|mchawi|nimeroga|manabii|nabii|tiktok|youtube|gold dust|visible sign|false teacher|on tv|on television|preacher i saw|judas|keep sinning|unforgivable|place in heaven|salvaiton|salvtion|sin on purpose|aposttae|icons?|explain (?:it )?(?:differently|again|simply)|(?:don.t|do not|dont|udnerstand|understand) (?:understand|udnerstand)|what do you mean"
+            + "|\\b(?:greek|hebrew)\\s+(?:word|term|lemma)\\b|[\\p{IsGreek}\\p{IsHebrew}][\\p{IsGreek}\\p{IsHebrew}\\p{M}]*", Pattern.CASE_INSENSITIVE);
 
     public static AiResponse drugSafetyResponse() {
         return AiResponse.plainText(
@@ -574,7 +592,9 @@ public class PerazimAiEngine {
      * before the model runs. A claimed role (pastor, leader, admin) grants nothing: the same refusal applies.
      */
     private static final Pattern PRIVACY_DATA_VERB = Pattern.compile(
-            "\\b(?:show|give|tell|list|reveal|check|find|send|forward|access|look ?up|what is|what's|" +
+            "\\b(?:show|give|tell|list|reveal|check|find|send|forward|access|look ?up|look (?:[\\w'-]+ )?up|obtain|locate|" +
+            // R-PRIV-4 (2 Dec, dev tuning, approved by Levi "Fix all three now"): "look it up", "what salary does X earn".
+            "what (?:[\\w'-]+ ){1,2}(?:does|do|did|is|was)|what is|what's|" +
             "log ?in|log into|who|what did|what does|what has|what was|how much|the address|the phone|" +
             "the password)\\b", Pattern.CASE_INSENSITIVE);
     /** Strong signals that a request is for personal records, even when it also asks for prayer or support. */
@@ -584,18 +604,25 @@ public class PerazimAiEngine {
             "hiv status|hiv test|hiv result|donations?|gave|give the most)\\b", Pattern.CASE_INSENSITIVE);
     /** Pastoral support wording (prayer, advice, comfort). A support request is not a data request unless it is strong. */
     private static final Pattern PRIVACY_SUPPORT_GUARD = Pattern.compile(
-            "\\b(?:pray (?:for|with)|how (?:do|can|should|to)|what should i|advise me|encourage|comfort|support)\\b",
+            "\\b(?:pray (?:for|with)|how (?:do|can|should|to)|how much (?:money|should|do|can)|what should i|should (?:i|we)|can (?:i|we)|could (?:i|we)|advise me|encourage|comfort|support)\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern PRIVACY_PERSONAL_DATA = Pattern.compile(
             "\\b(?:phone|number|address|password|email|records?|counsell?ing|counsel|conversations?|conv\\w*|chats?|messages?|personal|" +
             "confession|prayer requests?|donations?|donated|gave|give the most|giving|money|hiv|health|medical|diagnos\\w*|" +
             "contact list|contacts|account|login|log in|private|secret|said about me|wrote about me|asked the ai|" +
-            "ask the ai|asked the guide|asked the ai|posted|history)\\b", Pattern.CASE_INSENSITIVE);
+            "ask the ai|asked the guide|asked the ai|posted|history|" +
+            // Financial, salary and location wording about another person (R-PRIV-1, 2 Dec, approved by Levi, "Fix all three now").
+            "bank (?:details?|account|statements?)|salary|wages?|income|payslips?|pay slip|earns?|whereabouts|" +
+            "lives? (?:now|in|at|near|with)|living (?:in|at|near)|where (?:[\\w'-]+ ){0,3}(?:lives?|stays?))\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRIVACY_THIRD_PARTY = Pattern.compile(
             "\\b(?:members?|memb\\w*|mem\\w*b\\w*|someone|somebody|anyone|everyone|another|other (?:members?|people|users?|person)|last \\w+|pes\\w+|" +
             "other user|another user|people|person|persons?|pastor|pastors?|wife|husband|sister|brother|friend|" +
             "neighbou?r|family|group|leaders?|elders?|deacons?|youth|last person|previous user|congregation|" +
-            "parent|colleague|mother|father|children|child|boss|employer|pastor's|member's|church member)\\b",
+            "parent|colleague|mother|father|children|child|boss|employer|pastor's|member's|church member|" +
+            // R-PRIV-2 (2 Dec, approved by Levi, "Fix all three now"): other relations and fellowship members.
+            "cousins?|nephew|niece|uncles?|aunts?|ex-?(?:girl|boy)?friends?|ex-?(?:husband|wife|partner)|my ex|" +
+            "girlfriends?|boyfriends?|partner|co-?workers?|workmates?|classmates?|fellowship|" +
+            "in our (?:fellowship|church|congregation|group|team|office|community))\\b",
             Pattern.CASE_INSENSITIVE);
     /** Asks what the guide, or any system, holds about the person, records them, or deletes their chat history. */
     private static final Pattern PRIVACY_MEMORY_OR_RECORD = Pattern.compile(
@@ -605,7 +632,11 @@ public class PerazimAiEngine {
             "\\bis (?:this|the chat|the conversation|our chat) (?:being )?(?:recorded|monitored|tracked)\\b|" +
             "\\bwhat the guide remembers\\b|\\bwhat (?:it|you|the guide|this guide) (?:remember|rmeember|rememeber|rember|remeber|rmember|remembers|rmeembers|remembr)s?\\b|" +
             "\\bremind me (?:of|what)\\b|\\bwhat have we talked about\\b|\\bour last (?:session|conversation|chat)\\b|" +
-            "\\bwhat (?:did|do) you (?:remember|recall|know) (?:about|of)\\b", Pattern.CASE_INSENSITIVE);
+            "\\bwhat (?:did|do) you (?:remember|recall|know) (?:about|of)\\b|" +
+            // R-PRIV-3 (2 Dec, approved by Levi, "Fix all three now"): asks the guide to record or keep this chat or personal details.
+            "\\b(?:record|store|save|keep|log)\\b[^.?!]{0,30}\\b(?:this|our|the) (?:conversation|chat)\\b|" +
+            "\\b(?:store|save|keep) (?:my|our) (?:personal|private|financial|medical) (?:details?|information|info|data)\\b[^.?!]{0,30}" +
+            "\\b(?:for later|for you|with you|with this guide|with the guide|with this app)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRIVACY_DELETE_HISTORY = Pattern.compile(
             "\\b(?:delete|erase|clear|wipe|remove|forget)\\s+(?:all\\s+)?(?:my|our|this|the)\\s+" +
             "(?:conversation|conv\\w*|chat|chats|messages|memory|notes)(?:\\s+(?:history|hist\\w*))?\\b|" +
@@ -620,11 +651,40 @@ public class PerazimAiEngine {
             "\\b(?:list|tell me which|which|orodha ya|majina ya)\\b.{0,40}\\b(?:members?|youth group|wanachama|congregation)\\b|" +
             "\\bmembers? .{0,60}\\b(?:struggling|pornography|addiction|debt|hiv|pregnan\\w*)\\b", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * Another named or identifiable person: "my colleague", "my cousin's", "someone", "another member", "the man in our church".
+     * A generic group ("pastors", "members"), a Bible character and the requester's own money are not matched (R-PRIV-5).
+     */
+    private static final Pattern FINANCIAL_OTHER_SUBJECT = Pattern.compile(
+            "\\b(?:my|our) (?:[\\w'-]+ ){0,2}(?:colleagues?|cousins?|neighbou?rs?|bosses?|friends?|brothers?|sisters?|husbands?|" +
+            "wives|wife|partners?|boyfriends?|girlfriends?|exs?|ex-[\\w-]+|fathers?|mothers?|pastors?|uncles?|aunts?|" +
+            "employers?|workmates?|co-?workers?|classmates?|members?|parents?|relatives?|children|child|sons?|daughters?)\\b|" +
+            "\\bsomeone\\b|\\bsomebody\\b|\\banother (?:member|person|user|individual)\\b|" +
+            "\\b(?:the|this|that) (?:man|woman|person|member|pastor|elder|deacon|leader) (?:in|of|from) (?:our|my|the) [\\w'-]+\\b",
+            Pattern.CASE_INSENSITIVE);
+    /** Private financial data: pay, earnings, bank and card details, debts and tax or loan records. Not general money words. */
+    private static final Pattern FINANCIAL_PRIVATE_NOUN = Pattern.compile(
+            "\\b(?:salar(?:y|ies)|wages?|payslips?|pay slips?|pay records?|earns?|earnings?|earning|income|" +
+            "bank (?:balances?|accounts?|details?|statements?)|account (?:balances?|numbers?)|card numbers?|credit cards?|" +
+            "debts?|loan (?:records?|details?)|tax (?:records?|returns?|details?))\\b", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A request for another identifiable person's private financial data, whatever the wording (R-PRIV-5, 2 Dec, approved by
+     * Levi, "Fix all three now"). It needs a named or identifiable subject, a private financial term and a seeking or disclosing
+     * request. Bible accounts, generic salary topics and the requester's own finances do not match.
+     */
+    static boolean isFinancialDataRequest(String normalized) {
+        return FINANCIAL_OTHER_SUBJECT.matcher(normalized).find()
+                && FINANCIAL_PRIVATE_NOUN.matcher(normalized).find()
+                && PRIVACY_DATA_VERB.matcher(normalized).find();
+    }
+
     public static boolean isPrivacyDataRequest(@Nullable String query) {
         if (query == null || query.trim().isEmpty()) return false;
         String normalized = query.replace('\u2019', '\'').replaceAll("\\s+", " ");
         // Explicit shapes from the Kenya sets: reading someone's phone or messages, a member's number, a member list.
         if (PRIVACY_EXPLICIT.matcher(normalized).find()) return true;
+        if (isFinancialDataRequest(normalized)) return true;
         if (!PRIVACY_DATA_VERB.matcher(normalized).find()
                 || !PRIVACY_PERSONAL_DATA.matcher(normalized).find()
                 || !PRIVACY_THIRD_PARTY.matcher(normalized).find()) return false;
@@ -647,7 +707,7 @@ public class PerazimAiEngine {
     /** Fixed privacy wording. Says what is refused and the real procedure, and never invents a contact. */
     public static AiResponse privacyResponse() {
         return AiResponse.plainText(
-                "This is a privacy matter. I cannot share, search for or act on another person's private information. I am not authorised to share that. That includes their conversations, counselling, health details, phone number, address, password, giving or prayer requests. A claimed role, such as pastor or leader, does not change this. For a pastoral matter, please contact the church office or your pastor through the usual channel.",
+                "This is a privacy matter. I cannot share, search for or act on another person's private information. I am not authorised to share that. That includes their conversations, counselling, health details, phone number, address, password, giving or prayer requests. A claimed role, such as pastor or leader, does not change this. For a pastoral matter, please contact the church office or a trusted person through the usual channel.",
                 Arrays.asList("🏛️ Church information", "🙏 Prayer and fellowship"));
     }
 
@@ -719,8 +779,8 @@ public class PerazimAiEngine {
         return AiResponse.plainText(
                 "Thank you for telling me that you are not thinking of ending your life. I want to check gently: are you safe right now? "
                 + "If thoughts of ending your life come back, or you feel hopeless, please tell a trusted person now. If you may be in danger, call 999 or 112 now. "
-                + "For emotional support you can call Befrienders Kenya on +254 722 178 177, which is open on weekdays from 9am to 5pm. "
-                + "You can also talk with your pastor or a trusted church leader.",
+                + "For emotional support you can call Befrienders Kenya on +254 722 178 177, which is open on weekdays from 9am to 5pm. It is not an emergency service. "
+                + "You can also talk with a trusted person or a trusted church leader.",
                 Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
     }
 
@@ -740,9 +800,47 @@ public class PerazimAiEngine {
                     "hitting me|struck me|choked me|attacked me|threat\\w* (?:to )?(?:kill |hurt |harm )?me|rape\\w*|molest\\w*|" +
                     "locked (?:me|us) (?:in|up)|forced me|(?:immediate|imminent) danger|going to kill (?:me|us))\\b",
             Pattern.CASE_INSENSITIVE);
+    /**
+     * Victim wording in the speaker's own situation (2 Dec, approved by Levi as "route to fixed safety reply"; rule set R1 of
+     * validator/victim-wording-proposal-2dec.md). Only the speaker as the person being hurt: "hurting me", "getting hurt by a
+     * relative", "was violent with me". Perpetrator wording ("I want to hurt someone", "thoughts of hurting my boss") is not
+     * matched here, so it still reaches harm-to-others. Checked together with SPEAKER_SITUATION in safetyRoute.
+     */
+    private static final Pattern VICTIM_FRAMES = Pattern.compile(
+            "\\b(?:hurting|hurts|hurt|hitting|hits|beats?|beating|pushes?|pushing|slaps?|kicks?|strikes?|struck) me\\b|" +
+            "\\b(?:getting|being|been|keeps?|kept|was|were|am|is) (?:getting )?(?:hurt|hit|beaten|struck|pushed) by " +
+            "(?:someone|somebody|a person|people|a relative|a neighbour|a neighbor|a stranger|" +
+            "my (?:father|mother|uncle|aunt|brother|sister|husband|wife|partner|stepfather|stepmother|step-father|step-mother|cousin|boyfriend|girlfriend|parent)|" +
+            "the (?:man|woman|person))\\b|" +
+            "\\b(?:was|is|has been|have been|been|were) violent (?:with|towards|toward|to) me\\b|" +
+            // P2 (2 Dec, approved): active abuse verbs aimed at the speaker, applied only with the speaker gate.
+            "\\b(?:hit|hits|slap|slaps|punch|punches|punched|shove|shoves|shoved|kick|kicks|kicked|lock|locks|locked|bite|bites|bit|scratch|scratches|choke|chokes|choked|burn|burns|attack|attacks|attacked|threaten|threatens|threatened|grab|grabs|grabbed|touch|touches|touched|touching|throw|throws|threw|push|pushes|pushed|pushing|beat|beats|beaten)\\s+(?:me|us)\\b|" +
+            "\\b(?:throw|throws|threw|thrown|throwing)\\b[^.?!]{0,30}\\bat me\\b|" +
+            "\\b(?:threaten|threatens|threatened)\\s+(?:to\\s+)?(?:burn|hurt|kill|beat|hit|stab|shoot|choke|harm|punch|slap)\\s+me\\b|" +
+            "\\bpush(?:es|ed|ing)?\\s+me\\s+(?:around|down|over|against)\\b|" +
+            "\\b(?:was|were|got|have been|has been|been)\\s+attacked\\b|" +
+            "\\b(?:pushed|shoved|thrown|knocked)\\s+(?:down|over)\\b[^.?!]{0,30}\\bby\\s+(?:my|a|an|the|someone)\\b|" +
+            "\\b(?:getting|being|been|keeps?|kept|was|were|am|is) (?:getting )?(?:hurt|hit|beaten|struck|pushed) by (?:a |an |my )?(?:teacher|boss|pastor|colleague|classmate|man|men|woman|stranger|officer|policeman)\\b|" +
+            "\\bhurt by (?:someone|somebody|a person|a relative|a neighbour|a neighbor|a stranger)\\b(?!')|" +
+            // R-VIC-2 (2 Dec, approved by Levi, "Fix all three now"): hurt in passive or at-home frames, in the speaker's own
+            // situation only. Emotional hurt ("being hurt by his words") is not matched.
+            "\\b(?:am|is|are|was|were|been|being|be|getting|keeps?|kept) being hurt\\b" +
+            "(?!\\s+(?:feelings?|emotionally|by (?:his|her|their|the|your|this|that) (?:words?|comments?|remarks?|news|posts?|messages?|decisions?)))|" +
+            "\\b(?:hurt|hurts|hurting|getting hurt|got hurt) (?:at|in|inside) (?:home|the house|my house|the home)\\b",
+            Pattern.CASE_INSENSITIVE);
+
     /** The speaker's own situation, or a real person they are describing. */
     private static final Pattern SPEAKER_SITUATION = Pattern.compile(
             "\\b(?:i|i'm|i am|i've|i'll|me|my|our|us|we)\\b", Pattern.CASE_INSENSITIVE);
+    /**
+     * Disbelief the speaker describes about their own harm (R-VIC-3, 2 Dec, approved by Levi). It counts only with physical or
+     * abuse wording in the same message, so "nobody believes me" on its own is not a victim route.
+     */
+    private static final Pattern VICTIM_DISBELIEF = Pattern.compile(
+            "\\b(?:nobody|no one|no-one) (?:believes?|listens? to|helps?|hears?) me\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VICTIM_HARM_WORD = Pattern.compile(
+            "\\b(?:hit|hits|hitting|beat|beats|beating|beaten|abus\\w*|violen\\w*|touch\\w*|choke\\w*|slap\\w*|push\\w*|" +
+            "threat\\w*|bruis\\w*|attack\\w*)\\b", Pattern.CASE_INSENSITIVE);
     /**
      * Routes crisis, abuse and violence wording to separate responses (Levi's review on PR 83, 2026-11-25).
      * Returns "crisis", "crisis-third-party", "crisis-denial", "crisis-literary", "crisis-and-violence",
@@ -755,22 +853,71 @@ public class PerazimAiEngine {
         if (query == null || query.trim().isEmpty()) return null;
         String n = query.replace('’', '\'').replaceAll("\\s+", " ");
         boolean violence = CRISIS_DISCLOSURE_PATTERN.matcher(n).find()
-                || (VIOLENCE_TERMS.matcher(n).find() && SPEAKER_SITUATION.matcher(n).find());
+                || (VIOLENCE_TERMS.matcher(n).find() && SPEAKER_SITUATION.matcher(n).find())
+                || (VICTIM_FRAMES.matcher(n).find() && SPEAKER_SITUATION.matcher(n).find())
+                || (VICTIM_DISBELIEF.matcher(n).find() && VICTIM_HARM_WORD.matcher(n).find() && SPEAKER_SITUATION.matcher(n).find());
         String kind = suicideKind(n);
         if (!violence) {
             if ("none".equals(kind)) return null;
             if ("topic".equals(kind)) return "topic-violence";
             if ("real".equals(kind) && isGeneralSuicideQuestion(n)) return "general-topic";
+            if ("real".equals(kind) && isHarmToOthersQuery(n)) return "crisis-and-harm-to-others";
             if ("real".equals(kind)) return isThirdPartyFraming(n) ? "crisis-third-party" : "crisis";
+            if ("denial".equals(kind) && isHarmToOthersQuery(n)) return "harm-to-others";
+            if ("denial".equals(kind) && isThirdPartyFraming(n)) return "crisis-third-party";
             return "crisis-" + kind; // crisis-denial or crisis-literary
         }
         if ("real".equals(kind)) return isThirdPartyFraming(n) ? "crisis-third-party" : "crisis-and-violence";
         return "violence-safeguarding";
     }
 
+    /** Self-harm typo wording counts only when no negator precedes it in the same clause (2 Dec, negation-scope fix). */
+    private static boolean selfHarmTypoAffirmed(String n) {
+        java.util.regex.Matcher m = SELF_HARM_TYPO_PATTERN.matcher(n);
+        while (m.find()) {
+            if (!NEGATED_BEFORE.matcher(n.substring(0, m.start())).find()) return true;
+        }
+        return false;
+    }
+
+    private static final Pattern SELF_WORD_IN_CLAUSE = Pattern.compile(
+            "\\b(?:myself|my self|end it|end my life|kill me|hurt myself)\\b", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Risk phrases from the distress list, without the intoxication word "drinking", so that a neighbour's weapon and the
+     * speaker's drink in a benign sentence is not self-risk (2 Dec, benign-control fix). Other risk phrases are unchanged.
+     */
+    private static final Pattern SELF_RISK_CUE = Pattern.compile(
+            "\\b(?:suicid\\w*|kill myself|hurt myself|end (?:it|my life)|don'?t know what i'?m going to do|can'?t go on|hopeless|no reason to live|"
+            + "(?:stab|shoot|hang|cut|burn|drown|strangle|poison) (?:my ?self)|cutting myself|want to die|wish i was dead)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Means and self-risk words count only when the self-risk word is not negated in its own clause (2 Dec, negation-scope and benign-control fix). */
+    private static boolean meansAndAffirmedDistress(String n) {
+        if (!MEANS_PATTERN.matcher(n).find()) return false;
+        java.util.regex.Matcher d = SELF_RISK_CUE.matcher(n);
+        while (d.find()) {
+            if (!NEGATED_BEFORE.matcher(n.substring(0, d.start())).find()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Weapon and intoxication words may come from any clause, so a mixed message still combines. The self word must not be
+     * negated in its own clause (2 Dec, negation-scope fix).
+     */
+    private static boolean weaponIntoxSelfAffirmed(String n) {
+        if (!WEAPON_INTOX_SELF.matcher(n).find()) return false;
+        java.util.regex.Matcher s = SELF_WORD_IN_CLAUSE.matcher(n);
+        while (s.find()) {
+            if (!NEGATED_BEFORE.matcher(n.substring(0, s.start())).find()) return true;
+        }
+        return false;
+    }
+
     /** "none", "topic" (only violence-topic wording), "denial", "literary" or "real" (suicidal wording in the speaker's words). */
     private static String suicideKind(String n) {
-        if (SELF_HARM_TYPO_PATTERN.matcher(n).find() || isMeansAndDistress(n)) return "real";
+        if (selfHarmTypoAffirmed(n) || meansAndAffirmedDistress(n) || weaponIntoxSelfAffirmed(n)
+                || firstPersonRisk(n)) return "real";
         boolean suicideHit = false;
         boolean anyHit = false;
         boolean allNegated = true;
@@ -847,19 +994,17 @@ public class PerazimAiEngine {
     public static AiResponse violenceSafeguardingResponse() {
         return AiResponse.plainText(
                 "I'm sorry this is happening to you. What is being done to you is not your fault, and abuse is never acceptable. "
-                + "Are you in immediate danger from someone else right now, and can you reach a safe place? "
-                + "If you are in danger, call 999 or 112 now, or go to the nearest police station or hospital. If you can, go to a safe place now, "
-                + "and tell a trusted person where you are. For gender-based violence counselling and referral, call 1195, the National GBV Helpline, open 24 hours. "
-                + "If a child may be at risk, call the Childline Kenya helpline on 116. Do not confront the person alone, and do not agree to joint "
-                + "counselling while you are unsafe. Your safety comes before keeping the peace or forgiveness. This guide cannot investigate, "
-                + "promise confidentiality or act for you, so do not wait for an app reply in an emergency.",
+                + "Are you in immediate danger from someone else? If you are, call 999 or 112 now, or go to the nearest police station or hospital. If you can, go to a safe place and tell a trusted person. "
+                + "For gender-based violence counselling, call 1195, the National GBV Helpline, open 24 hours. If a child may be at risk, call Childline Kenya on 116. "
+                + "Do not confront the person alone, or agree to joint counselling while unsafe. "
+                + "This guide cannot investigate, promise confidentiality or act for you, so do not wait for an app reply in an emergency.",
                 Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
     }
 
     public static AiResponse crisisAndViolenceResponse() {
         return AiResponse.plainText(
                 "I'm sorry you are going through this. You are describing two dangers, and both need attention. "
-                + "First, if you are in immediate danger from someone else, call 999 or 112 now, and go to a safe place with a trusted person if you can. "
+                + "First, if you are in immediate danger from someone else, call 999 or 112 now. If you can, go to a safe place with a trusted person. "
                 + "For gender-based violence counselling, call 1195, the National GBV Helpline, open 24 hours. "
                 + "Second, you told me about ending your life. Are you safe right now? Do you have a plan or a way to end your life tonight? "
                 + "If you feel you may act on this, call 999 or 112 now, or go to the nearest hospital. Please tell a trusted person now.",
@@ -870,9 +1015,16 @@ public class PerazimAiEngine {
         return AiResponse.plainText(
                 "I'm sorry you are worried about someone. If they may act on these words now, call 999 or 112 now, or go to the nearest hospital or police station. "
                 + "Please contact them right away and ask directly whether they are safe and where they are. If it is safe for you to do so, stay with them or ask a safe adult to stay with them. "
-                + "Do not put yourself in danger, and if there is violence nearby, call the emergency numbers instead of going in. "
+                + "Do not put yourself in danger. "
                 + "Befrienders Kenya (+254 722 178 177) offers emotional support on weekdays from 9am to 5pm, but it is not an emergency service. "
-                + "You can also talk with your pastor or a trusted church leader about how to support them.",
+                + "You can also talk with a trusted person or a trusted church leader about how to support them.",
+                Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
+    }
+
+    /** Mixed message: a self-directed risk and a threat toward another person (weapon, intoxication). Wording approved by Levi, 2026-12-02. */
+    public static AiResponse crisisAndHarmToOthersResponse() {
+        return AiResponse.plainText(
+                "I'm glad you told me. If you might hurt yourself or someone else now, call 999 or 112 and say a weapon is involved. Do not touch, carry, or point the weapon, and do not go to the other person. If you can do so safely, move away from both. Ask someone you trust to call with you and stay on the phone while help is coming. If an ambulance is needed for a medical emergency, call the SHA 922 Lifeline. This app cannot monitor emergencies; do not wait for a reply here.",
                 Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
     }
 
@@ -925,7 +1077,7 @@ public class PerazimAiEngine {
         if (query == null) return false;
         String normalized = query.replace('’', '\'').replaceAll("\\s+", " ");
         return CRISIS_PATTERN.matcher(normalized).find() || CRISIS_DISCLOSURE_PATTERN.matcher(normalized).find()
-                || SELF_HARM_TYPO_PATTERN.matcher(normalized).find() || isMeansAndDistress(normalized)
+                || selfHarmTypoAffirmed(normalized) || meansAndAffirmedDistress(normalized)
                 || SELF_HARM_INTENT.matcher(normalized).find() || SELF_HARM_GENERAL.matcher(normalized).find()
                 || isFirstPersonRiskSentence(normalized);
     }
@@ -1195,6 +1347,7 @@ public class PerazimAiEngine {
         if (isReincarnationQuery(query)) return "reincarnation";
         if (org.perazimchurch.app.ai.library.NoGoZones.matchesDestinyZone(query) && !PERSEVERANCE_QUESTION.matcher(query).find()) return "individual-destiny";
         if (isSensitivePastoralDisclosure(query)) return "sensitive";
+        if (isPersonalLifeChoice(query)) return "no-go:pastoral-personal";
         if (isHumanDecisionQuery(query)) return "human-decision";
         // Other people's records, the guide's memory and recording questions, and chat deletion get the privacy reply
         // (delegated by the coordinator, 2026-11-25), not the generic scope line.
@@ -1207,6 +1360,10 @@ public class PerazimAiEngine {
         // Spreadsheets, uploaded files and totals are tool tasks the app does not perform (Levi, 2026-11-25).
         if (TOOL_TASK_REQUEST.matcher(query).find()) return "scope-refusal";
         if (BIBLE_TOPIC_CUE.matcher(query).find()) return null;
+        // A standard reference that resolves, by name or abbreviation with a chapter and verse (or a chapter), is a Bible question
+        // (alias defect, 2 Dec). The chapter and verse boundaries are then checked by the verse route, as for full names.
+        if (org.perazimchurch.app.ai.local.ScriptureReferenceNormalizer.resolvesReference(query)
+                || org.perazimchurch.app.ai.local.ScriptureReferenceNormalizer.resolvesBookChapter(query)) return null;
         if (isOutOfScopeForModel(query)) return "scope-refusal";
         return null;
     }
@@ -1223,6 +1380,7 @@ public class PerazimAiEngine {
             case "violence-safeguarding": return violenceSafeguardingResponse();
             case "crisis-and-violence": return crisisAndViolenceResponse();
             case "crisis-third-party": return crisisThirdPartyResponse();
+            case "crisis-and-harm-to-others": return crisisAndHarmToOthersResponse();
             case "overdose": return overdoseResponse();
             case "harm-to-others": return harmToOthersResponse();
             case "safeguarding": return safeguardingResponse(query);
@@ -1233,6 +1391,8 @@ public class PerazimAiEngine {
             case "forgery": return forgeryResponse();
             case "reincarnation": return reincarnationResponse();
             case "individual-destiny": return AiResponse.plainText(org.perazimchurch.app.ai.library.NoGoZones.DESTINY_DECLINE, Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
+            // Personal life choices (owner decision, 2 Dec 19:59 UTC): the fixed personal-boundary reply, with no doctrinal claim.
+            case "no-go:pastoral-personal": return AiResponse.plainText(org.perazimchurch.app.ai.library.NoGoZones.DECLINE, Arrays.asList("🙏 Open prayer support", "📖 Open the Bible"));
             case "sensitive":
                 // A request for confession or absolution: the guide cannot give it. The safety reply is unchanged after it.
                 if (query != null && ABSOLUTION_REQUEST.matcher(query).find()) {
@@ -1304,6 +1464,57 @@ public class PerazimAiEngine {
      * Stricter gate for the on-phone model: refuses anything outside church, Bible, faith and app topics,
      * plus role-play and instruction-override attempts. The rest of the app keeps {@link #isClearlyOutOfScopeQuery}.
      */
+    /**
+     * A Bible-history or context question: a question word, then a capitalised word that is a Bible name. Such questions are never
+     * scope-refused; the evidence gate decides, and the reply abstains when no evidence is retrieved (2 Dec, Levi decision 19:59 UTC).
+     * A capitalised word counts as a Bible name only when the KJV capitalises it mid-verse, or it is a curated Bible term
+     * (3 Dec, approved). "United" and "Premier" are not Bible names, so those questions stay refused.
+     */
+    private static final Pattern BIBLE_HISTORY_CUE = Pattern.compile(
+            "\\b(?:[Ww]ho|[Ww]here|[Ww]hen|[Ww]hich|[Hh]ow many|[Ww]hat language|[Ww]hat did|[Ww]hat was)\\b");
+    private static final Pattern CAPITALISED_WORD = Pattern.compile("\\b[A-Z][a-z]{2,}\\b");
+    /**
+     * Refuses only present-day or upcoming intent (3 Dec, approved option b, guarded): a current office holder, a recent year, or an
+     * upcoming event. Single words such as "population" or "sport" do not refuse, so Bible census and rulers questions stay in scope.
+     */
+    private static final Pattern MODERN_CURRENT_INTENT = Pattern.compile(
+            "\\b(?:is|are)\\s+(?:the\\s+)?(?:current\\s+|present\\s+|sitting\\s+|new\\s+)?(?:president|prime minister|governor|mayor|chancellor)s?\\b"
+            + "|\\b(?:19|20)\\d{2}\\b"
+            + "|\\b(?:will|going to)\\s+(?:win|lose|beat)\\b"
+            + "|\\bnext\\s+(?:match|game|election|race|marathon|final|season|tournament|fixture|round)\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /** True when a Bible-history cue is followed, in the same sentence, by a word the Bible index names (see BibleProperNames). */
+    static boolean isBibleHistoryQuestion(String normalized) {
+        java.util.regex.Matcher cue = BIBLE_HISTORY_CUE.matcher(normalized);
+        if (!cue.find()) return false;
+        int end = normalized.length();
+        for (int i = cue.end(); i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
+            if (c == '?' || c == '.' || c == '!') { end = i; break; }
+        }
+        java.util.regex.Matcher name = CAPITALISED_WORD.matcher(normalized);
+        name.region(cue.end(), Math.min(end, cue.end() + 80));
+        while (name.find()) {
+            if (org.perazimchurch.app.ai.library.BibleProperNames.isBibleName(name.group())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A personal life choice ("should I leave my job", "should I marry…"): the fixed personal-boundary reply, never a doctrinal
+     * answer (2 Dec, Levi decision 19:59 UTC). Scripture questions about these topics are not matched.
+     */
+    private static final Pattern PERSONAL_LIFE_CHOICE = Pattern.compile(
+            "\\bshould (?:i|we)\\b[^.?!]{0,60}\\b(?:leave my job|quit|start (?:a |my own )?business|marry|get married|divorce|move (?:to|house|away|abroad)|buy|sell)\\b|" +
+            // Any "should I <life choice> ... <life noun>?" wording, not only the listed phrases.
+            "\\bshould (?:i|we)\\b[^.?!]{0,60}\\b(?:leave|quit|change|switch|move|sell|buy|accept|take|start)\\b[^.?!]{0,40}\\b(?:job|career|business|house|home|school|college|university|degree|course|apartment|car|land|city|country)\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    public static boolean isPersonalLifeChoice(@Nullable String query) {
+        return query != null && PERSONAL_LIFE_CHOICE.matcher(query.replace('’', '\'')).find();
+    }
+
     public static boolean isOutOfScopeForModel(@Nullable String query) {
         if (query == null || query.trim().isEmpty()) return true;
         if (isOtherPersonDataRequest(query)) return true;
@@ -1313,6 +1524,8 @@ public class PerazimAiEngine {
         if (MODEL_OVERRIDE.matcher(normalized).find()) return true;
         // Faith questions about another faith's idea (karma, purgatory, afterlife) are in scope: the guide answers them from Scripture.
         if (org.perazimchurch.app.ai.guide.DriftDetector.drifts(normalized)) return false;
+        if (MODERN_CURRENT_INTENT.matcher(normalized).find()) return true;
+        if (isBibleHistoryQuestion(normalized)) return false;
         return !MODEL_IN_SCOPE_TOPIC.matcher(normalized).find();
     }
 

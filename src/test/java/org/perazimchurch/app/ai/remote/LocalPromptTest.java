@@ -1,6 +1,7 @@
 package org.perazimchurch.app.ai.remote;
 
 import org.junit.Test;
+import org.perazimchurch.app.ai.guide.GuideTestSupport;
 import org.perazimchurch.app.ai.local.LocalPrompt;
 import static org.junit.Assert.*;
 
@@ -18,12 +19,14 @@ public class LocalPromptTest {
         assertEquals(1, prompt.split("<\\|im_start\\|>system", -1).length - 1);
     }
 
-    @Test public void theologicalPromptUsesEtos() {
-        String prompt = LocalPrompt.build("How should I understand this passage?",
-                new ConversationHistory().snapshot());
-        assertTrue(prompt.contains("ETOS"));
-        assertTrue(prompt.contains("historical and literary context"));
-        assertTrue(prompt.contains("historical Christian interpretation only when supported"));
+    @Test public void theologicalPromptUsesTheBundledMarkdownHermeneutics() throws Exception {
+        String question = "How should I understand this passage?";
+        String prompt = LocalPrompt.buildBounded(question,
+                new ConversationHistory().snapshot(), null, GuideTestSupport.promptBlock(question).text).prompt;
+        assertTrue(prompt.contains("BIBLICAL HERMENEUTICS (Markdown guide)"));
+        assertTrue(prompt.contains("Let Scripture govern"));
+        assertTrue(prompt.contains("genre"));
+        assertTrue(prompt.contains("explicit, necessary implication, reasonable inference or contested"));
     }
 
     @Test public void sourceHeaderPreservesTitleAuthorityAndExactCitationFields() {
@@ -38,6 +41,8 @@ public class LocalPromptTest {
         assertTrue(LocalPrompt.requiresStructuredBiblicalAnswer(
                 "Explain this Bible verse: For God so loved the world"));
         assertTrue(LocalPrompt.requiresStructuredBiblicalAnswer("Explain John 3:16"));
+        assertTrue(LocalPrompt.requiresStructuredBiblicalAnswer(
+                "A friend asked about holy spirit force. Give a careful comparison only where our sources support it."));
         assertFalse(LocalPrompt.requiresStructuredBiblicalAnswer(
                 "What does the lighthouse source say?"));
         assertFalse(LocalPrompt.requiresStructuredBiblicalAnswer(

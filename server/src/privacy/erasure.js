@@ -52,6 +52,10 @@ const ERASURE_POLICY = {
   'user_permissions.user_id': 'delete',
   'pilot_bootstrap.user_id': 'delete',
   'refresh_tokens.user_id': 'delete',
+  'community_reports.reporter_id': 'delete',
+  'user_blocks.blocker_id': 'delete',
+  'user_blocks.blocked_id': 'delete',
+  'user_post_hides.user_id': 'delete',
   // Anonymised: the record stays, the identifying fields are replaced.
   'membership_claims.user_id': 'anonymise',
   // Kept with a reason (append-only history, security, or another person's record).
@@ -78,6 +82,8 @@ const ERASURE_POLICY = {
   'retention_reviews.reviewed_by': 'keep: append-only retention record',
   'community_groups.created_by': 'keep: creator link to the anonymised account',
   'community_classes.created_by': 'keep: creator link to the anonymised account',
+  'group_audit_log.actor_id': 'keep: group change record, actor link to the anonymised account',
+  'community_reports.resolved_by': 'keep: moderator decision record',
   'user_permissions.granted_by': 'keep: records who granted another permission',
   'user_permissions.revoked_by': 'keep: records who revoked another permission',
   'ai_knowledge_conflict_groups.created_by': 'keep: governance record',

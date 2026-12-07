@@ -8,8 +8,8 @@
    "files": [
     {
      "path": "scripture/kjv-verse-counts.json",
-     "sha256": "a81e9e97e3dd5d142b7f6f54ac452c2812cfda16ff96c95732ebf25367794c60",
-     "bytes": 14984
+     "sha256": "d7c3373099c7a8cda0ecb2637102724cba5301736f009963689c473088192f44",
+     "bytes": 15073
     }
    ]
   },
@@ -17,6 +17,11 @@
    "part": "doctrine",
    "description": "Doctrine status register. Topic status only (APPROVED, UNDER_REVIEW, UNDECIDED, DRAFT_PENDING_LEVI). Fail-closed.",
    "files": [
+    {
+     "path": "doctrine/drafts.json",
+     "sha256": "0600dc0329a0d5166cf481cc2ea3cb9e62917b9c88c2509a30e4a03131eae5dc",
+     "bytes": 34939
+    },
     {
      "path": "doctrine/entries.json",
      "sha256": "488888dcb928b42c3f90f590277b1394dad6685dda5e5eb522c976e7d804360b",
@@ -51,8 +56,8 @@
    "files": [
     {
      "path": "sources/register.json",
-     "sha256": "1108bdd0dec6d9fb75b69934a2937b4540466dd84eff3894c67d58faf342f5b1",
-     "bytes": 13344
+     "sha256": "4a3f7b382e4639b26de8cd2822ccfb7050a1b576b40ec3116c7aafc1e7b1ec12",
+     "bytes": 13828
     }
    ]
   },

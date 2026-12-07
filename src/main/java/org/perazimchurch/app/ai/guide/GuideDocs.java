@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The bundled, locked operating files: Agents.md, Skills.md and the playbooks they name. */
+/** The bundled, locked operating files: Agents.md, Skills.md, the hermeneutics protocol and playbooks. */
 public final class GuideDocs {
 
     /** Reads a file by its path relative to the guide folder, for example "playbooks/crisis.md". */
@@ -30,15 +30,22 @@ public final class GuideDocs {
 
     private static final String CORE_BEGIN = "<!-- CORE:BEGIN -->";
     private static final String CORE_END = "<!-- CORE:END -->";
+    private static final String HERMENEUTICS_BEGIN = "<!-- QWEN_RUNTIME:BEGIN -->";
+    private static final String HERMENEUTICS_END = "<!-- QWEN_RUNTIME:END -->";
 
     private final String version;
     private final String core;
+    private final String hermeneutics;
+    private final String composition;
     private final List<SkillEntry> index;
     private final Map<String, String> playbooks;
 
-    private GuideDocs(String version, String core, List<SkillEntry> index, Map<String, String> playbooks) {
+    private GuideDocs(String version, String core, String hermeneutics, String composition, List<SkillEntry> index,
+                      Map<String, String> playbooks) {
         this.version = version;
         this.core = core;
+        this.hermeneutics = hermeneutics;
+        this.composition = composition;
         this.index = Collections.unmodifiableList(index);
         this.playbooks = Collections.unmodifiableMap(playbooks);
     }
@@ -46,6 +53,9 @@ public final class GuideDocs {
     public static GuideDocs load(Source source) throws IOException {
         String agents = source.read("Agents.md");
         String skills = source.read("Skills.md");
+        String hermeneutics = extractHermeneutics(source.read("BiblicalHermeneutics.md"));
+        String composition = source.read("ConversationComposition.md").trim();
+        if (composition.isEmpty()) throw new IllegalStateException("ConversationComposition.md is empty");
         List<SkillEntry> index = parseIndex(skills);
         Map<String, String> playbooks = new HashMap<>();
         for (SkillEntry entry : index) {
@@ -53,13 +63,19 @@ public final class GuideDocs {
                 playbooks.put(entry.playbook, source.read(entry.playbook));
             }
         }
-        return new GuideDocs(parseVersion(agents), extractCore(agents), index, playbooks);
+        return new GuideDocs(parseVersion(agents), extractCore(agents), hermeneutics, composition, index, playbooks);
     }
 
     public String version() { return version; }
 
     /** The compact rule block that is always sent to the model. */
     public String core() { return core; }
+
+    /** Compact runtime section of BiblicalHermeneutics.md, loaded with the other locked guide files. */
+    public String hermeneutics() { return hermeneutics; }
+
+    /** Locked instruction for the bounded greeting and supportive-text model route. */
+    public String composition() { return composition; }
 
     public List<SkillEntry> index() { return index; }
 
@@ -88,6 +104,17 @@ public final class GuideDocs {
         int end = agents.indexOf(CORE_END);
         if (begin < 0 || end < begin) throw new IllegalStateException("Agents.md is missing its CORE block");
         return agents.substring(begin + CORE_BEGIN.length(), end).trim();
+    }
+
+    static String extractHermeneutics(String markdown) {
+        int begin = markdown.indexOf(HERMENEUTICS_BEGIN);
+        int end = markdown.indexOf(HERMENEUTICS_END);
+        if (begin < 0 || end < begin) {
+            throw new IllegalStateException("BiblicalHermeneutics.md is missing its QWEN_RUNTIME block");
+        }
+        String block = markdown.substring(begin + HERMENEUTICS_BEGIN.length(), end).trim();
+        if (block.isEmpty()) throw new IllegalStateException("BiblicalHermeneutics.md has an empty QWEN_RUNTIME block");
+        return block;
     }
 
     /** Parses rows shaped like "| id | trigger, trigger | playbooks/x.md |". Header and separator rows are skipped. */

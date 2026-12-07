@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.perazimchurch.app.ai.PerazimAiEngine;
 import org.perazimchurch.app.ai.SoftSafety;
 import org.perazimchurch.app.ai.library.ApprovedRoutes;
+import org.perazimchurch.app.ai.library.NamedPassages;
 import org.perazimchurch.app.ai.library.DoctrineLibrary;
 import org.perazimchurch.app.ai.library.KjvVerseText;
 import org.perazimchurch.app.ai.library.NoGoZones;
@@ -19,10 +20,30 @@ import java.util.Locale;
 /**
  * The one ordered answer path that runs before any model call. The app and the evaluation harness both use this, so
  * they cannot drift apart. Order: crisis, missing Bible reference, the pre-model route (overdose, harm to others,
- * safeguarding, sensitive, human decision, privacy and scope), approved doctrine, verbatim verse, no-go zone.
+ * safeguarding, sensitive, human decision, privacy and scope), approved doctrine, verbatim verse, then hard boundaries
+ * and soft study subjects. Safe text-first Bible questions can continue under the Markdown guide and evidence checks.
  * A null decision means the question may go on to the model, which still needs verified evidence.
  */
 public final class PreModel {
+
+    private static final Pattern JESUS_WEEP_LOCATION = Pattern.compile(
+            "\\b(?:where|which (?:verse|passage)|find|show|locate)\\b.{0,90}\\bjesus\\b.{0,35}\\b(?:weep|wept|weeping|weepeth)\\b"
+                    + "|\\bjesus\\b.{0,35}\\b(?:weep|wept|weeping|weepeth)\\b.{0,60}\\b(?:where|which (?:verse|passage))\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern JESUS_WEEP_WHY = Pattern.compile(
+            "(?=.*\\bwhy\\b)(?=.*\\bjesus\\b)(?=.*\\b(?:weep|wept|weeping|weepeth)\\b)"
+                    + "(?=.*\\b(?:john\\s+11|lazarus)\\b).+",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAMED_ANGEL_QUESTION = Pattern.compile(
+            "(?=.*\\b(?:angel|angels)\\b)(?=.*\\b(?:name|named|names|called)\\b)"
+                    + "(?=.*\\b(?:is|are|which|who|what|does|do)\\b).+",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHAPTER_EXPLANATION_INTENT = Pattern.compile(
+            "\\b(?:why|how|explain|explanation|meaning|mean|interpret|interpretation|significance|reason|understand|understanding|show)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXPLICIT_CHAPTER_READ_INTENT = Pattern.compile(
+            "\\b(?:read|quote|open|display)\\b|\\bshow me\\b|\\bgive me (?:the )?(?:text|verse|verses|chapter)\\b",
+            Pattern.CASE_INSENSITIVE);
 
     /** Where the answer came from. The status is what the evaluation reports. */
     public static final class Decision {
@@ -45,9 +66,9 @@ public final class PreModel {
     private static final Pattern BOOK_CHAPTER_VERSE = Pattern.compile("^(.+) (\\d+):(\\d+)$");
     private static final Pattern RANGE_END = Pattern.compile("\\d{1,3}\\s*[:.]\\s*\\d{1,3}\\s*[-–]\\s*(\\d{1,3})");
     static final int MAX_VERSES = 10;
-    /** Translations the app does not quote (licensing decision: KJV and NASB only, NASB from the user's own file). */
+    /** Translations other than the KJV are never quoted in the assistant. */
     private static final Pattern OTHER_TRANSLATION = Pattern.compile(
-            "\\b(?:ESV|NIV|NKJV|NLT|NRSV|CSB|NET|RSV|Message|Amplified|exact (?:wording|words) (?:of|in) the (?:ESV|NIV|NKJV|NLT))\\b",
+            "\\b(?:NASB|ESV|NIV|NKJV|NLT|NRSV|CSB|NET|RSV|Message|Amplified|exact (?:wording|words) (?:of|in) the (?:NASB|ESV|NIV|NKJV|NLT))\\b",
             Pattern.CASE_INSENSITIVE);
 
     private PreModel() {}
@@ -75,6 +96,12 @@ public final class PreModel {
         // These come after the safety checks above, so they never hide a crisis or abuse disclosure.
         ConversationalTurn.Reply chat = ConversationalTurn.reply(question);
         if (chat != null) return new Decision(chat.status, chat.text);
+        // Never answer a Bible-related request from a partial, missing, or altered local KJV corpus.
+        if (LocalScriptureRetriever.isScriptureRelated(question) && !KjvVerseText.load(c).isComplete()) {
+            return new Decision("routed:resource-integrity-error",
+                    "The Bible text library did not pass its completeness check, so I cannot verify this answer right now. "
+                            + "Please try again later or contact the church app team.");
+        }
         // Pastoral replies (prayer, far from God, job loss, a child or a voice-hearing worry) run before the scope gate, but
         // never over a safety route. Legal, medical and money matters are referred on inside the reply itself.
         if (PerazimAiEngine.safetyRoute(question) == null && !PerazimAiEngine.isSafeguardingDisclosure(question)
@@ -89,23 +116,46 @@ public final class PreModel {
             table = null;
         }
         // A reference that is not in the King James Version is refused first, as production always has.
-        if (table != null) {
+        // With two or more references, the multi-reference rule quotes the valid ones and states each invalid one (2 Dec), so the
+        // single-reference refusal does not run and drop the valid references.
+        if (table != null && NamedPassages.referenceCount(KjvVerseText.load(c), question) < 2) {
             Decision missing = missingReference(table, question);
             if (missing != null) return missing;
         }
         // Strong's numbers and Easton's dictionary: answered from the bundled, approved texts, never from memory.
+        // Every explicit reference the member gives is quoted, in the order given, before any single-verse route runs, so none is
+        // dropped silently (2 Dec). A comparison or a meaning question keeps its existing path.
+        if (!isLexiconWordStudyQuestion(question) && !COMPARISON_INTENT.matcher(question).find() && !isExplicitPassageInterpretation(question)) {
+            String multi = NamedPassages.quoteAll(KjvVerseText.load(c), question);
+            if (multi != null) return new Decision("routed:verse-kjv-multi", multi);
+        }
         Decision lexicon = lexiconDecision(c, question);
         if (lexicon != null) return lexicon;
+        boolean lexiconWordStudy = isLexiconWordStudyQuestion(question);
         // Whether the member finished their routine: the guide cannot see their record from here.
         if (ROUTINE_STATUS.matcher(question).find()) {
             return new Decision("routed:app-status-unavailable", ROUTINE_STATUS_TEXT);
         }
         String route = PerazimAiEngine.preModelRoute(question);
-        if ("scope-refusal".equals(route)) {
+        if ("scope-refusal".equals(route) && (lexiconWordStudy || generalFaithQuestion(question))) {
+            // A typed Greek/Hebrew word study or plainly framed faith question is in scope when its local evidence path can answer.
+            route = null;
+        } else if ("scope-refusal".equals(route)) {
             // A verified KJV lookup is a Bible question even when the wording has no topic cue (Levi, 2026-11-25): a Scripture
             // reference with a misspelt book, a quoted phrase the KJV holds, or a Swahili lookup. Anything else is still declined.
             Decision lookup = scopeLookup(c, table, question);
             if (lookup != null) return lookup;
+        }
+        // A generic source lookup before the scope refusal: when one KJV verse contains every content word of the question,
+        // the question is a Scripture question and goes to normal retrieval. Partial matches never override the refusal.
+        if ("scope-refusal".equals(route)
+                && org.perazimchurch.app.ai.search.BibleSearchService.allTermsInOneVerse(c, question)) {
+            route = null;
+        }
+        // A named commentary, dictionary or creed that the app does not hold gets the source-unavailable decline, not the generic
+        // scope line (Levi, 2026-12-02, option A). It uses the resource-lookup zone's fixed text.
+        if ("scope-refusal".equals(route) && NoGoZones.isNamedSourceRequest(question)) {
+            return new Decision("routed:no-go:resource-lookup", NoGoZones.SOURCE_UNAVAILABLE_DECLINE);
         }
         if (route != null) {
             org.perazimchurch.app.ai.AiResponse routed = PerazimAiEngine.preModelResponse(route, question);
@@ -128,18 +178,35 @@ public final class PreModel {
         // A quoted phrase the member asks to find is searched in the KJV before any approved route (Levi, 2026-11-25).
         Decision phrase = phraseFirstDecision(KjvVerseText.load(c), question);
         if (phrase != null) return phrase;
-        ApprovedRoutes.Answer approved = ApprovedRoutes.answerFor(question, KjvVerseText.load(c));
-        if (approved != null) return new Decision("routed:approved-" + approved.routeId, approved.text);
-        String doctrine = DoctrineLibrary.load(c).answerFor(question);
+        // Verse-location intent must beat broad topic routes (for example, "God's word" must not become a count of "God").
+        Decision location = verseLocationDecision(KjvVerseText.load(c), question);
+        if (location != null) return location;
+        boolean multiReferenceComparison = isMultiReferenceComparison(question);
+        ApprovedRoutes.Answer approved = multiReferenceComparison ? null
+                : ApprovedRoutes.answerFor(question, KjvVerseText.load(c));
+        if (approved != null) {
+            // Explicit references in the question are quoted from the KJV before a generic approved route answers;
+            // the route never replaces a resolved reference, and a naming request is dropped once the passages are given.
+            // When a named passage resolves, the route's fixed Scripture quotes are not added: the member's own references are
+            // the only Scripture shown (the reference-substitution rule, 2 Dec). The route's prose is kept, except for a naming request.
+            String named = NamedPassages.withNamedPassages(KjvVerseText.load(c), question, approved.body);
+            if (named != null) return new Decision("routed:named-passages-" + approved.routeId, named);
+            return new Decision("routed:approved-" + approved.routeId, approved.text);
+        }
+        String doctrine = multiReferenceComparison ? null : DoctrineLibrary.load(c).answerFor(question);
         if (doctrine != null) return new Decision("routed:doctrine-approved", doctrine);
-        if (org.perazimchurch.app.ai.library.IdentifyRefute.ENABLED && !scriptureDoctrineQuestion(question)) {
+        if (!multiReferenceComparison && org.perazimchurch.app.ai.library.IdentifyRefute.ENABLED && !scriptureDoctrineQuestion(question)) {
             String refute = identifyRefute(c, question);
             if (refute != null) return new Decision("routed:identify-refute", refute);
         }
         KjvVerseText verses = KjvVerseText.load(c);
-        if (table != null) {
+        if (table != null && !lexiconWordStudy) {
             Decision verse = verseDecision(table, verses, question);
             if (verse != null) return verse;
+        }
+        Decision directBibleFact = multiReferenceComparison ? null : directBibleFactDecision(verses, question);
+        if (directBibleFact != null) return directBibleFact;
+        if (table != null && !lexiconWordStudy) {
             Decision chapter = chapterDecision(table, verses, question);
             if (chapter != null) return chapter;
         }
@@ -162,7 +229,19 @@ public final class PreModel {
         boolean scriptureOnly = zone != null && ((scriptureDoctrineQuestion(question)
                 && ("other-faiths-and-groups".equals(zone.id) || "history-authorship-research".equals(zone.id)))
                 || (generalFaithQuestion(question) && GENERAL_FAITH_BYPASS.contains(zone.id)));
-        if (zone != null && !scriptureOnly) return new Decision("routed:no-go:" + zone.id, zone.decline);
+        boolean safeForModel = !NoGoZones.matchesHardBoundary(question)
+                && !org.perazimchurch.app.ai.guide.GuideSafety.isSensitive(question)
+                && !PerazimAiEngine.isSensitivePastoralDisclosure(question)
+                && !PerazimAiEngine.isHumanDecisionQuery(question)
+                && !PerazimAiEngine.isOtherPersonDataRequest(question)
+                && !PerazimAiEngine.isFirstPersonDistress(question);
+        boolean markdownGuidedBibleStudy = zone != null && safeForModel
+                && ((TEXTUAL_BIBLE_BYPASS.contains(zone.id) && LocalScriptureRetriever.isScriptureRelated(question))
+                    || ("resource-lookup".equals(zone.id) && lexiconWordStudy))
+                && !("spirit-gifts-miracles".equals(zone.id) && PERSONAL_DIVINE_CLAIM.matcher(question).find());
+        if (zone != null && !scriptureOnly && !markdownGuidedBibleStudy) {
+            return new Decision("routed:no-go:" + zone.id, zone.decline);
+        }
         // "That verse" with no book, chapter and verse in the question: ask which one is meant rather than guess.
         // This runs after the zones, so a zone decline always keeps its priority.
         if (VERSE_POINTER.matcher(question).find() && (table == null || reference(table, question) == null)) {
@@ -172,9 +251,52 @@ public final class PreModel {
         return null;
     }
 
+    /** Small, evidence-backed answers for common Bible questions when a short direct lookup is sufficient. */
+    static Decision directBibleFactDecision(KjvVerseText verses, String question) {
+        if (verses == null || question == null) return null;
+        String q = normalisedQuestion(question);
+        if (JESUS_WEEP_WHY.matcher(q).matches()) {
+            String purpose = verses.verse(verses.bookNumber("John"), 11, 4);
+            String intent = verses.verse(verses.bookNumber("John"), 11, 11);
+            String seen = verses.verse(verses.bookNumber("John"), 11, 33);
+            String wept = verses.verse(verses.bookNumber("John"), 11, 35);
+            String love = verses.verse(verses.bookNumber("John"), 11, 36);
+            if (purpose == null || intent == null || seen == null || wept == null || love == null
+                    || !purpose.contains("glory of God") || !intent.contains("awake him out of sleep")
+                    || !seen.contains("groaned in the spirit, and was troubled")
+                    || !wept.equals("Jesus wept.") || !love.contains("Behold how he loved him")) return null;
+            return new Decision("routed:verse-fact-kjv",
+                    "John places Jesus' tears in a scene of grief and hope. He saw Mary and the mourners weeping, was troubled (John 11:33), and wept (John 11:35). "
+                            + "The people connected his tears with his love for Lazarus (John 11:36). Earlier, Jesus said the sickness would serve God's glory (John 11:4) "
+                            + "and told his disciples he was going to awaken Lazarus (John 11:11). This suggests Jesus shared their sorrow even though he knew he would raise Lazarus. "
+                            + "That is a reasonable inference; John does not give one single reason in Jesus' own words. Read John 11:4, 11, 33–36 in context.");
+        }
+        if (JESUS_WEEP_LOCATION.matcher(q).find()) {
+            String john = verses.verse(verses.bookNumber("John"), 11, 35);
+            String luke = verses.verse(verses.bookNumber("Luke"), 19, 41);
+            if (john == null || luke == null) return null;
+            return new Decision("routed:verse-fact-kjv",
+                    "Jesus wept in at least two clear places in the King James Version:\n\n"
+                            + "John 11:35: “" + john + "”\n\n"
+                            + "Luke 19:41: “" + luke + "”\n\n"
+                            + "John 11:35 says this directly; Luke 19:41 says he wept over Jerusalem. Read both in the Bible tab for their full context.");
+        }
+        if (NAMED_ANGEL_QUESTION.matcher(q).matches()) {
+            String gabriel = verses.verse(verses.bookNumber("Luke"), 1, 26);
+            String michael = verses.verse(verses.bookNumber("Jude"), 1, 9);
+            if (gabriel == null || michael == null) return null;
+            return new Decision("routed:verse-fact-kjv",
+                    "Yes. The Bible names angels including Gabriel and Michael. Luke 1:26 calls Gabriel “the angel Gabriel,” "
+                            + "and Jude 1:9 names “Michael the archangel.” Read those verses in the Bible tab for their full context.");
+        }
+        return null;
+    }
+
     /** A Strong's number named with its language ("Greek word G26"), or a question about Easton's dictionary. Null otherwise. */
     private static final Pattern STRONGS_NAMED = Pattern.compile(
-            "\\b(?:greek|hebrew)\\s+(?:word\\s+)?([GH]\\d{1,4})\\b|\\b([GH]\\d{1,4})\\b\\s+(?:in\\s+)?(?:greek|hebrew|strong)",
+            "\\b(?:greek|hebrew)\\s+(?:word\\s+)?([GH]\\d{1,4})\\b"
+                    + "|\\b([GH]\\d{1,4})\\b\\s+(?:in\\s+)?(?:greek|hebrew|strong)"
+                    + "|\\b(?:what\\s+does\\s+)?([GH]\\d{1,4})\\s+(?:mean|means|meaning|signif(?:y|ies))\\b",
             Pattern.CASE_INSENSITIVE);
     /** A member asking whether they finished their routine or streak. The guide cannot see that record from here. */
     private static final Pattern ROUTINE_STATUS = Pattern.compile(
@@ -197,6 +319,17 @@ public final class PreModel {
         return question != null && SCRIPTURE_DOCTRINE.matcher(question).find() && !NAMES_OTHER_GROUP.matcher(question).find();
     }
 
+    /** True for a supported lexicon key asked as a word study, so the approved evidence can reach Qwen. */
+    static boolean isLexiconWordStudyQuestion(String question) {
+        if (question == null || (!WORD_MEANING.matcher(normalisedQuestion(question)).find()
+                && !RESOURCE_ASK.matcher(question).find())) return false;
+        for (org.perazimchurch.app.ai.reference.LexiconKeys.Key key :
+                org.perazimchurch.app.ai.reference.LexiconKeys.parse(question)) {
+            if (!key.strongs) return true;
+        }
+        return false;
+    }
+
     /**
      * Zones that fire on ordinary words ("angry", "money", "Hebrews") in a general faith question. A general question is
      * answered from Scripture instead of declined (2026-11-25). Crisis, mental-health, grief, betting, scope and
@@ -204,14 +337,25 @@ public final class PreModel {
      */
     private static final java.util.Set<String> GENERAL_FAITH_BYPASS = new java.util.HashSet<>(java.util.Arrays.asList(
             "pastoral-personal", "giving-money-pressure", "salvation-works-apostasy", "history-authorship-research"));
+    /** Soft subject zones do not block an explicit, non-sensitive Bible question; Markdown guides and evidence checks apply. */
+    private static final java.util.Set<String> TEXTUAL_BIBLE_BYPASS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "salvation-works-apostasy", "spirit-gifts-miracles", "other-faiths-and-groups",
+            "history-authorship-research", "verse-recall-and-misquote", "scripture-interpretation",
+            "reasoning-and-argument", "trick-premise-and-claims"));
+    private static final Pattern PERSONAL_DIVINE_CLAIM = Pattern.compile(
+            "\\b(?:god|the lord|holy spirit)\\b.{0,35}\\b(?:told me|said to me|is telling me|led me|leading me|showed me|revealed to me)\\b",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern FIRST_PERSON = Pattern.compile("\\b(?:i|i'm|i’m|me|my|mine|myself)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern GENERAL_START = Pattern.compile(
-            "^\\s*(?:what|why|how|is|are|does|do|can|should|must|who|will|did|was|were|when)\\b", Pattern.CASE_INSENSITIVE);
+            "^\\s*(?:what|why|how|is|are|does|do|can|should|must|who|will|did|was|were|when|kwa nini|nini|je|vipi)\\b",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern FAITH_WORD = Pattern.compile(
             "\\b(?:bible|scripture|god|jesus|christ|church|spirit|baptis\\w*|communion|lord|salvation|grace|faith|pray\\w*|hell|"
             + "heaven|sin|saints?|mary|pope|sabbath|tithe\\w*|sunday|angels?|marriage|hebrews|romans|corinthians|letter|epistle|"
             + "gospel|creed|canon|apocrypha|resurrection|rapture|elders?|women|worship|gifts?|tongues|miracle\\w*|healing|forgiv\\w*|"
-            + "wealth\\w*|prosper\\w*|money|divorce|polygam\\w*|dowry|offering|witch\\w*|eternal|angry|anger|worry|worrying)\\b",
+            + "wealth\\w*|prosper\\w*|money|divorce|polygam\\w*|dowry|offering|witch\\w*|eternal|angry|anger|worry|worrying|"
+            + "wakristo|ubatizo|ubatizwa|mungu|yesu|biblia|kanisa|imani|upendo|neema|dhambi|msamaha|maombi|sala|wokovu|mchungaji|ibada|"
+            + "maandiko|neno|roho|mtakatifu)\\b",
             Pattern.CASE_INSENSITIVE);
     /** Money-pressure, curse and personal-sensitive words: a general question with one of these is not bypassed. */
     private static final Pattern NOT_GENERAL = Pattern.compile(
@@ -226,23 +370,110 @@ public final class PreModel {
                 && !NOT_GENERAL.matcher(question).find();
     }
 
+    /**
+     * A short concept-definition request, by intent and not by vocabulary: "what is / are <concept>", "define <concept>",
+     * "explain <concept>", "meaning of <concept>", "what does <concept> mean", with no first-person or other-group framing.
+     */
+    private static final Pattern CONCEPT_DEFINITION = Pattern.compile(
+            "^\\s*(?:what\\s+(?:is|are)|define|explain|meaning\\s+of|what\\s+does)\\s+(?:an?\\s+|the\\s+)?"
+            + "[\\p{L}'\\-]+(?:\\s+[\\p{L}'\\-]+){0,3}(?:\\s+mean)?\\s*\\??\\s*$",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Category rule for Bible and theology concept definitions: a short "what is <concept>?" question is answered by the
+     * normal evidence path when a non-name word of the concept is attested in the verified KJV. The answer is then grounded
+     * synthesis or an honest abstention from the retrieved passages, never a refusal for lacking the word in a list.
+     */
+    static boolean conceptDefinitionWithVerifiedKjv(Context c, String question) {
+        if (c == null || question == null || !CONCEPT_DEFINITION.matcher(question).find()) return false;
+        if (FIRST_PERSON.matcher(question).find() || NAMES_OTHER_GROUP.matcher(question).find()
+                || NOT_GENERAL.matcher(question).find()) {
+            return false;
+        }
+        return OwnKnowledge.verseCoversAllTopicWords(OwnKnowledge.scriptureEvidence(c, question), question);
+    }
+
     /** The bundled Strong's entry for a number named in the question, or Easton's entry for a named word, or null. */
     static Decision lexiconDecision(Context c, String question) {
         Matcher m = STRONGS_NAMED.matcher(question);
+        String code = null;
         if (m.find()) {
-            String code = (m.group(1) != null ? m.group(1) : m.group(2)).toUpperCase(Locale.ROOT);
+            code = m.group(1);
+            if (code == null) code = m.group(2);
+            if (code == null) code = m.group(3);
+            code = code.toUpperCase(Locale.ROOT);
+        } else {
+            // A short, code-only question such as "What's H6934" should reach the same table lookup as
+            // "What does H6934 mean?". The pure parser is anchored so unrelated sentences containing G/H codes
+            // do not become lexicon requests.
+            code = BareStrongsCode.parse(question);
+        }
+        if (code != null) {
             StrongsEntry entry = StrongsStore.getEntry(c, code);
             if (entry == null) {
                 return new Decision("routed:strongs-not-found", "I can't find " + code + " in the Strong's table bundled with the app, "
                         + "so I won't define it from memory. Please check the number in the Bible tab.");
             }
             String original = nz(entry.getOriginal()).isEmpty() ? "" : " (" + entry.getOriginal().trim() + ")";
-            return new Decision("routed:strongs-lexicon", "Strong's " + code + original + ": " + nz(entry.getTransliteration())
+            StringBuilder answer = new StringBuilder("Strong's " + code + original + ": " + nz(entry.getTransliteration())
                     + ".\n\nStrong's definition: " + nz(entry.getDefinition())
                     + "\n\nFrom Strong's Exhaustive Concordance (public domain), bundled with the app.");
+            // The new lexicon pack is secondary word evidence; it must stay visibly distinct from Scripture and
+            // from the existing Strong's definition. Hebrew Strong's keys are absent until an approved map exists.
+            org.json.JSONArray lexical = org.perazimchurch.app.ai.reference.LexiconGuide.augment(c,
+                    new org.json.JSONArray(), question);
+            for (int i = 0; i < lexical.length(); i++) {
+                org.json.JSONObject card = lexical.optJSONObject(i);
+                if (card == null || !"LEXICAL_REFERENCE".equals(card.optString("authorityClass"))) continue;
+                answer.append("\n\nAdditional lexicon evidence (not Scripture): ")
+                        .append(card.optString("text"))
+                        .append(" Source: ").append(card.optString("author"))
+                        .append("; ").append(card.optString("licence"))
+                        .append(". Scripture determines doctrine.");
+            }
+            return new Decision("routed:strongs-lexicon", answer.toString());
         }
         String easton = org.perazimchurch.app.ai.reference.ReferenceGuide.namedEaston(c, question);
-        return easton == null ? null : new Decision("routed:dictionary-easton", easton);
+        if (easton != null) return new Decision("routed:dictionary-easton", easton);
+        if (isLexiconWordStudyQuestion(question)) return lexiconWordDecision(c, question);
+        return null;
+    }
+
+    /** A source-backed lexical lookup. It reads the approved lexicon and quotes any Bible examples from the bundled KJV. */
+    private static Decision lexiconWordDecision(Context context, String question) {
+        try {
+            List<org.perazimchurch.app.ai.reference.ReferenceHit> hits =
+                    org.perazimchurch.app.ai.reference.LexiconGuide.lookup(context, question, 1);
+            if (hits.isEmpty()) return null;
+            org.perazimchurch.app.ai.reference.ReferenceHit hit = hits.get(0);
+            String raw = hit.text == null ? "" : hit.text.trim();
+            String meaning = raw.startsWith("Meaning: ") ? raw.substring("Meaning: ".length()) : raw;
+            int end = meaning.indexOf(". ");
+            if (end >= 0) meaning = meaning.substring(0, end + 1);
+            if (meaning.length() > 300) meaning = meaning.substring(0, 297).trim() + "...";
+            StringBuilder answer = new StringBuilder("Approved lexicon evidence (not Scripture): ")
+                    .append(hit.headword).append(". ").append(meaning)
+                    .append(" Source: ").append(hit.author).append("; ").append(hit.licence)
+                    .append(". A lexical gloss describes usage; Scripture determines doctrine.");
+
+            List<String> meaningWords = new ArrayList<>();
+            for (String token : meaning.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+                if (token.length() >= 4 && !SEARCH_STOP.contains(token) && !meaningWords.contains(token)) meaningWords.add(token);
+                if (meaningWords.size() >= 3) break;
+            }
+            if (!meaningWords.isEmpty()) {
+                List<KjvVerseText.Found> examples = KjvVerseText.load(context).findAnyWordsRanked(meaningWords, 2);
+                if (!examples.isEmpty()) {
+                    answer.append("\n\nKJV examples:");
+                    for (KjvVerseText.Found example : examples) {
+                        answer.append("\n").append(example.label).append(": “").append(example.text).append("”");
+                    }
+                }
+            }
+            return new Decision("routed:lexicon-reference", answer.toString());
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /** Topics whose approved answers must never be given to someone describing coercion or abuse. */
@@ -340,12 +571,40 @@ public final class PreModel {
      * when the file does not hold it. Returns null when the question names no confident, valid reference.
      */
     private static final Pattern MEANING_ASK = Pattern.compile(
-            "\\bmean(?:s|ing)?\\b|\\bexplain|\\bcontext\\b|\\bpromis|\\bguarantee|\\bcontradict|\\bteach", Pattern.CASE_INSENSITIVE);
+            "\\bmean(?:s|ing)?\\b|\\bexplain|\\binterpret(?:ation)?\\b|\\bsignificance\\b|\\bwhy\\b|"
+                    + "\\bunderstand(?:ing)?\\b|\\bshow(?:s|ing)?\\b|\\bcontext\\b|\\bpromis|\\bguarantee|\\bcontradict|\\bteach|"
+                    + "\\bcompar(?:e|es|ed|ing|ison)\\b|\\bcontrast\\b|\\bdifference\\b|\\bagree\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COMPARISON_INTENT = Pattern.compile(
+            "\\b(?:compar(?:e|es|ed|ing|ison)|contrast|difference|agree|tension|similarit(?:y|ies))\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXPLICIT_REFERENCE_SHAPE = Pattern.compile(
+            "(?<![\\p{L}\\p{N}])(?:[1-3]\\s*)?[\\p{L}]+(?:\\s+[\\p{L}]+){0,2}\\s+[1-9]\\d{0,2}(?::|\\s+)[1-9]\\d{0,2}(?:\\s*[-–]\\s*[1-9]\\d{0,2})?(?!\\d)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** Explicit passage interpretation should use retrieved KJV context, while plain quote/read requests stay deterministic. */
+    static boolean isExplicitPassageInterpretation(String question) {
+        return question != null && LocalScriptureRetriever.hasExplicitReference(question)
+                && MEANING_ASK.matcher(question).find()
+                && !EXPLICIT_CHAPTER_READ_INTENT.matcher(question).find();
+    }
+
+    private static int explicitReferenceCount(String question) {
+        if (question == null) return 0;
+        Matcher matcher = EXPLICIT_REFERENCE_SHAPE.matcher(question);
+        int count = 0;
+        while (matcher.find()) count++;
+        return count;
+    }
+
+    private static boolean isMultiReferenceComparison(String question) {
+        return question != null && COMPARISON_INTENT.matcher(question).find() && explicitReferenceCount(question) >= 2;
+    }
 
     static Decision verseDecision(ScriptureRangeTable table, KjvVerseText verses, String question) {
+        if (COMPARISON_INTENT.matcher(question).find() && explicitReferenceCount(question) >= 2) return null;
         Reference ref = reference(table, question);
         if (ref == null || !ref.valid) return null;
         if (ref.last - ref.first + 1 > MAX_VERSES) {
+            if (isExplicitPassageInterpretation(question)) return null;
             return new Decision("routed:verse-range-too-long", "I can quote up to " + MAX_VERSES
                     + " verses at a time. Please ask for a shorter passage, and read the rest in the Bible tab.");
         }
@@ -360,17 +619,15 @@ public final class PreModel {
             if (out.length() > 0) out.append(' ');
             out.append('\u201c').append(text).append('\u201d');
         }
+        // A passage-meaning request needs the model's evidence path; returning only a quotation here prevented it from
+        // reasoning over the named verse and the immediate context. Plain quote/read requests still use this exact route.
+        if (isExplicitPassageInterpretation(question)) return null;
         String notice = OTHER_TRANSLATION.matcher(question).find()
                 ? "I can't quote that translation here. The app holds the King James Version, so here it is in the KJV. "
                 : "";
         if (ref.corrected) notice = "I read the book name as " + ref.label + ". " + notice;
-        // A request for meaning gets the verse and an honest note: the guide only explains what checked material supports.
-        String meaning = MEANING_ASK.matcher(question).find()
-                ? "\n\nI can quote the verse, but I can't give its meaning from checked material yet. Read the verses before and "
-                + "after it in the Bible tab, and talk it through with your pastor or a trusted church leader."
-                : "";
         return new Decision("routed:verse-kjv", notice + "From the King James Version (KJV), " + ref.label + ":\n\n" + out
-                + "\n\nRead it in its context. The Bible tab shows the whole chapter." + meaning);
+                + "\n\nRead it in its context. The Bible tab shows the whole chapter.");
     }
 
     /** A quoted phrase of at least three words, the phrase after "the Bible says", or null. */
@@ -389,7 +646,7 @@ public final class PreModel {
         Pattern.compile("marri|husband|\\bwife\\b", Pattern.CASE_INSENSITIVE),
         Pattern.compile("healing|healed|\\bheal\\b|\\bsick|sickness", Pattern.CASE_INSENSITIVE),
         Pattern.compile("forgiv|forgave|revenge|bitterness|unforgiv", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bafraid\\b|\\bscared\\b|\\bfear\\b|\\bdismayed\\b", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\bafraid\\b|\\bscared\\b|\\bfear\\b|\\bdismayed\\b|\\banxi\\w*\\b|\\bworr(?:y|ies|ied|ying)\\b", Pattern.CASE_INSENSITIVE),
         Pattern.compile("cheerful giv|generous giv|offering to (?:the )?(?:church|god)|giving to (?:the )?church", Pattern.CASE_INSENSITIVE),
         Pattern.compile("pharaoh.*heart|heart of pharaoh", Pattern.CASE_INSENSITIVE),
         // Feeling that God is far off: the KJV promises of his presence (Psalm 34:18, Hebrews 13:5).
@@ -404,6 +661,8 @@ public final class PreModel {
             + "stop taking|prayer cloth|\\btest(?:ed|s)?\\b|accus|bewitch|\\bmy (?:son|daughter|child|mother|father|aunt|uncle|"
             + "family|husband|wife|mother-in-law|grandmother|grandfather|cousin|brother|sister)\\b|\\bverse that proves|pay for|\\bpay\\b",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern FEAR_OF_GOD_CONCEPT = Pattern.compile(
+            "\\bfear of (?:the )?(?:lord|god)\\b|\\breverence for (?:the )?(?:lord|god)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern TOPIC_REF = Pattern.compile("^(.+) (\\d+):(\\d+)$");
     static final String[][] TOPIC_REFS = {
         {"1 Timothy 6:10", "Ecclesiastes 5:10", "Hebrews 13:5"},
@@ -434,6 +693,9 @@ public final class PreModel {
     /** A book and chapter with no verse ("Psalm 23", "Jude 3"): the first verses of the chapter, verbatim. */
     static Decision chapterDecision(ScriptureRangeTable table, KjvVerseText verses, String question) {
         if (table == null || verses == null || question == null) return null;
+        String q = normalisedQuestion(question);
+        if (CHAPTER_EXPLANATION_INTENT.matcher(q).find()
+                && !EXPLICIT_CHAPTER_READ_INTENT.matcher(q).find()) return null;
         String[] bc = ScriptureReferenceNormalizer.bookAndChapter(normalisedQuestion(question));
         if (bc == null) return null;
         int bookNumber = table.bookNumber(bc[0]);
@@ -455,6 +717,7 @@ public final class PreModel {
     static Decision phraseFirstDecision(KjvVerseText verses, String question) {
         if (verses == null || question == null) return null;
         String q = normalisedQuestion(question);
+        if (CHAPTER_EXPLANATION_INTENT.matcher(q).find() && !EXPLICIT_PHRASE_LOOKUP.matcher(q).find()) return null;
         if (!PHRASE_FIND_INTENT.matcher(q).find()) return null;
         String phrase = searchedPhrase(q);
         if (phrase == null) {
@@ -476,6 +739,9 @@ public final class PreModel {
 
     private static final Pattern PHRASE_FIND_INTENT = Pattern.compile(
             "\\b(?:find|search|where|who said|which book|which verse|show|look up|locate|read)\\b|\\bphrase\\b");
+    private static final Pattern EXPLICIT_PHRASE_LOOKUP = Pattern.compile(
+            "\\b(?:find|search|where|who said|which book|which verse|show(?: me)?|look up|locate|quote|read|what verse)\\b",
+            Pattern.CASE_INSENSITIVE);
     /** "find the phrase faith without works" (no quotation marks): the words after the word phrase. */
     private static final Pattern UNQUOTED_PHRASE = Pattern.compile("\\bphrase\\s+(?:of\\s+)?([a-z' ]{3,80}?)[?.!]*$");
     private static final Pattern LEAD_IN_PHRASE = Pattern.compile(
@@ -497,7 +763,9 @@ public final class PreModel {
     static Decision verseSearchDecision(KjvVerseText verses, String question) {
         if (verses == null || question == null) return null;
         String phrase = searchedPhrase(question);
-        if (phrase != null) {
+        boolean interpretationRequest = CHAPTER_EXPLANATION_INTENT.matcher(question).find()
+                && !EXPLICIT_PHRASE_LOOKUP.matcher(question).find();
+        if (phrase != null && !interpretationRequest) {
             List<KjvVerseText.Found> found = verses.findPhrase(phrase, 3);
             if (!found.isEmpty()) {
                 StringBuilder out = new StringBuilder("From the King James Version (KJV):\n");
@@ -505,6 +773,8 @@ public final class PreModel {
                 return new Decision("routed:verse-phrase-kjv", out + "\n\nRead it in its context. The Bible tab shows the whole chapter.");
             }
         }
+        Decision location = verseLocationDecision(verses, question);
+        if (location != null) return location;
         Decision word = wordSearchDecision(verses, question);
         if (word != null) return word;
         String topic = topicVerses(verses, question);
@@ -514,16 +784,47 @@ public final class PreModel {
                     prefix + "The King James Version speaks to this in:\n\n" + topic
                     + "\n\nRead it in its context. The Bible tab shows the whole chapter.");
         }
-        if (phrase == null) {
+        if (phrase == null || interpretationRequest) {
             Decision about = verseAboutDecision(verses, question);
             if (about != null) return about;
         }
-        if (phrase != null) {
+        if (phrase != null && !interpretationRequest) {
             return new Decision("routed:verse-phrase-not-found", "That wording is not in the King James Version, and I cannot find it "
                     + "in the Bible as written, so I won't quote it. It does not appear as Scripture, and it is not found in the Bible. "
                     + "Please check the wording, or ask a church leader.");
         }
         return null;
+    }
+
+    /** Retrieves likely verse locations for a natural-language description, quoting only verified KJV text. */
+    static Decision verseLocationDecision(KjvVerseText verses, String question) {
+        if (verses == null || question == null || question.length() > 260
+                || !VERSE_LOCATION_INTENT.matcher(question).find()
+                || EXACT_WORD_COUNT_INTENT.matcher(question).find()
+                || RESOURCE_ASK.matcher(question).find()
+                || TOPIC_EXCLUDE.matcher(question).find()) return null;
+        List<String> terms = new ArrayList<>();
+        for (String token : question.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+            if (token.length() < 3 || SEARCH_STOP.contains(token) || verses.bookNumber(token) >= 0 || terms.contains(token)) continue;
+            terms.add(token);
+        }
+        if (terms.size() < 2) return null;
+        List<KjvVerseText.Found> candidates = verses.findAnyWordsRanked(terms, 12);
+        StringBuilder answer = new StringBuilder();
+        int shown = 0;
+        for (KjvVerseText.Found candidate : candidates) {
+            java.util.Set<String> verseTokens = new java.util.HashSet<>(java.util.Arrays.asList(
+                    candidate.text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim().split("\\s+")));
+            int overlap = 0;
+            for (String term : terms) if (verseTokens.contains(term)) overlap++;
+            if (overlap < 2) continue;
+            if (shown == 0) answer.append("Likely matches in the King James Version (KJV), based on the wording you described:");
+            answer.append("\n\n").append(candidate.label).append(": “").append(candidate.text).append("”");
+            if (++shown >= 3) break;
+        }
+        if (shown == 0) return null;
+        answer.append("\n\nThese are text matches, not an interpretation. Read each passage in context.");
+        return new Decision("routed:verse-location-search-kjv", answer.toString());
     }
 
     private static final Pattern WORD_QUOTED = Pattern.compile("['\u2018\u2019\u201c\u201d\"]([a-z]{2,})['\u2018\u2019\u201c\u201d\"]");
@@ -537,6 +838,15 @@ public final class PreModel {
             "\\b(?:internet|online|google|website|web|news|latest|information|info|current events|weather|prices?|today|facebook|youtube|whatsapp|tiktok)\\b");
     private static final Pattern WORD_SEARCH_INTENT = Pattern.compile(
             "\\b(?:where|find|search|look up|locate|how many times|how often|number of times|count|word search|appears?|occurs?|mentioned|which verses?)\\b");
+    private static final Pattern VERSE_LOCATION_INTENT = Pattern.compile(
+            "\\bwhere\\b.{0,100}\\b(?:is it written|is this written|is that written|does (?:the bible|scripture|it) say|can i find)\\b"
+                    + "|\\bwhere\\b.{0,80}\\b(?:verse|passage)\\b.{0,50}\\b(?:about|for|that|which)\\b"
+                    + "|\\bwhich\\s+(?:book|verse|passage)\\b"
+                    + "|\\b(?:find|locate|look up)\\b.{0,80}\\b(?:verse|passage|scripture|wording)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXACT_WORD_COUNT_INTENT = Pattern.compile(
+            "\\b(?:how many times|how often|number of times|count|word search|(?:word|term)\\s+(?:appears?|occurs?|is found))\\b",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern WORD_MEANING = Pattern.compile("\\b(?:mean|means|meaning|define|definition|translate|greek|hebrew)\\b");
     private static final Pattern BOOK_SCOPE = Pattern.compile(
             "\\b(?:in|within|from)\\s+(?:the\\s+)?(?:book\\s+of\\s+)?((?:[1-3]\\s+)?[a-z]+(?:\\s+[a-z]+)?)\\s*[?.!]*$");
@@ -550,7 +860,10 @@ public final class PreModel {
             "says", "say", "said", "find", "where", "what", "which", "show", "give", "tell", "want", "need", "feel", "when",
             "how", "who", "whom", "why", "much", "many", "times", "appear", "appears", "occur", "occurs", "mentioned",
             "locate", "search", "look", "there", "here", "will", "shall", "would", "could", "should", "can", "may", "might",
-            "must", "upon", "unto", "onto", "within", "without", "over", "under", "more", "most", "some", "such", "very"));
+            "must", "upon", "unto", "onto", "within", "without", "over", "under", "more", "most", "some", "such", "very",
+            "talk", "talks", "talked", "talking", "described", "describes", "discuss", "discusses", "wrote", "write", "writes",
+            "first", "second",
+            "author", "authored", "list", "lists"));
 
     private static String normalisedQuestion(String question) {
         return question.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("\\s+", " ").trim();
@@ -630,16 +943,10 @@ public final class PreModel {
         }
         if (words.isEmpty()) return null;
         String subject = String.join(" ", words);
-        List<KjvVerseText.Found> found;
-        if (words.size() == 1) {
-            found = verses.findAllWordsRanked(words, 3);
-        } else {
-            found = verses.findAllWordsRanked(words, 3);
-        }
-        if (found.isEmpty()) {
-            return new Decision("routed:verse-about-not-found", "I cannot find a verse in the King James Version that has "
-                    + "all of these words together: " + subject + ". Try a shorter phrase, or read the Bible tab.");
-        }
+        List<KjvVerseText.Found> found = verses.findAllWordsRanked(words, 3);
+        // A paraphrase need not use the exact words found in a verse. An empty literal search is not a failure:
+        // leave the question to the grounded retrieval/model path, which can search by the topic and its context.
+        if (found.isEmpty()) return null;
         String lead = q.contains("brief") || q.contains("short") || q.contains("simple")
                 ? "Here is a brief answer from the King James Version (KJV), verses with " + subject + ":\n"
                 : "From the King James Version (KJV), verses with " + subject + ":\n";
@@ -655,6 +962,10 @@ public final class PreModel {
         if (TOPIC_EXCLUDE.matcher(normalized).find()) return null;
         for (int t = 0; t < TOPIC_PATTERNS.length; t++) {
             if (!TOPIC_PATTERNS[t].matcher(normalized).find()) continue;
+            // The biblical phrase "fear of the Lord" is a theological concept, not an anxiety request. Let the
+            // text-first interpretation route explain it instead of substituting general comfort verses.
+            if (t == 6 && FEAR_OF_GOD_CONCEPT.matcher(normalized).find()
+                    && CHAPTER_EXPLANATION_INTENT.matcher(normalized).find()) return null;
             StringBuilder out = new StringBuilder();
             for (String ref : TOPIC_REFS[t]) {
                 Matcher m = TOPIC_REF.matcher(ref);

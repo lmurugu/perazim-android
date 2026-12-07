@@ -44,6 +44,11 @@ android {
             keepDebugSymbols += ['**/*.so']
         }
     }
+    // v58 decision A: Matthew Henry and Wesley commentaries stay out of the APK (optional download, pending clearance).
+    // The source file stays in the tree, so unit tests that read it still run.
+    aaptOptions {
+        ignoreAssetsPattern '!reference-commentaries.db.gz'
+    }
     buildFeatures {
         buildConfig true
     }
@@ -62,7 +67,7 @@ android {
         minSdk 24
         targetSdk 36
         versionCode 5
-        versionName "2.2.1"
+        versionName "2.2.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
@@ -76,10 +81,10 @@ android {
         buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         buildConfigField "String", "API_BASE_URL", "\"\""
     }
-    // Validation builds upgrade previous phone builds in place.
+    // Local debug and validation builds must upgrade the shared phone install in place.
     applicationVariants.all { variant ->
-        if (variant.buildType.name == "validation") {
-            variant.outputs.each { output -> output.versionCodeOverride = 34 }
+        if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
+            variant.outputs.each { output -> output.versionCodeOverride = 73 }
         }
     }
     signingConfigs {

@@ -24,9 +24,9 @@ import java.util.Random;
 /** Lightweight reaction stickers and a win burst. The overlay never handles game touches. */
 final class GameReactionVisuals {
     private static final Object OVERLAY = new Object();
-    private static final int GOLD = 0xFFFFCD79;
+    private static final int GOLD = 0xFFF8C894;
     private static final int LAVENDER = 0xFFE2C5FF;
-    private static final int SKY = 0xFF9ADBEA;
+    private static final int SKY = 0xFFA67BB3;
 
     private GameReactionVisuals() {}
 
@@ -153,7 +153,7 @@ final class GameReactionVisuals {
     }
 
     private static final class Burst extends View {
-        private static final int[] COLOURS = {0xFFFFCC70, 0xFFE8BAFF, 0xFFAE8BEB, 0xFFF7A8C9, 0xFF8FDCE4};
+        private static final int[] COLOURS = {0xFFF8C894, 0xFFE8BAFF, 0xFFAE8BEB, 0xFFE88636, 0xFFA67BB3};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float[] dx = new float[42];
         private final float[] dy = new float[42];

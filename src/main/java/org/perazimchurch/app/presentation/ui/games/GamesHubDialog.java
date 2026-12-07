@@ -12,7 +12,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -30,7 +32,10 @@ import org.perazimchurch.app.data.local.session.SessionManager;
 import org.perazimchurch.app.data.remote.GamesLeaderboardRemoteSource;
 import org.json.JSONObject;
 import androidx.annotation.NonNull;
+import org.perazimchurch.app.domain.games.AnswerTileStates;
 import org.perazimchurch.app.domain.games.BibleGames;
+import org.perazimchurch.app.domain.games.ContinueRule;
+import org.perazimchurch.app.domain.games.DailyVerse;
 import org.perazimchurch.app.domain.games.engine.GameDefinition;
 import org.perazimchurch.app.domain.games.engine.GameSession;
 import org.perazimchurch.app.presentation.ui.games.common.GameCatalog;
@@ -41,6 +46,7 @@ import org.perazimchurch.app.domain.games.catalog.WhoAmIBank;
 import org.perazimchurch.app.domain.games.engine.StarRating;
 import org.perazimchurch.app.presentation.ui.games.common.GameAudio;
 import org.perazimchurch.app.presentation.ui.games.common.GameAudioSettings;
+import org.perazimchurch.app.presentation.ui.games.common.GameFx;
 import org.perazimchurch.app.domain.games.BibleGames.Card;
 import org.perazimchurch.app.domain.games.FillTheGap;
 import org.perazimchurch.app.domain.games.LadderOfFaith;
@@ -67,6 +73,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -94,6 +101,9 @@ public final class GamesHubDialog extends Dialog {
     private LadderOfFaith ladder;
     private long seed;
     private final Handler handler = new Handler(Looper.getMainLooper());
+
+    /** Pause after an answer, so the answer's tile states show before the next screen. */
+    private static final long ANSWER_PAUSE_MS = 500;
 
     /** Set before showing when a single game should open straight away, for example from Home. */
     private String pendingGame;
@@ -230,6 +240,7 @@ public final class GamesHubDialog extends Dialog {
         // Small round glass back button, matching the mockups (not a full-width button).
         ImageView back = new ImageView(activity);
         back.setImageResource(org.perazimchurch.app.R.drawable.ic_back_round);
+        back.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         back.setScaleType(ImageView.ScaleType.FIT_CENTER);
         back.setClickable(true);
@@ -279,41 +290,208 @@ public final class GamesHubDialog extends Dialog {
         campaignId = null;
         round = null;
         openRow = null;
-        screen("Bible Games", "Learn, remember and play offline.", false);
+        screen("Bible Games", "Choose a game. Your level progress is saved on this phone.", false);
+        continueCard();
+        gamesGallery();
         statsBar();
-        LinearLayout feature = ui.panel();
+        todayCard();
+        button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
+        leaderboardCard();
+        flushStars();
+        text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
+    }
+
+    // ---- Home: Continue and Today come first. Every game is still listed below in its group. ----
+
+    /** Campaign games in hub order for Continue. Vine Words, Lamp Slide and Story Mosaic open from their own screens. */
+    private static final List<String> CONTINUE_ORDER = Arrays.asList("bible_quiz", "who_am_i", "ladder_of_faith",
+            "old_or_new", "who_said_it", "fill_the_gap", "verse_builder", "word_search", "memory_match",
+            "story_timeline", "road_to_jerusalem");
+
+    private ContinueRule.Progress progressOnThisPhone() {
+        return new ContinueRule.Progress() {
+            @Override public int levelCount(String id) { return game(id).levelCount(); }
+            @Override public int unlockedLevel(String id) { return GameResults.unlockedLevel(scores, scorePrefix + id); }
+            @Override public boolean cleared(String id, int level) { return GameResults.isCleared(scores, scorePrefix + id, level); }
+        };
+    }
+
+    private void continueCard() {
+        LinearLayout feature = new LinearLayout(activity);
+        feature.setOrientation(LinearLayout.HORIZONTAL);
+        feature.setGravity(Gravity.CENTER_VERTICAL);
+        feature.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable featureFill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
+        featureFill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
+        feature.setBackground(featureFill);
+        LinearLayout.LayoutParams featureParams = new LinearLayout.LayoutParams(-1, -2);
+        featureParams.bottomMargin = dp(12);
+        page.addView(feature, featureParams);
+        ContinueRule.Target target = ContinueRule.pick(CONTINUE_ORDER,
+                scores.getString(scorePrefix + "lastGame", null), scores.getInt(scorePrefix + "lastLevel", 0),
+                progressOnThisPhone());
         ImageView art = new ImageView(activity);
-        art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
+        int artId = target == null ? org.perazimchurch.app.R.drawable.game_art_quiz : game(target.gameId).iconResource();
+        art.setImageResource(artId);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        feature.addView(art, new LinearLayout.LayoutParams(-1, dp(104)));
-        addText(feature, "Quick play", 12, true);
-        Button quick = new Button(activity);
-        styleButton(quick, "Bible Quiz · Choose a level", true);
-        feature.addView(quick, wrapParams(0));
-        quick.setOnClickListener(v -> launchGame("bible_quiz"));
-        button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
-        leaderboardCard();
-        flushStars();
-        gameGroup("Knowledge", "bible_quiz", "who_am_i", "ladder_of_faith", "old_or_new", "who_said_it", "fill_the_gap");
-        gameGroup("Words & memory", "verse_builder", "word_search", "memory_match", "vine_words");
-        gameGroup("Story & adventure", "story_timeline", "road_to_jerusalem", "lamp_slide", "story_mosaic");
-        text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
+        feature.addView(art, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        LinearLayout copy = new LinearLayout(activity);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setGravity(Gravity.CENTER_VERTICAL);
+        copy.setPadding(dp(12), 0, 0, 0);
+        feature.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        copy.addView(pickerText("PICK UP WHERE YOU LEFT OFF", 10, true, PerazimTheme.COLOR_SUCCESS));
+        if (target == null) {
+            copy.addView(pickerText("Start a new challenge", 14, true, PerazimTheme.COLOR_TEXT_PRIMARY));
+            copy.addView(pickerText("Choose from the games below.", 11, false, PerazimTheme.COLOR_TEXT_SECONDARY));
+        } else {
+            copy.addView(pickerText(game(target.gameId).title() + " · Level " + target.level, 14, true,
+                    PerazimTheme.COLOR_TEXT_PRIMARY));
+            String record = previousRecord(target.gameId);
+            if (record.endsWith("not played yet")) record = "Progress saved on this phone";
+            else record = record.replace("Your best: ", "Best: ");
+            copy.addView(pickerText(record, 11, false, PerazimTheme.COLOR_TEXT_SECONDARY));
+            Button resume = ui.button(copy, "Continue playing", true);
+            resume.setOnClickListener(v -> playLevel(target.gameId, target.level));
+        }
     }
 
-    private void gameGroup(String name, String... ids) {
+    private void todayCard() {
+        String date = org.perazimchurch.app.data.local.preference.GamificationStore.getTodayDateNairobi();
+        int stars = scores.getInt(dailyStarsKey(date), -1);
+        int days = scores.getInt(scorePrefix + "dailyDays", 0);
+        LinearLayout today = ui.panel();
+        addText(today, "Today's verse", 12, true);
+        addText(today, stars < 0
+                ? "One short verse puzzle, offline. It does not change your streak, XP, Grace points or the leaderboard."
+                : "Done today " + GameResults.starLine(stars) + " · " + days + (days == 1 ? " day" : " days") + " completed.",
+                14, false);
+        ui.button(today, stars < 0 ? "Play today's verse" : "Play again", stars < 0)
+                .setOnClickListener(v -> todaysVerse());
+    }
+
+    /** Today's stars are kept per date on this phone. They never reach the total, the streak or the leaderboard. */
+    private String dailyStarsKey(String date) { return scorePrefix + "daily." + date; }
+
+    // ---- Today's verse: one Fill the Gap set a day, offline. Own stars only; no streak, XP, Grace or total stars. ----
+
+    private void todaysVerse() {
+        if (!activeOwner()) return;
+        String date = org.perazimchurch.app.data.local.preference.GamificationStore.getTodayDateNairobi();
+        GameAudio.get(activity).startRound("fill_the_gap");
+        FillTheGap game = new FillTheGap(GameBanks.verses(activity, Levels.band(1)), DailyVerse.seed(date));
+        renderTodaysVerse(game, date, null);
+    }
+
+    private void renderTodaysVerse(FillTheGap game, String date, String feedback) {
+        screen("Today's verse", "Choose the missing word. One verse set a day, offline.", true);
+        if (game.finished()) {
+            finishTodaysVerse(game, date);
+            return;
+        }
+        FillTheGap.Question question = game.current();
+        text("Verse " + game.position() + " of " + game.size() + " · Score " + game.score(), 12, false);
+        ui.progress(game.position(), game.size(), "Today's progress");
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(14), dp(14));
+        card.setBackground(shape(PerazimTheme.COLOR_SURFACE));
+        addText(card, question.before + "_____" + question.after, 18, true);
+        page.addView(card, wrapParams(12));
+        if (feedback != null) text(feedback, 13, false);
+        pauseButton(() -> renderTodaysVerse(game, date, feedback));
+        List<Button> tiles = new ArrayList<>();
+        for (String choice : question.choices) {
+            Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
+            option.setOnClickListener(v -> {
+                if (!activeOwner()) return;
+                boolean right = game.answer(choice);
+                FillTheGap.Question answered = game.lastQuestion();
+                String line = (right ? "Correct. " : "Not quite. The word was " + answered.answer + ". ")
+                        + answered.reference + ".";
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderTodaysVerse(game, date, line));
+            });
+        }
+        addHelpTip("Read the verse with each choice in mind. Listen for the one you remember.");
+    }
+
+    private void finishTodaysVerse(FillTheGap game, String date) {
+        int stars = roundStars(game.score(), game.size());
+        String key = dailyStarsKey(date);
+        boolean firstToday = !scores.contains(key);
+        scores.edit().putInt(key, Math.max(scores.getInt(key, 0), stars))
+                .putInt(scorePrefix + "dailyDays", scores.getInt(scorePrefix + "dailyDays", 0) + (firstToday ? 1 : 0))
+                .apply();
+        screen("Today's verse", "Daily verse · Result saved on this phone", true);
+        text(GameResults.starLine(stars), 28, true);
+        text(game.score() + " / " + game.size() + " correct", 17, true);
+        text("Today's stars stay on this phone. They do not add to your total or the leaderboard.", 14, false);
+        button("Play again", false).setOnClickListener(v -> todaysVerse());
+        button("Back to Games", true).setOnClickListener(v -> hub());
+    }
+
+    /**
+     * Game picker styled after Claude's latest reaction mock-up: one compact two-column picker,
+     * app artwork thumbnails and the exact play-family labels shown in the mock-up. Progress stays
+     * visible on every tile, while the game-specific mechanics remain in their existing screens.
+     */
+    private void gamesGallery() {
         openRow = null;
-        text(name, 17, true);
+        text("Choose a game", 17, true);
+        text("14 Bible games · Pick a challenge and keep building your progress.", 12, false);
+        String[] ids = {
+                "bible_quiz", "who_am_i", "verse_builder", "ladder_of_faith",
+                "word_search", "memory_match", "story_timeline", "road_to_jerusalem",
+                "old_or_new", "who_said_it", "fill_the_gap", "vine_words",
+                "lamp_slide", "story_mosaic"
+        };
         for (String id : ids) {
             GameDefinition def = game(id);
+            if (def == null) continue;
             int count = def.levelCount();
             int done = GameResults.clearedCount(scores, scorePrefix + id, count, "story_mosaic".equals(id));
-            String progress = done + "/" + count + ("story_mosaic".equals(id) ? " scenes" : " levels") + " cleared";
+            int unlocked = Math.min(count, GameResults.unlockedLevel(scores, scorePrefix + id));
+            String units = "story_mosaic".equals(id) ? "scenes" : "levels";
+            String progress = "Level " + unlocked + " · " + done + "/" + count + " cleared";
             String priorResult = previousRecord(id);
-            if (!priorResult.isEmpty()) progress += "\n" + priorResult;
-            gameCard(def.iconResource(), def.title(), progress, () -> launchGame(id));
+            if (!priorResult.isEmpty() && !priorResult.endsWith("not played yet")) {
+                progress += " · " + priorResult.replace("Your best: ", "Best ");
+            }
+            gameCard(def.iconResource(), def.title(), gameFamily(id), progress,
+                    done + "/" + count + " " + units + " cleared", () -> launchGame(id));
+        }
+        // Balance the last row so the final card keeps the same width as all other game tiles.
+        if (openRow != null) {
+            View spacer = new View(activity);
+            openRow.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
+            openRow = null;
+        }
+    }
+
+    private String gameFamily(String id) {
+        switch (id) {
+            case "bible_quiz": return "Quick recall";
+            case "who_am_i": return "Clue trail";
+            case "verse_builder": return "Word order";
+            case "ladder_of_faith": return "Progression";
+            case "word_search": return "Word hunt";
+            case "memory_match": return "Pair match";
+            case "story_timeline": return "Story order";
+            case "road_to_jerusalem": return "Journey race";
+            case "old_or_new": return "Book sort";
+            case "who_said_it": return "Voice match";
+            case "fill_the_gap": return "Missing word";
+            case "vine_words": return "Swipe words";
+            case "lamp_slide": return "Slide puzzle";
+            case "story_mosaic": return "Scene puzzle";
+            default: return "Bible game";
         }
     }
 
@@ -367,6 +545,7 @@ public final class GamesHubDialog extends Dialog {
         seed = Levels.seed(level);
         if ("ladder_of_faith".equals(id) || "road_to_jerusalem".equals(id)) seed = System.nanoTime();
         recordPlay();
+        scores.edit().putString(scorePrefix + "lastGame", id).putInt(scorePrefix + "lastLevel", level).apply();
         GameAudio.get(activity).startRound(id);
         switch (id) {
             case "bible_quiz": startMode(Mode.QUIZ); break;
@@ -432,18 +611,28 @@ public final class GamesHubDialog extends Dialog {
 
     private void finishScored(String oldKey, int score, int size, String lastAnswer) {
         if (!activeOwner()) return;
-        int best = Math.max(scores.getInt(scorePrefix + oldKey, 0), score);
-        scores.edit().putInt(scorePrefix + oldKey, best).apply();
-        int stars = roundStars(score, size);
+        int stars = saveScored(oldKey, score, size);
         String summary = score + " / " + size + " correct";
-        saveResult(stars, stars >= 2, summary);
         showResult(stars, stars >= 2, lastAnswer == null ? summary : summary + "\n" + lastAnswer,
                 "Earn two stars to open the next level.");
     }
 
-    private void solvedResult(int stars, String summary) {
+    /**
+     * Saves the best score and the level result of a finished scored run. The answer handlers call this on the
+     * last answer itself, so leaving during the answer pause cannot lose the result. Saving twice is harmless.
+     */
+    private int saveScored(String oldKey, int score, int size) {
+        int best = Math.max(scores.getInt(scorePrefix + oldKey, 0), score);
+        scores.edit().putInt(scorePrefix + oldKey, best).apply();
+        int stars = roundStars(score, size);
+        saveResult(stars, stars >= 2, score + " / " + size + " correct");
+        return stars;
+    }
+
+    /** A solved run (Word Search, Memory Match, Story Timeline, Road): save now, show the result after the answer pause. */
+    private void solvedResultPaused(int stars, String summary) {
         saveResult(stars, true, summary);
-        showResult(stars, true, summary, "");
+        pauseThen(() -> showResult(stars, true, summary, ""));
     }
 
     private void statsBar() {
@@ -762,44 +951,72 @@ public final class GamesHubDialog extends Dialog {
         scores.edit().putLong(scorePrefix + "streakDay", today()).putInt(scorePrefix + "streak", next).apply();
     }
 
-    /** One card layout for every game on the hub: icon, character, title, one line, best score, play. */
-    /** Row that holds two cards side by side; closed after the second card. */
+    /** Row that holds two game-picker tiles side by side; closed after the second tile. */
     private LinearLayout openRow;
 
-    private void gameCard(int artId, String title, String progress, Runnable start) {
+    private void gameCard(int artId, String title, String family, String progress,
+                          String accessibleProgress, Runnable start) {
         LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(9), dp(9), dp(9), dp(9));
         GradientDrawable fill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
-        fill.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
+        fill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
         card.setBackground(fill);
-        card.setClipToOutline(true);
         card.setFocusable(true);
         ImageView art = new ImageView(activity);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setImageResource(artId);
+        art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
+        art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        card.addView(art, new LinearLayout.LayoutParams(-1, dp(79)));
+        card.addView(art, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(10), dp(8), dp(10), dp(4));
-        addText(body, title + "  ›", 14, true);
-        addText(body, progress, 11, false);
-        card.addView(body);
-        card.setContentDescription(title + ". " + progress);
+        body.setGravity(Gravity.CENTER_VERTICAL);
+        body.setPadding(dp(9), 0, dp(3), 0);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        card.addView(body, bodyParams);
+        TextView name = pickerText(title, 12, true, PerazimTheme.COLOR_TEXT_PRIMARY);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        body.addView(name);
+        TextView type = pickerText(family, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
+        body.addView(type);
+        TextView saved = pickerText(progress, 8, false, PerazimTheme.COLOR_TEXT_SECONDARY);
+        saved.setSingleLine(true);
+        saved.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        body.addView(saved);
+        TextView arrow = pickerText("›", 18, true, PerazimTheme.COLOR_SUCCESS);
+        card.addView(arrow, new LinearLayout.LayoutParams(dp(16), -2));
+        card.setMinimumHeight(dp(66));
+        card.setContentDescription(title + ", " + family + ". Level progress: " + accessibleProgress
+                + (progress.contains("Best ") ? ". " + progress.substring(progress.indexOf("Best ")) : "") + ". Open game.");
         card.setOnClickListener(v -> {
             if (!activeOwner()) return;
             feedback().click(v);
             start.run();
         });
+        GameFx.attachPress(card);
         if (openRow == null) {
             openRow = new LinearLayout(activity);
             openRow.setGravity(Gravity.TOP);
-            page.addView(openRow, wrapParams(8));
+            page.addView(openRow, wrapParams(7));
         }
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1f);
         cell.setMargins(dp(3), 0, dp(3), 0);
         openRow.addView(card, cell);
         if (openRow.getChildCount() == 2) openRow = null;
+    }
+
+    private TextView pickerText(String value, int size, boolean bold, int color) {
+        TextView text = new TextView(activity);
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        text.setMaxLines(1);
+        return text;
     }
 
     private String bestLineOf(String key, int total) {
@@ -850,8 +1067,87 @@ public final class GamesHubDialog extends Dialog {
         return GameAudio.get(activity).announce(campaignId, reaction);
     }
 
-    private void answerFeedback(boolean correct) {
-        GameAudio.get(activity).answerFeedback(correct);
+    /**
+     * Answer cue for the hub games. With a view, GameFx pulses it when right or shakes it when wrong, and plays the
+     * sound and haptic. Without one (a reveal, or a move with no tile) only the sound plays, as before.
+     */
+    private void answerCue(View view, boolean correct) {
+        if (view == null) {
+            GameAudio.get(activity).answerFeedback(correct);
+            return;
+        }
+        float elevation = view.getElevation();
+        if (correct) GameFx.correct(view); else GameFx.wrong(view);
+        // GameFx.pulse raises the elevation and never lowers it. Put it back once the pulse has ended.
+        handler.postDelayed(() -> view.setElevation(elevation), 400);
+    }
+
+    /** Runs the next screen after the answer pause, so the answer's tile states show first. */
+    private void pauseThen(Runnable next) {
+        handler.postDelayed(() -> { if (isShowing() && activeOwner()) next.run(); }, ANSWER_PAUSE_MS);
+    }
+
+    /**
+     * Answer tile states. The chosen tile shows right or wrong. When the chosen tile was wrong, or nothing was
+     * chosen (a reveal), the right answer is marked too. Every other tile dims. All tiles lock.
+     */
+    private void markAnswer(List<Button> tiles, View chosen, boolean right, String rightAnswer) {
+        int chosenIndex = chosen == null ? -1 : tiles.indexOf(chosen);
+        int rightIndex = -1;
+        for (int i = 0; i < tiles.size() && rightIndex < 0; i++) {
+            if (String.valueOf(tiles.get(i).getTag()).equals(rightAnswer)) rightIndex = i;
+        }
+        AnswerTileStates.State[] states = AnswerTileStates.states(tiles.size(), chosenIndex, rightIndex, right);
+        for (int i = 0; i < tiles.size(); i++) {
+            Button tile = tiles.get(i);
+            String label = String.valueOf(tile.getTag());
+            tile.setEnabled(false);
+            switch (states[i]) {
+                case CHOSEN_RIGHT:
+                case ANSWER_MARKED:
+                    styleTile(tile, label, true);
+                    break;
+                case CHOSEN_WRONG:
+                    styleTile(tile, label, false);
+                    break;
+                default:
+                    tile.setAlpha(0.4f);
+                    break;
+            }
+        }
+    }
+
+    /** Right uses the orange brand fill; wrong uses the purple ghost fill with a soft stroke. The ✓ and ✗ marks carry the state too. */
+    private void styleTile(Button tile, String label, boolean right) {
+        styleButton(tile, (right ? "✓ " : "✗ ") + label, right);
+        if (!right) {
+            GradientDrawable wrong = shape(PerazimTheme.COLOR_PURPLE_GHOST);
+            wrong.setStroke(dp(2), PerazimTheme.COLOR_PURPLE_SOFT);
+            tile.setBackground(wrong);
+        }
+    }
+
+    /** Text-only action, used for Reveal answer. No fill and muted text, so it does not look like an answer choice. */
+    private Button quietButton(String label) {
+        Button view = new Button(activity);
+        view.setText(label);
+        view.setAllCaps(false);
+        view.setSoundEffectsEnabled(false);
+        view.setTextSize(14);
+        view.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
+        view.setBackgroundColor(Color.TRANSPARENT);
+        view.setMinHeight(dp(40));
+        view.setMinimumHeight(dp(40));
+        view.setPadding(dp(12), dp(4), dp(12), dp(4));
+        view.setGravity(Gravity.CENTER);
+        view.setStateListAnimator(null);
+        view.setElevation(0f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(2);
+        params.bottomMargin = dp(10);
+        page.addView(view, params);
+        GameFx.attachPress(view);
+        return view;
     }
 
     private String helpNote(String tip) {
@@ -874,20 +1170,23 @@ public final class GamesHubDialog extends Dialog {
 
     private void wordSearch() {
         WordSearch game = new WordSearch(seed, 4 + band(campaignLevel));
-        screen("Word Search", stage() + "\nTap a start letter, then the end letter of a word. Words run in any direction.", true);
+        screen("Word Search", stage() + "\nSwipe from the first letter of a word to its last. Or tap the first letter, then the last.", true);
         TextView status = text("Found 0 of " + game.words().size(), 16, true);
         TextView[][] cells = new TextView[WordSearch.SIZE][WordSearch.SIZE];
         Set<Integer> foundCells = new HashSet<>();
-        int[] start = {-1, -1};
+        // Swipe in progress: start row, start column, current row, current column. Row -1 when no swipe is active.
+        int[] drag = {-1, -1, -1, -1};
+        // Tap fallback for TalkBack and touch-only use: the first letter a tap picked, waiting for the last. Row -1 when none.
+        int[] pick = {-1, -1};
         LinearLayout grid = new LinearLayout(activity);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setBackground(shape(PerazimTheme.COLOR_SURFACE_2));
         grid.setPadding(dp(6), dp(6), dp(6), dp(6));
+        grid.setContentDescription("Word search grid. Swipe across a word, or tap its first letter and then its last.");
         for (int r = 0; r < WordSearch.SIZE; r++) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int c = 0; c < WordSearch.SIZE; c++) {
-                final int rr = r, cc = c;
                 TextView cell = new TextView(activity);
                 cell.setSoundEffectsEnabled(false);
                 cell.setText(String.valueOf(game.letter(r, c)));
@@ -898,47 +1197,141 @@ public final class GamesHubDialog extends Dialog {
                 cell.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
                 cells[r][c] = cell;
                 row.addView(cell, new LinearLayout.LayoutParams(0, dp(36), 1f));
-                cell.setOnClickListener(v -> {
-                    if (start[0] < 0) {
-                        start[0] = rr; start[1] = cc;
-                        cell.setBackgroundColor(PerazimTheme.COLOR_PURPLE_SOFT);
-                        feedback().gameCue(FeedbackManager.GameCue.PICK);
-                        return;
-                    }
-                    int[][] hit = game.select(start[0], start[1], rr, cc);
-                    start[0] = -1; start[1] = -1;
-                    if (hit != null) {
-                        for (int[] p : hit) foundCells.add(p[0] * WordSearch.SIZE + p[1]);
-                        addStar();
-                        answerFeedback(true);
-                        status.setText("Found " + game.found().size() + " of " + game.words().size());
-                        if (game.complete()) {
-                            solvedOnce("WORD_SEARCH");
-                            feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
-                            solvedResult(3, "All " + game.words().size() + " words found");
-                            return;
-                        }
-                    } else {
-                        answerFeedback(false);
-                        Toast.makeText(activity, "Not a word in that line. Try again.", Toast.LENGTH_SHORT).show();
-                    }
-                    for (int r2 = 0; r2 < cells.length; r2++) {
-                        for (int c2 = 0; c2 < cells[r2].length; c2++) {
-                            boolean found = foundCells.contains(r2 * WordSearch.SIZE + c2);
-                            cells[r2][c2].setBackground(shape(found ? PerazimTheme.COLOR_PURPLE_GHOST
-                                    : PerazimTheme.COLOR_SURFACE_SOLID));
-                        }
-                    }
-                });
             }
             grid.addView(row);
         }
+        // One listener for the whole grid: a straight swipe from the first letter to the last is one selection.
+        grid.setOnTouchListener((v, event) -> {
+            if (game.complete()) return false;
+            float x = event.getX(), y = event.getY();
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: {
+                    int[] at = wordCellAt(cells, x, y);
+                    if (at == null) return false;
+                    if (grid.getParent() != null) grid.getParent().requestDisallowInterceptTouchEvent(true);
+                    drag[0] = at[0]; drag[1] = at[1]; drag[2] = at[0]; drag[3] = at[1];
+                    feedback().gameCue(FeedbackManager.GameCue.PICK);
+                    paintWordSearch(cells, foundCells, drag, pick);
+                    return true;
+                }
+                case MotionEvent.ACTION_MOVE: {
+                    if (drag[0] < 0) return false;
+                    int[] at = wordCellAt(cells, x, y);
+                    if (at != null && (at[0] != drag[2] || at[1] != drag[3])) {
+                        drag[2] = at[0];
+                        drag[3] = at[1];
+                        paintWordSearch(cells, foundCells, drag, pick);
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP: {
+                    if (drag[0] < 0) return false;
+                    int[] at = wordCellAt(cells, x, y);
+                    if (at != null) { drag[2] = at[0]; drag[3] = at[1]; }
+                    int sr = drag[0], sc = drag[1], er = drag[2], ec = drag[3];
+                    drag[0] = -1;
+                    v.performClick();
+                    if (sr == er && sc == ec) {
+                        // A tap, not a swipe. The first tap picks a first letter and the next tap picks the last.
+                        if (pick[0] < 0) {
+                            pick[0] = sr;
+                            pick[1] = sc;
+                            feedback().gameCue(FeedbackManager.GameCue.PICK);
+                            Toast.makeText(activity, "Now tap the last letter of the word.", Toast.LENGTH_SHORT).show();
+                        } else if (pick[0] == sr && pick[1] == sc) {
+                            pick[0] = -1;
+                            pick[1] = -1;
+                        } else {
+                            int pr = pick[0], pc = pick[1];
+                            pick[0] = -1;
+                            pick[1] = -1;
+                            wordSearchTry(game, cells, foundCells, status, pr, pc, er, ec);
+                        }
+                        paintWordSearch(cells, foundCells, null, pick);
+                        return true;
+                    }
+                    pick[0] = -1;
+                    pick[1] = -1;
+                    wordSearchTry(game, cells, foundCells, status, sr, sc, er, ec);
+                    return true;
+                }
+                case MotionEvent.ACTION_CANCEL: {
+                    drag[0] = -1;
+                    paintWordSearch(cells, foundCells, null, pick);
+                    return true;
+                }
+                default:
+                    return drag[0] >= 0;
+            }
+        });
         page.addView(grid, wrapParams(12));
         StringBuilder list = new StringBuilder("Find: ");
         for (String w : game.words()) list.append(w).append("   ");
         text(list.toString().trim(), 16, false);
-        addHelpTip("Pick a name from the list. Look for its first letter and check every direction.");
+        addHelpTip("Pick a name from the list, then swipe from its first letter to its last, or tap the first and last letters.");
         button("All levels", false).setOnClickListener(v -> showCampaign(campaignId));
+    }
+
+    /** Checks one selection from {@code (sr, sc)} to {@code (er, ec)}. Swipe and tap both use this. */
+    private void wordSearchTry(WordSearch game, TextView[][] cells, Set<Integer> foundCells, TextView status,
+                               int sr, int sc, int er, int ec) {
+        int[][] hit = game.select(sr, sc, er, ec);
+        if (hit != null) {
+            for (int[] p : hit) foundCells.add(p[0] * WordSearch.SIZE + p[1]);
+            addStar();
+            answerCue(cells[er][ec], true);
+            status.setText("Found " + game.found().size() + " of " + game.words().size());
+            paintWordSearch(cells, foundCells, null, null);
+            if (game.complete()) {
+                solvedOnce("WORD_SEARCH");
+                feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
+                solvedResultPaused(3, "All " + game.words().size() + " words found");
+            }
+        } else {
+            answerCue(cells[er][ec], false);
+            paintWordSearch(cells, foundCells, null, null);
+            Toast.makeText(activity, "Not a word in that line. Try again.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** The grid cell under a point in the grid's own coordinates, as {row, column}, or null between cells. */
+    private int[] wordCellAt(TextView[][] cells, float x, float y) {
+        for (int r = 0; r < cells.length; r++) {
+            for (int c = 0; c < cells[r].length; c++) {
+                TextView cell = cells[r][c];
+                View row = (View) cell.getParent();
+                float left = row.getLeft() + cell.getLeft();
+                float top = row.getTop() + cell.getTop();
+                if (x >= left && x < left + cell.getWidth() && y >= top && y < top + cell.getHeight()) {
+                    return new int[] {r, c};
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Paints the grid: found words in ghost purple, the tap-picked first letter and the swipe in progress in soft
+     * purple. A swipe that is not a straight line only shows its start cell. Pass null for a part that is not active.
+     */
+    private void paintWordSearch(TextView[][] cells, Set<Integer> foundCells, int[] swipe, int[] pick) {
+        Set<Integer> live = new HashSet<>();
+        if (pick != null && pick[0] >= 0) live.add(pick[0] * WordSearch.SIZE + pick[1]);
+        if (swipe != null && swipe[0] >= 0) {
+            int dr = Integer.signum(swipe[2] - swipe[0]), dc = Integer.signum(swipe[3] - swipe[1]);
+            int span = Math.max(Math.abs(swipe[2] - swipe[0]), Math.abs(swipe[3] - swipe[1]));
+            boolean straight = swipe[0] == swipe[2] || swipe[1] == swipe[3]
+                    || Math.abs(swipe[2] - swipe[0]) == Math.abs(swipe[3] - swipe[1]);
+            int steps = straight ? span + 1 : 1;
+            for (int i = 0; i < steps; i++) live.add((swipe[0] + dr * i) * WordSearch.SIZE + (swipe[1] + dc * i));
+        }
+        for (int r = 0; r < cells.length; r++) {
+            for (int c = 0; c < cells[r].length; c++) {
+                int index = r * WordSearch.SIZE + c;
+                cells[r][c].setBackground(shape(live.contains(index) ? PerazimTheme.COLOR_PURPLE_SOFT
+                        : foundCells.contains(index) ? PerazimTheme.COLOR_PURPLE_GHOST : PerazimTheme.COLOR_SURFACE_SOLID));
+            }
+        }
     }
 
     private void memoryMatch() {
@@ -967,11 +1360,11 @@ public final class GamesHubDialog extends Dialog {
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4));
                 row.addView(tile, lp);
                 tile.setOnClickListener(v -> {
-                    if (!activeOwner() || game.mismatchShowing() || !game.flip(index)) return;
+                    if (!activeOwner() || game.complete() || game.mismatchShowing() || !game.flip(index)) return;
                     if (game.mismatchShowing()) {
-                        answerFeedback(false);
+                        answerCue(tile, false);
                     }
-                    else if (game.tiles().get(index).matched) answerFeedback(true);
+                    else if (game.tiles().get(index).matched) answerCue(tile, true);
                     else feedback().gameCue(FeedbackManager.GameCue.PICK);
                     refreshTiles(game, tileViews);
                     int matched = 0;
@@ -986,7 +1379,7 @@ public final class GamesHubDialog extends Dialog {
                         status.setText("Complete in " + game.moves() + " moves.");
                         int pairs = game.tiles().size() / 2;
                         int stars = game.moves() <= pairs + 2 ? 3 : game.moves() <= pairs * 2 ? 2 : 1;
-                        solvedResult(stars, pairs + " pairs found in " + game.moves() + " moves");
+                        solvedResultPaused(stars, pairs + " pairs found in " + game.moves() + " moves");
                     } else if (game.mismatchShowing()) {
                         handler.postDelayed(() -> {
                             game.hideMismatch();
@@ -1011,49 +1404,108 @@ public final class GamesHubDialog extends Dialog {
             views[i].setText(t.matched ? "✓ " + t.symbol.label : shown ? t.symbol.label : "✦");
             views[i].setContentDescription(t.matched ? "Matched " + t.symbol.label : shown ? t.symbol.label : "Flip card " + (i + 1));
             views[i].setTextColor(shown ? PerazimTheme.COLOR_TEXT_DARK : PerazimTheme.COLOR_TEXT_PRIMARY);
-            views[i].setBackground(shape(t.matched ? PerazimTheme.COLOR_ORANGE_SOFT
+            views[i].setBackground(shape(t.matched ? 0xFFF8C894
                     : shown ? PerazimTheme.COLOR_WARM_CREAM : PerazimTheme.COLOR_PURPLE_MUTED));
         }
     }
 
     private void timeline() {
         TimelineSort game = new TimelineSort(seed, 4 + 2 * band(campaignLevel));
-        screen("Story Timeline", stage() + "\nTap the next Bible event.", true);
+        screen("Story Timeline", stage() + "\nDrag the next Bible event onto the timeline.", true);
         TextView status = text("Placed 0 of " + game.ordered().size(), 16, true);
         LinearLayout ordered = ui.panel();
         addText(ordered, "Your timeline", 13, true);
         final TextView nextSlot = addText(ordered, "What happened first?", 13, false);
         List<TimelineSort.Event> events = game.shuffled();
+        int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
         for (int i = 0; i < events.size(); i++) {
             final int index = i;
-            Button b = button(events.get(i).title, false);
-            b.setOnClickListener(v -> {
-                if (game.isPlaced(index)) return;
-                boolean placed = game.tap(index);
-                GameMissLog.answered(activity, "story_timeline", events.get(index).title, placed);
-                if (placed) {
-                    addStar();
-                    answerFeedback(true);
-                    ordered.removeView(nextSlot);
-                    addText(ordered, game.placed() + ". " + events.get(index).title + " · " + events.get(index).reference, 14, true);
-                    nextSlot.setText("What happened next?");
-                    ordered.addView(nextSlot);
-                    b.setVisibility(View.GONE);
-                    status.setText("Placed " + game.placed() + " of " + game.ordered().size());
-                    if (game.complete()) {
-                        solvedOnce("TIMELINE");
-                        feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
-                        int stars = game.mistakes() == 0 ? 3 : game.mistakes() < game.ordered().size() ? 2 : 1;
-                        solvedResult(stars, game.ordered().size() + " events placed · " + game.mistakes() + " mistakes");
+            Button chip = button(events.get(i).title, false);
+            float[] down = new float[2];
+            boolean[] dragging = {false};
+            // A press that moves past touch slop drags the event; a press that does not is a tap and places it.
+            chip.setOnTouchListener((v, event) -> {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        down[0] = event.getRawX();
+                        down[1] = event.getRawY();
+                        dragging[0] = false;
+                        // Keep the page from scrolling while a chip is pressed, so a vertical drag moves the chip.
+                        if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getRawX() - down[0], dy = event.getRawY() - down[1];
+                        if (!dragging[0] && Math.hypot(dx, dy) > slop) {
+                            dragging[0] = true;
+                            v.bringToFront();
+                        }
+                        if (dragging[0]) {
+                            v.setTranslationX(dx);
+                            v.setTranslationY(dy);
+                        }
+                        return true;
                     }
-                } else {
-                    answerFeedback(false);
-                    Toast.makeText(activity, "Not yet. Think about what comes first in the story.", Toast.LENGTH_SHORT).show();
+                    case MotionEvent.ACTION_UP:
+                        if (!dragging[0]) {
+                            v.performClick();
+                            timelinePlace(game, events, index, chip, nextSlot, ordered, status, false);
+                        } else if (isOver(nextSlot, event.getRawX(), event.getRawY())) {
+                            timelinePlace(game, events, index, chip, nextSlot, ordered, status, true);
+                        } else {
+                            v.setTranslationX(0);
+                            v.setTranslationY(0);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        v.setTranslationX(0);
+                        v.setTranslationY(0);
+                        return true;
+                    default:
+                        return false;
                 }
             });
         }
         addHelpTip("Think of what had to happen before the other events could take place.");
         button("All levels", false).setOnClickListener(v -> showCampaign(campaignId));
+    }
+
+    /** Places an event on the timeline. A right placement adds it to the timeline. A wrong one snaps the chip back. */
+    private void timelinePlace(TimelineSort game, List<TimelineSort.Event> events, int index, View chip,
+                               TextView nextSlot, LinearLayout ordered, TextView status, boolean dropped) {
+        if (game.isPlaced(index)) return;
+        chip.setTranslationX(0);
+        chip.setTranslationY(0);
+        boolean placed = game.tap(index);
+        TimelineSort.Event event = events.get(index);
+        GameMissLog.answered(activity, "story_timeline", event.title, placed);
+        if (placed) {
+            addStar();
+            ordered.removeView(nextSlot);
+            TextView row = addText(ordered, game.placed() + ". " + event.title + " · " + event.reference, 14, true);
+            answerCue(row, true);
+            nextSlot.setText("What happened next?");
+            ordered.addView(nextSlot);
+            chip.setVisibility(View.GONE);
+            status.setText("Placed " + game.placed() + " of " + game.ordered().size());
+            if (game.complete()) {
+                solvedOnce("TIMELINE");
+                feedback().gameCue(FeedbackManager.GameCue.FOUND_ALL);
+                int stars = game.mistakes() == 0 ? 3 : game.mistakes() < game.ordered().size() ? 2 : 1;
+                solvedResultPaused(stars, game.ordered().size() + " events placed · " + game.mistakes() + " mistakes");
+            }
+        } else {
+            answerCue(dropped ? nextSlot : chip, false);
+            Toast.makeText(activity, "Not yet. Think about what comes first in the story.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** True when a screen point is over the view, with a little margin so a near miss still counts. */
+    private boolean isOver(View target, float rawX, float rawY) {
+        int[] at = new int[2];
+        target.getLocationOnScreen(at);
+        float pad = dp(24);
+        return rawX >= at[0] - pad && rawX <= at[0] + target.getWidth() + pad
+                && rawY >= at[1] - pad && rawY <= at[1] + target.getHeight() + pad;
     }
 
     private void miniCrossword() {
@@ -1126,7 +1578,8 @@ public final class GamesHubDialog extends Dialog {
 
     private void roadToJerusalem() {
         RoadToJerusalem game = new RoadToJerusalem(seed, band(campaignLevel));
-        screen("Road to Jerusalem", stage() + "\nRoll the die. Reach Jerusalem first.", true);
+        List<FillTheGap.Verse> verses = GameBanks.verses(activity, Levels.band(campaignLevel));
+        screen("Road to Jerusalem", stage() + "\nRoll the die or answer a verse. Reach Jerusalem first.", true);
         text("● You    ◆ Phone    + Boost    − Setback", 12, true);
         LinearLayout board = ui.panel();
         TextView[] squares = new TextView[game.finish() + 1];
@@ -1144,28 +1597,84 @@ public final class GamesHubDialog extends Dialog {
         refreshRoad(game, squares);
         TextView status = text("Your turn", 15, true);
         Button roll = button("Roll the die", true);
+        Button verse = button("Answer a short verse for a bigger move", false);
+        LinearLayout verseArea = ui.panel();
+        verseArea.setVisibility(View.GONE);
+        List<Button> controls = new ArrayList<>();
+        controls.add(roll);
+        controls.add(verse);
+        int[] round = {0};
         roll.setOnClickListener(v -> {
             if (!activeOwner() || game.finished()) return;
-            roll.setEnabled(false);
+            setEnabledAll(controls, false);
             RoadToJerusalem.Move mine = game.turn(true);
-            String line = "You rolled " + mine.roll + "." + (mine.note == null ? "" : " " + mine.note);
-            status.setText(line);
-            refreshRoad(game, squares);
-            if (game.finished()) { finishRoad(game); return; }
-            int landing = Math.min(mine.from + mine.roll, game.finish());
-            int effect = game.effect(landing);
-            if (effect != 0) answerFeedback(effect > 0);
-            else feedback().gameCue(FeedbackManager.GameCue.PICK);
-            handler.postDelayed(() -> {
-                if (!activeOwner() || !roll.isAttachedToWindow()) return;
-                RoadToJerusalem.Move theirs = game.turn(false);
-                status.setText(line + "\nThe phone rolled " + theirs.roll + "." + (theirs.note == null ? "" : " " + theirs.note));
-                refreshRoad(game, squares);
-                if (game.finished()) finishRoad(game);
-                else roll.setEnabled(true);
-            }, 650);
+            roadMove(game, squares, status, controls, mine,
+                    "You rolled " + mine.roll + "." + (mine.note == null ? "" : " " + mine.note));
         });
-        addHelpTip("Gold marks your traveller. A plus moves you forward and a minus sends you back.");
+        verse.setOnClickListener(v -> {
+            if (!activeOwner() || game.finished()) return;
+            setEnabledAll(controls, false);
+            roadVerse(game, verses, squares, status, controls, verseArea, round[0]++);
+        });
+        addHelpTip("Orange marks your traveller. A plus moves you forward and a minus sends you back. "
+                + "A right verse moves you " + RoadToJerusalem.ANSWER_RIGHT_MOVE + ", a wrong one "
+                + RoadToJerusalem.ANSWER_WRONG_MOVE + ".");
+    }
+
+    /** A short verse for the player's turn, shown in a panel under the road controls. */
+    private void roadVerse(RoadToJerusalem game, List<FillTheGap.Verse> verses, TextView[] squares, TextView status,
+                           List<Button> controls, LinearLayout area, int round) {
+        FillTheGap.Question question = new FillTheGap(verses, seed + round).current();
+        area.removeAllViews();
+        area.setVisibility(View.VISIBLE);
+        addText(area, "Choose the missing word. A right word moves you " + RoadToJerusalem.ANSWER_RIGHT_MOVE
+                + ", a wrong one " + RoadToJerusalem.ANSWER_WRONG_MOVE + ".", 13, false);
+        addText(area, question.before + "_____" + question.after, 18, true);
+        List<Button> tiles = new ArrayList<>();
+        for (String choice : question.choices) {
+            Button option = ui.button(area, choice, false);
+            option.setTag(choice);
+            tiles.add(option);
+            option.setOnClickListener(v -> {
+                if (!activeOwner()) return;
+                boolean right = choice.equals(question.answer);
+                answerCue(option, right);
+                markAnswer(tiles, option, right, question.answer);
+                pauseThen(() -> {
+                    area.removeAllViews();
+                    area.setVisibility(View.GONE);
+                    RoadToJerusalem.Move mine = game.answerTurn(right);
+                    String line = (right ? "Right word. " : "Not quite. The word was " + question.answer + " ("
+                            + question.reference + "). ")
+                            + "You moved " + mine.roll + "." + (mine.note == null ? "" : " " + mine.note);
+                    roadMove(game, squares, status, controls, mine, line);
+                });
+            });
+        }
+    }
+
+    /** Shows the player's move, cues the square it landed on, then lets the phone roll and re-enables the controls. */
+    private void roadMove(RoadToJerusalem game, TextView[] squares, TextView status, List<Button> controls,
+                          RoadToJerusalem.Move mine, String line) {
+        status.setText(line);
+        refreshRoad(game, squares);
+        if (game.finished()) { finishRoad(game, squares); return; }
+        int landing = Math.min(mine.from + mine.roll, game.finish());
+        int effect = game.effect(landing);
+        if (effect != 0) answerCue(squares[landing], effect > 0);
+        else feedback().gameCue(FeedbackManager.GameCue.PICK);
+        handler.postDelayed(() -> {
+            if (!activeOwner() || !status.isAttachedToWindow()) return;
+            RoadToJerusalem.Move theirs = game.turn(false);
+            status.setText(line + "\nThe phone rolled " + theirs.roll + "." + (theirs.note == null ? "" : " " + theirs.note));
+            refreshRoad(game, squares);
+            if (game.finished()) finishRoad(game, squares);
+            else setEnabledAll(controls, true);
+        }, 650);
+    }
+
+    private void setEnabledAll(List<Button> buttons, boolean enabled) {
+        for (Button b : buttons) b.setEnabled(enabled);
     }
 
     private TextView roadCell(TextView[] squares, int square) {
@@ -1177,12 +1686,13 @@ public final class GamesHubDialog extends Dialog {
         return tile;
     }
 
-    private void finishRoad(RoadToJerusalem game) {
+    private void finishRoad(RoadToJerusalem game, TextView[] squares) {
         boolean won = "You".equals(game.winner());
         if (won) {
             addStar();
             solvedOnce("ROAD");
-            solvedResult(3, "You reached Jerusalem first");
+            answerCue(squares[game.finish()], true);
+            solvedResultPaused(3, "You reached Jerusalem first");
         } else {
             String summary = "The phone reached Jerusalem first";
             saveResult(0, false, summary);
@@ -1256,22 +1766,29 @@ public final class GamesHubDialog extends Dialog {
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderTestamentSort(game, feedback));
         Button old = button("Old Testament", false);
-        old.setOnClickListener(v -> {
-            if (!activeOwner()) return;
-            boolean right = game.place(TestamentSort.Testament.OLD);
-            answerFeedback(right);
-            GameMissLog.answered(activity, "old_or_new", book.name, right);
-            renderTestamentSort(game, answerLine(right, game));
-        });
+        old.setTag("Old Testament");
         Button neu = button("New Testament", false);
-        neu.setOnClickListener(v -> {
-            if (!activeOwner()) return;
-            boolean right = game.place(TestamentSort.Testament.NEW);
-            answerFeedback(right);
-            GameMissLog.answered(activity, "old_or_new", book.name, right);
-            renderTestamentSort(game, answerLine(right, game));
-        });
+        neu.setTag("New Testament");
+        List<Button> tiles = Arrays.asList(old, neu);
+        old.setOnClickListener(v -> pickTestament(game, book, TestamentSort.Testament.OLD, old, tiles));
+        neu.setOnClickListener(v -> pickTestament(game, book, TestamentSort.Testament.NEW, neu, tiles));
         addHelpTip("Think of when the book takes place. The New Testament starts with the story of Jesus.");
+    }
+
+    /** One placement. The chosen testament shows its right or wrong state, then the next card follows after the pause. */
+    private void pickTestament(TestamentSort game, TestamentSort.Book book, TestamentSort.Testament pick,
+                               Button chosen, List<Button> tiles) {
+        if (!activeOwner()) return;
+        boolean right = game.place(pick);
+        GameMissLog.answered(activity, "old_or_new", book.name, right);
+        String line = answerLine(right, game);
+        TestamentSort.Book placed = game.lastBook();
+        if (game.finished()) saveScored("TESTAMENT_SORT", game.score(), game.size());
+        answerCue(chosen, right);
+        if (placed != null) {
+            markAnswer(tiles, chosen, right, placed.testament == TestamentSort.Testament.OLD ? "Old Testament" : "New Testament");
+        }
+        pauseThen(() -> renderTestamentSort(game, line));
     }
 
     private String answerLine(boolean right, TestamentSort game) {
@@ -1304,17 +1821,22 @@ public final class GamesHubDialog extends Dialog {
         page.addView(card, wrapParams(12));
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderWhoSaidIt(game, feedback));
+        List<Button> tiles = new ArrayList<>();
         for (String choice : question.choices) {
             Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
             option.setOnClickListener(v -> {
                 if (!activeOwner()) return;
                 boolean right = game.answer(choice);
-                answerFeedback(right);
                 GameMissLog.answered(activity, "who_said_it", question.quote, right);
                 WhoSaidIt.Question answered = game.lastQuestion();
                 String line = (right ? "Correct. " : "Not quite. It was " + answered.answer + ". ")
                         + answered.reference + ".";
-                renderWhoSaidIt(game, line);
+                if (game.finished()) saveScored("WHO_SAID_IT", game.score(), game.size());
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderWhoSaidIt(game, line));
             });
         }
         addHelpTip("Think about who is being spoken to and what is happening in the story.");
@@ -1343,17 +1865,22 @@ public final class GamesHubDialog extends Dialog {
         page.addView(card, wrapParams(12));
         if (feedback != null) text(feedback, 13, false);
         pauseButton(() -> renderFillTheGap(game, feedback));
+        List<Button> tiles = new ArrayList<>();
         for (String choice : question.choices) {
             Button option = button(choice, false);
+            option.setTag(choice);
+            tiles.add(option);
             option.setOnClickListener(v -> {
                 if (!activeOwner()) return;
                 boolean right = game.answer(choice);
-                answerFeedback(right);
                 GameMissLog.answered(activity, "fill_the_gap", question.before + "_____" + question.after, right);
                 FillTheGap.Question answered = game.lastQuestion();
                 String line = (right ? "Correct. " : "Not quite. The word was " + answered.answer + ". ")
                         + answered.reference + ".";
-                renderFillTheGap(game, line);
+                if (game.finished()) saveScored("FILL_THE_GAP", game.score(), game.size());
+                answerCue(option, right);
+                markAnswer(tiles, option, right, answered.answer);
+                pauseThen(() -> renderFillTheGap(game, line));
             });
         }
         addHelpTip("Try reading the verse with each choice. Listen for the one you remember.");
@@ -1389,8 +1916,16 @@ public final class GamesHubDialog extends Dialog {
                         activity, org.perazimchurch.app.data.local.preference.QuestionHistoryStore.LADDER),
                 settings.unseenPercent, settings.missedPercent,
                 Math.max(0, 8 - campaignLevel), Math.min(7, 15 - campaignLevel));
+        // A run lost earlier on this level resumes from its last checkpoint rung (5, 10 or 15), not from the start.
+        ladder.resumeFrom(scores.getInt(ladderRestRungKey(), 0), scores.getInt(ladderRestScoreKey(), 0));
         showMap();
     }
+
+    /** Scores key for the checkpoint rung a lost ladder run returns to on this level. 0 means start from rung 1. */
+    private String ladderRestRungKey() { return scorePrefix + "LADDER_REST_RUNG_" + campaignLevel; }
+
+    /** Scores key for the correct answers banked up to that checkpoint on this level. */
+    private String ladderRestScoreKey() { return scorePrefix + "LADDER_REST_SCORE_" + campaignLevel; }
 
     private void showMap() {
         if (!activeOwner()) return;
@@ -1486,9 +2021,13 @@ public final class GamesHubDialog extends Dialog {
         List<String> hidden = ladder.hiddenOptions();
         List<String> options = new ArrayList<>(card.options);
         Collections.shuffle(options, new java.util.Random(seed + ladder.position()));
+        List<Button> tiles = new ArrayList<>();
         for (String option : options) {
             if (hidden.contains(option)) continue;
-            button(option, false).setOnClickListener(v -> ladderAnswer(option));
+            Button tile = button(option, false);
+            tile.setTag(option);
+            tiles.add(tile);
+            tile.setOnClickListener(v -> ladderAnswer(option, tile, tiles));
         }
     }
 
@@ -1529,12 +2068,16 @@ public final class GamesHubDialog extends Dialog {
 
     private String lastMissedCitation;
 
-    private void ladderAnswer(String value) {
+    /**
+     * One rung answer. The tile shows its right or wrong state at once, and the explanation follows after the
+     * answer pause. The question history, the star and the last-run save all happen on the answer itself.
+     */
+    private void ladderAnswer(String value, Button chosen, List<Button> tiles) {
         if (!activeOwner() || ladder.answered()) return;
         hideKeyboard();
         Card card = ladder.current();
         boolean right = ladder.answer(value);
-        answerFeedback(right);
+        answerCue(chosen, right);
         org.perazimchurch.app.data.local.preference.QuestionHistoryStore.record(
                 activity, org.perazimchurch.app.data.local.preference.QuestionHistoryStore.LADDER, card.prompt, right);
         if (right) addStar(); else lastMissedCitation = card.reference;
@@ -1544,17 +2087,21 @@ public final class GamesHubDialog extends Dialog {
         String headline = ladder.correct()
                 ? (milestone ? "Milestone reached!" : "Well done!")
                 : "Let's learn this one";
-        screen(headline, "Score " + ladder.score() + " · Lives " + ladder.lives(), true);
-        text(card.answer, 24, true);
-        text(card.reference, 17, false);
-        text(card.explanation, 18, false);
+        String subline = "Score " + ladder.score() + " · Lives " + ladder.lives();
         boolean last = ladder.finished();
         if (last) saveLadder();
-        button(last ? "See results" : "Next rung", true).setOnClickListener(v -> {
-            if (last) { showMap(); return; }
-            if (ladder.next()) { if (milestone) showMap(); else ladderQuestion(); }
+        markAnswer(tiles, chosen, right, card.answer);
+        pauseThen(() -> {
+            screen(headline, subline, true);
+            text(card.answer, 24, true);
+            text(card.reference, 17, false);
+            text(card.explanation, 18, false);
+            button(last ? "See results" : "Next rung", true).setOnClickListener(v -> {
+                if (last) { showMap(); return; }
+                if (ladder.next()) { if (milestone) showMap(); else ladderQuestion(); }
+            });
+            if (!last) button("View ladder map", false).setOnClickListener(v -> { if (ladder.next()) showMap(); });
         });
-        if (!last) button("View ladder map", false).setOnClickListener(v -> { if (ladder.next()) showMap(); });
     }
 
     private int ladderStars() {
@@ -1566,14 +2113,20 @@ public final class GamesHubDialog extends Dialog {
         String key = scorePrefix + Mode.LADDER.name();
         int best = Math.max(scores.getInt(key, 0), ladder.score());
         scores.edit().putInt(key, best).apply();
+        // A lost run keeps its checkpoint for the next climb. Reaching the top starts the next climb from rung 1.
+        boolean keep = !ladder.reachedTop() && ladder.restRung() > 0;
+        scores.edit().putInt(ladderRestRungKey(), keep ? ladder.restRung() : 0)
+                .putInt(ladderRestScoreKey(), keep ? ladder.restScore() : 0).apply();
         saveResult(ladderStars(), ladder.reachedTop(), ladder.score() + " / 20 correct");
     }
 
     private void ladderFinished() {
         if (!activeOwner()) return;
         saveLadder();
-        showResult(ladderStars(), ladder.reachedTop(), ladder.score() + " / 20 correct",
-                "Reach rung 20 to open the next climb.");
+        String retry = !ladder.reachedTop() && ladder.restRung() > 0
+                ? "Your next climb starts from rung " + ladder.restRung() + "."
+                : "Reach rung 20 to open the next climb.";
+        showResult(ladderStars(), ladder.reachedTop(), ladder.score() + " / 20 correct", retry);
         if (!ladder.reachedTop() && lastMissedCitation != null
                 && org.perazimchurch.app.domain.games.BookReference.parse(lastMissedCitation) != null) {
             button("Practise " + lastMissedCitation, false).setOnClickListener(v -> practiseLastMiss());
@@ -1603,10 +2156,16 @@ public final class GamesHubDialog extends Dialog {
             hint.setEnabled(false); });
         gap(12);
 
+        List<Button> tiles = new ArrayList<>();
         if (mode == Mode.QUIZ) {
             List<String> options = new ArrayList<>(card.options);
             Collections.shuffle(options, new java.util.Random(seed + round.position()));
-            for (String option : options) button(option, false).setOnClickListener(v -> submit(option));
+            for (String option : options) {
+                Button tile = button(option, false);
+                tile.setTag(option);
+                tiles.add(tile);
+                tile.setOnClickListener(v -> submit(option, tile, tiles));
+            }
         } else if (mode == Mode.WHO_AM_I) {
             EditText answer = new EditText(activity);
             answer.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
@@ -1620,7 +2179,7 @@ public final class GamesHubDialog extends Dialog {
             page.addView(answer, new LinearLayout.LayoutParams(-1, -2));
             button("Check answer", true).setOnClickListener(v -> {
                 if (answer.getText().toString().trim().isEmpty()) { answer.setError("Enter a name first"); return; }
-                submit(answer.getText().toString());
+                submit(answer.getText().toString(), answer, tiles);
             });
         } else {
             puzzle = new VersePuzzle(card, seed + round.position());
@@ -1629,7 +2188,7 @@ public final class GamesHubDialog extends Dialog {
             page.addView(puzzleArea, new LinearLayout.LayoutParams(-1, -2));
             renderPuzzle(puzzleArea);
         }
-        button("Reveal answer", false).setOnClickListener(v -> submit(""));
+        quietButton("Reveal answer").setOnClickListener(v -> submit("", null, tiles));
     }
 
     private void renderPuzzle(LinearLayout area) {
@@ -1669,7 +2228,7 @@ public final class GamesHubDialog extends Dialog {
         styleButton(check, "Check verse", true);
         check.setEnabled(puzzle.complete());
         area.addView(check, new LinearLayout.LayoutParams(-1, -2));
-        check.setOnClickListener(v -> submit(puzzle.sentence()));
+        check.setOnClickListener(v -> submit(puzzle.sentence(), check, new ArrayList<>()));
     }
 
     /** Catalog id for the legacy round in progress, used when recording each answer. */
@@ -1679,13 +2238,18 @@ public final class GamesHubDialog extends Dialog {
         return "bible_quiz";
     }
 
-    private void submit(String value) {
+    /**
+     * One answer in a Bible Quiz, Who Am I? or Verse Builder round. The tile, box or check button shows its right or
+     * wrong state at once, and the explanation follows after the answer pause. The last-answer save and the star
+     * happen on the answer itself. {@code source} is what was used (null for a reveal); {@code tiles} are the options.
+     */
+    private void submit(String value, View source, List<Button> tiles) {
         if (!activeOwner() || round.answered()) return;
         hideKeyboard();
         Card card = round.current();
         boolean correct = round.answer(value);
         if (value.isEmpty()) speak(GameAudio.Reaction.HELP);
-        else answerFeedback(correct);
+        else answerCue(source, correct);
         if (round.position() == round.size()) {
             int stars = roundStars(round.score(), round.size());
             String key = scorePrefix + mode.name();
@@ -1694,13 +2258,18 @@ public final class GamesHubDialog extends Dialog {
         }
         GameMissLog.answered(activity, legacyGameId(), card.prompt, correct);
         if (correct) addStar();
-        screen(correct ? "Well done!" : "Let's learn this one", "Score " + round.score() + " · Question " + round.position() + " of " + round.size(), true);
-        text(card.answer, 24, true);
-        text(card.reference, 17, false);
-        text(card.explanation, 18, false);
-        button(round.position() == round.size() ? "See results" : "Next question", true).setOnClickListener(v -> {
-            if (round.next()) question();
-        });
+        markAnswer(tiles, source, correct, card.answer);
+        Runnable explain = () -> {
+            screen(correct ? "Well done!" : "Let's learn this one", "Score " + round.score() + " · Question " + round.position() + " of " + round.size(), true);
+            text(card.answer, 24, true);
+            text(card.reference, 17, false);
+            text(card.explanation, 18, false);
+            button(round.position() == round.size() ? "See results" : "Next question", true).setOnClickListener(v -> {
+                if (round.next()) question();
+            });
+        };
+        if (source != null || !tiles.isEmpty()) pauseThen(explain);
+        else explain.run();
     }
 
     private void finishRound() {

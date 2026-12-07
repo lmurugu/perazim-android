@@ -60,18 +60,18 @@ public final class AssistantMark {
             float radius = Math.min(x, y) * (0.43f + 0.07f * level);
             paint.setStyle(Paint.Style.FILL);
             paint.setShader(new RadialGradient(x, y, radius * 1.85f,
-                    new int[]{0x88949494, 0x2CFFFFFF, Color.TRANSPARENT},
+                    new int[]{0x88A67BB3, 0x2CF8C894, Color.TRANSPARENT},
                     new float[]{0, .57f, 1}, Shader.TileMode.CLAMP));
             canvas.drawCircle(x, y, radius * 1.85f, paint);
             paint.setShader(null);
-            paint.setColor(0xff111111);
+            paint.setColor(0xff681A7D);
             canvas.drawCircle(x, y, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1.5f, radius * .035f));
             for (int i = 0; i < 3; i++) {
                 float spread = radius * (1f + .08f * i);
                 ring.set(x - spread, y - spread, x + spread, y + spread);
-                paint.setColor(i == 0 ? Color.WHITE : 0x778E8E8E);
+                paint.setColor(i == 0 ? 0xffE88636 : 0x77A67BB3);
                 canvas.drawArc(ring, seconds * (i % 2 == 0 ? 45 : -33) + i * 76, 184, false, paint);
             }
             if (running) postInvalidateOnAnimation();
