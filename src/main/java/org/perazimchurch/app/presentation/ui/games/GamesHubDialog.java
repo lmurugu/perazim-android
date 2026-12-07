@@ -4,7 +4,13 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Color;
 import android.os.Build;
@@ -98,6 +104,10 @@ public final class GamesHubDialog extends Dialog {
     private Round round;
     private Mode mode;
     private VersePuzzle puzzle;
+    /** Bible Quiz: once an answer is given, the question stays on screen with its marks and feedback until Next. */
+    private boolean quizAnswered;
+    /** The option the owner tapped, or null for a reveal. */
+    private String quizChosen;
     private LadderOfFaith ladder;
     private long seed;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -290,14 +300,16 @@ public final class GamesHubDialog extends Dialog {
         campaignId = null;
         round = null;
         openRow = null;
-        screen("Bible Games", "Choose a game. Your level progress is saved on this phone.", false);
-        continueCard();
-        gamesGallery();
+        screen("Bible Games", "Learn, remember and play offline.", false);
         statsBar();
+        continueCard();
         todayCard();
         button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
         leaderboardCard();
         flushStars();
+        gameGroup("Knowledge", "bible_quiz", "who_am_i", "ladder_of_faith", "old_or_new", "who_said_it", "fill_the_gap");
+        gameGroup("Words & memory", "verse_builder", "word_search", "memory_match", "vine_words");
+        gameGroup("Story & adventure", "story_timeline", "road_to_jerusalem", "lamp_slide", "story_mosaic");
         text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
     }
 
@@ -317,45 +329,26 @@ public final class GamesHubDialog extends Dialog {
     }
 
     private void continueCard() {
-        LinearLayout feature = new LinearLayout(activity);
-        feature.setOrientation(LinearLayout.HORIZONTAL);
-        feature.setGravity(Gravity.CENTER_VERTICAL);
-        feature.setPadding(dp(12), dp(12), dp(12), dp(12));
-        GradientDrawable featureFill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
-        featureFill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
-        feature.setBackground(featureFill);
-        LinearLayout.LayoutParams featureParams = new LinearLayout.LayoutParams(-1, -2);
-        featureParams.bottomMargin = dp(12);
-        page.addView(feature, featureParams);
-        ContinueRule.Target target = ContinueRule.pick(CONTINUE_ORDER,
-                scores.getString(scorePrefix + "lastGame", null), scores.getInt(scorePrefix + "lastLevel", 0),
-                progressOnThisPhone());
+        LinearLayout feature = ui.panel();
         ImageView art = new ImageView(activity);
-        int artId = target == null ? org.perazimchurch.app.R.drawable.game_art_quiz : game(target.gameId).iconResource();
-        art.setImageResource(artId);
+        art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
         art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        art.setPadding(dp(8), dp(8), dp(8), dp(8));
+        // The quiz art stays small, 56 dp, so it does not become a wide banner.
         feature.addView(art, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        LinearLayout copy = new LinearLayout(activity);
-        copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setGravity(Gravity.CENTER_VERTICAL);
-        copy.setPadding(dp(12), 0, 0, 0);
-        feature.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
-        copy.addView(pickerText("PICK UP WHERE YOU LEFT OFF", 10, true, PerazimTheme.COLOR_SUCCESS));
+        ContinueRule.Target target = ContinueRule.pick(CONTINUE_ORDER,
+                scores.getString(scorePrefix + "lastGame", null), scores.getInt(scorePrefix + "lastLevel", 0),
+                progressOnThisPhone());
+        addText(feature, "Pick up where you left off", 12, true);
         if (target == null) {
-            copy.addView(pickerText("Start a new challenge", 14, true, PerazimTheme.COLOR_TEXT_PRIMARY));
-            copy.addView(pickerText("Choose from the games below.", 11, false, PerazimTheme.COLOR_TEXT_SECONDARY));
+            addText(feature, "Every open level is cleared. Choose any game below.", 14, false);
+            ui.button(feature, "Bible Quiz · Choose a level", true).setOnClickListener(v -> launchGame("bible_quiz"));
         } else {
-            copy.addView(pickerText(game(target.gameId).title() + " · Level " + target.level, 14, true,
-                    PerazimTheme.COLOR_TEXT_PRIMARY));
-            String record = previousRecord(target.gameId);
-            if (record.endsWith("not played yet")) record = "Progress saved on this phone";
-            else record = record.replace("Your best: ", "Best: ");
-            copy.addView(pickerText(record, 11, false, PerazimTheme.COLOR_TEXT_SECONDARY));
-            Button resume = ui.button(copy, "Continue playing", true);
-            resume.setOnClickListener(v -> playLevel(target.gameId, target.level));
+            addText(feature, game(target.gameId).title() + " · Level " + target.level, 14, false);
+            ui.button(feature, "Continue", true).setOnClickListener(v -> playLevel(target.gameId, target.level));
         }
     }
 
@@ -437,61 +430,17 @@ public final class GamesHubDialog extends Dialog {
         button("Back to Games", true).setOnClickListener(v -> hub());
     }
 
-    /**
-     * Game picker styled after Claude's latest reaction mock-up: one compact two-column picker,
-     * app artwork thumbnails and the exact play-family labels shown in the mock-up. Progress stays
-     * visible on every tile, while the game-specific mechanics remain in their existing screens.
-     */
-    private void gamesGallery() {
+    private void gameGroup(String name, String... ids) {
         openRow = null;
-        text("Choose a game", 17, true);
-        text("14 Bible games · Pick a challenge and keep building your progress.", 12, false);
-        String[] ids = {
-                "bible_quiz", "who_am_i", "verse_builder", "ladder_of_faith",
-                "word_search", "memory_match", "story_timeline", "road_to_jerusalem",
-                "old_or_new", "who_said_it", "fill_the_gap", "vine_words",
-                "lamp_slide", "story_mosaic"
-        };
+        text(name, 17, true);
         for (String id : ids) {
             GameDefinition def = game(id);
-            if (def == null) continue;
             int count = def.levelCount();
             int done = GameResults.clearedCount(scores, scorePrefix + id, count, "story_mosaic".equals(id));
-            int unlocked = Math.min(count, GameResults.unlockedLevel(scores, scorePrefix + id));
-            String units = "story_mosaic".equals(id) ? "scenes" : "levels";
-            String progress = "Level " + unlocked + " · " + done + "/" + count + " cleared";
+            String progress = done + "/" + count + ("story_mosaic".equals(id) ? " scenes" : " levels") + " cleared";
             String priorResult = previousRecord(id);
-            if (!priorResult.isEmpty() && !priorResult.endsWith("not played yet")) {
-                progress += " · " + priorResult.replace("Your best: ", "Best ");
-            }
-            gameCard(def.iconResource(), def.title(), gameFamily(id), progress,
-                    done + "/" + count + " " + units + " cleared", () -> launchGame(id));
-        }
-        // Balance the last row so the final card keeps the same width as all other game tiles.
-        if (openRow != null) {
-            View spacer = new View(activity);
-            openRow.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
-            openRow = null;
-        }
-    }
-
-    private String gameFamily(String id) {
-        switch (id) {
-            case "bible_quiz": return "Quick recall";
-            case "who_am_i": return "Clue trail";
-            case "verse_builder": return "Word order";
-            case "ladder_of_faith": return "Progression";
-            case "word_search": return "Word hunt";
-            case "memory_match": return "Pair match";
-            case "story_timeline": return "Story order";
-            case "road_to_jerusalem": return "Journey race";
-            case "old_or_new": return "Book sort";
-            case "who_said_it": return "Voice match";
-            case "fill_the_gap": return "Missing word";
-            case "vine_words": return "Swipe words";
-            case "lamp_slide": return "Slide puzzle";
-            case "story_mosaic": return "Scene puzzle";
-            default: return "Bible game";
+            if (!priorResult.isEmpty()) progress += "\n" + priorResult;
+            gameCard(def.iconResource(), def.title(), progress, () -> launchGame(id));
         }
     }
 
@@ -605,6 +554,7 @@ public final class GamesHubDialog extends Dialog {
                 cleared ? GameAudio.Reaction.WIN : GameAudio.Reaction.RETRY);
         chrome().showLevelResult(game(id).title(), level, stars, cleared, summary, detail, line,
                 hasNext ? () -> playLevel(id, level + 1) : null, () -> playLevel(id, level), () -> showCampaign(id));
+        page.addView(levelStrip(id, level, count), wrapParams(12));
     }
 
     private int roundStars(int score, int size) { return StarRating.stars(score, size, GameSession.NO_LIVES); }
@@ -614,7 +564,7 @@ public final class GamesHubDialog extends Dialog {
         int stars = saveScored(oldKey, score, size);
         String summary = score + " / " + size + " correct";
         showResult(stars, stars >= 2, lastAnswer == null ? summary : summary + "\n" + lastAnswer,
-                "Earn two stars to open the next level.");
+                "Not this time. Let's try the level again.");
     }
 
     /**
@@ -951,72 +901,51 @@ public final class GamesHubDialog extends Dialog {
         scores.edit().putLong(scorePrefix + "streakDay", today()).putInt(scorePrefix + "streak", next).apply();
     }
 
-    /** Row that holds two game-picker tiles side by side; closed after the second tile. */
+    /** One card layout for every game on the hub: icon, character, title, one line, best score, play. */
+    /** Row that holds two cards side by side; closed after the second card. */
     private LinearLayout openRow;
 
-    private void gameCard(int artId, String title, String family, String progress,
-                          String accessibleProgress, Runnable start) {
+    private void gameCard(int artId, String title, String progress, Runnable start) {
         LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(9), dp(9), dp(9), dp(9));
+        card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable fill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
-        fill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
+        fill.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
         card.setBackground(fill);
+        card.setClipToOutline(true);
         card.setFocusable(true);
         ImageView art = new ImageView(activity);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setImageResource(artId);
-        art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
-        art.setClipToOutline(true);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        card.addView(art, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        boolean quizArt = artId == org.perazimchurch.app.R.drawable.game_art_quiz;
+        if (quizArt) art.setPadding(dp(6), dp(6), dp(6), dp(6));
+        // The quiz art stays small, 56 dp, so it does not become a wide banner. Other games keep the full-width art.
+        LinearLayout.LayoutParams artParams = quizArt
+                ? new LinearLayout.LayoutParams(dp(56), dp(56))
+                : new LinearLayout.LayoutParams(-1, dp(79));
+        if (quizArt) artParams.setMargins(dp(10), dp(10), 0, 0);
+        card.addView(art, artParams);
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setGravity(Gravity.CENTER_VERTICAL);
-        body.setPadding(dp(9), 0, dp(3), 0);
-        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(0, -2, 1f);
-        card.addView(body, bodyParams);
-        TextView name = pickerText(title, 12, true, PerazimTheme.COLOR_TEXT_PRIMARY);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        body.addView(name);
-        TextView type = pickerText(family, 10, false, PerazimTheme.COLOR_TEXT_SECONDARY);
-        body.addView(type);
-        TextView saved = pickerText(progress, 8, false, PerazimTheme.COLOR_TEXT_SECONDARY);
-        saved.setSingleLine(true);
-        saved.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        body.addView(saved);
-        TextView arrow = pickerText("›", 18, true, PerazimTheme.COLOR_SUCCESS);
-        card.addView(arrow, new LinearLayout.LayoutParams(dp(16), -2));
-        card.setMinimumHeight(dp(66));
-        card.setContentDescription(title + ", " + family + ". Level progress: " + accessibleProgress
-                + (progress.contains("Best ") ? ". " + progress.substring(progress.indexOf("Best ")) : "") + ". Open game.");
+        body.setPadding(dp(10), dp(8), dp(10), dp(4));
+        addText(body, title + "  ›", 14, true);
+        addText(body, progress, 10, false);
+        card.addView(body);
+        card.setContentDescription(title + ". " + progress);
         card.setOnClickListener(v -> {
             if (!activeOwner()) return;
             feedback().click(v);
             start.run();
         });
-        GameFx.attachPress(card);
         if (openRow == null) {
             openRow = new LinearLayout(activity);
             openRow.setGravity(Gravity.TOP);
-            page.addView(openRow, wrapParams(7));
+            page.addView(openRow, wrapParams(8));
         }
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1f);
         cell.setMargins(dp(3), 0, dp(3), 0);
         openRow.addView(card, cell);
         if (openRow.getChildCount() == 2) openRow = null;
-    }
-
-    private TextView pickerText(String value, int size, boolean bold, int color) {
-        TextView text = new TextView(activity);
-        text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        text.setMaxLines(1);
-        return text;
     }
 
     private String bestLineOf(String key, int total) {
@@ -1031,6 +960,8 @@ public final class GamesHubDialog extends Dialog {
 
     private void startMode(Mode selected) {
         mode = selected;
+        quizAnswered = false;
+        quizChosen = null;
         if (mode == Mode.LADDER) { startLadder(); return; }
         List<Card> pool;
         if (mode == Mode.QUIZ) pool = BibleBanks.quiz(activity, Levels.band(campaignLevel));
@@ -1117,14 +1048,21 @@ public final class GamesHubDialog extends Dialog {
         }
     }
 
-    /** Right uses the orange brand fill; wrong uses the purple ghost fill with a soft stroke. The ✓ and ✗ marks carry the state too. */
+    /**
+     * Right uses a purple tint with a purple stroke; wrong uses a soft orange tint. The ✓ and ✗ marks carry the
+     * state too, so the colour is never the only signal.
+     */
     private void styleTile(Button tile, String label, boolean right) {
-        styleButton(tile, (right ? "✓ " : "✗ ") + label, right);
-        if (!right) {
-            GradientDrawable wrong = shape(PerazimTheme.COLOR_PURPLE_GHOST);
-            wrong.setStroke(dp(2), PerazimTheme.COLOR_PURPLE_SOFT);
-            tile.setBackground(wrong);
-        }
+        boolean light = PerazimTheme.isLight();
+        styleButton(tile, (right ? "✓ " : "✗ ") + label, false);
+        GradientDrawable state = shape(right
+                ? (light ? Color.parseColor("#F5ECF7") : Color.argb(66, 138, 43, 163))
+                : (light ? Color.parseColor("#FFF1E5") : Color.argb(51, 225, 125, 47)));
+        state.setStroke(dp(2), right ? PerazimTheme.COLOR_SUCCESS : PerazimTheme.COLOR_ORANGE_BRAND);
+        tile.setBackground(state);
+        tile.setTextColor(right
+                ? (light ? Color.parseColor("#681A7D") : Color.parseColor("#E2C4F5"))
+                : (light ? Color.parseColor("#8A4A12") : Color.parseColor("#F8C894")));
     }
 
     /** Text-only action, used for Reveal answer. No fill and muted text, so it does not look like an answer choice. */
@@ -2143,9 +2081,11 @@ public final class GamesHubDialog extends Dialog {
         Card card = round.current();
         screen(modeTitle(), stage() + "\nQuestion " + round.position() + " of " + round.size() + " · Score " + round.score(), true);
         ui.progress(round.position(), round.size(), "Question progress");
+        if (mode == Mode.QUIZ) quizArt();
         questionCard(mode == Mode.VERSE_ORDER ? card.reference : modeTitle(), card.prompt);
         Button hint = button("Show a hint", false);
         if (mode == Mode.WHO_AM_I && band(campaignLevel) == 2) hint.setVisibility(View.GONE);
+        if (quizAnswered) hint.setVisibility(View.GONE);
         TextView hintText = text("", 16, false);
         hintText.setVisibility(View.GONE);
         hint.setOnClickListener(v -> { String tip = card.hint;
@@ -2160,12 +2100,28 @@ public final class GamesHubDialog extends Dialog {
         if (mode == Mode.QUIZ) {
             List<String> options = new ArrayList<>(card.options);
             Collections.shuffle(options, new java.util.Random(seed + round.position()));
-            for (String option : options) {
-                Button tile = button(option, false);
+            LinearLayout row = null;
+            for (int i = 0; i < options.size(); i++) {
+                String option = options.get(i);
+                if (i % 2 == 0) {
+                    row = new LinearLayout(activity);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    page.addView(row, wrapParams(0));
+                }
+                Button tile = new Button(activity);
+                styleButton(tile, option, false);
                 tile.setTag(option);
+                tile.setCompoundDrawablePadding(dp(8));
+                tile.setCompoundDrawablesRelativeWithIntrinsicBounds(new LetterBadge(String.valueOf((char) ('A' + i)),
+                        PerazimTheme.isLight() ? Color.parseColor("#EFE3F3") : Color.parseColor("#4A3554"),
+                        PerazimTheme.COLOR_TEXT_PRIMARY, dp(22)), null, null, null);
                 tiles.add(tile);
                 tile.setOnClickListener(v -> submit(option, tile, tiles));
+                LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1f);
+                cell.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(tile, cell);
             }
+            if (quizAnswered) markQuizAnswer(tiles);
         } else if (mode == Mode.WHO_AM_I) {
             EditText answer = new EditText(activity);
             answer.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
@@ -2188,7 +2144,8 @@ public final class GamesHubDialog extends Dialog {
             page.addView(puzzleArea, new LinearLayout.LayoutParams(-1, -2));
             renderPuzzle(puzzleArea);
         }
-        quietButton("Reveal answer").setOnClickListener(v -> submit("", null, tiles));
+        if (mode == Mode.QUIZ && quizAnswered) quizFeedback(card);
+        else quietButton("Reveal answer").setOnClickListener(v -> submit("", null, tiles));
     }
 
     private void renderPuzzle(LinearLayout area) {
@@ -2258,6 +2215,12 @@ public final class GamesHubDialog extends Dialog {
         }
         GameMissLog.answered(activity, legacyGameId(), card.prompt, correct);
         if (correct) addStar();
+        if (mode == Mode.QUIZ) {
+            quizAnswered = true;
+            quizChosen = value.isEmpty() ? null : value;
+            question();
+            return;
+        }
         markAnswer(tiles, source, correct, card.answer);
         Runnable explain = () -> {
             screen(correct ? "Well done!" : "Let's learn this one", "Score " + round.score() + " · Question " + round.position() + " of " + round.size(), true);
@@ -2270,6 +2233,186 @@ public final class GamesHubDialog extends Dialog {
         };
         if (source != null || !tiles.isEmpty()) pauseThen(explain);
         else explain.run();
+    }
+
+    /** Bible Quiz: marks the tiles after an answer. A reveal has no chosen tile. */
+    private void markQuizAnswer(List<Button> tiles) {
+        View chosen = null;
+        for (Button tile : tiles) if (String.valueOf(tile.getTag()).equals(quizChosen)) chosen = tile;
+        markAnswer(tiles, chosen, round.correct(), round.current().answer);
+    }
+
+    /**
+     * Bible Quiz: the feedback sits under the answers as a card, so the question stays on screen until Next. A badge
+     * shows right (purple) or wrong (orange), then the title, the answer and reference, the explanation, and the
+     * next step.
+     */
+    private void quizFeedback(Card card) {
+        boolean right = round.correct();
+        boolean light = PerazimTheme.isLight();
+        int accent = right ? PerazimTheme.COLOR_SUCCESS : PerazimTheme.COLOR_ORANGE_BRAND;
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable fill = shape(right
+                ? (light ? Color.parseColor("#F5ECF7") : Color.argb(66, 138, 43, 163))
+                : (light ? Color.parseColor("#FFF1E5") : Color.argb(51, 225, 125, 47)));
+        fill.setStroke(dp(2), accent);
+        panel.setBackground(fill);
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(-1, -2);
+        panelParams.topMargin = dp(12);
+        page.addView(panel, panelParams);
+
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge = new TextView(activity);
+        badge.setText(right ? "✓" : "✗");
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(18);
+        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        badge.setTextColor(Color.WHITE);
+        GradientDrawable dot = shape(accent);
+        dot.setCornerRadius(dp(20));
+        badge.setBackground(dot);
+        head.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout copy = new LinearLayout(activity);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(dp(12), 0, 0, 0);
+        TextView title = addText(copy, right ? "Well done!" : "Let's learn this one", 17, true);
+        title.setTextColor(right
+                ? (light ? Color.parseColor("#681A7D") : Color.parseColor("#E2C4F5"))
+                : (light ? Color.parseColor("#8A4A12") : Color.parseColor("#F8C894")));
+        addText(copy, card.answer + " · " + card.reference, 15, true);
+        head.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        panel.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView explanation = addText(panel, card.explanation, 14, false);
+        explanation.setPadding(0, dp(10), 0, dp(12));
+        boolean last = round.position() == round.size();
+        ui.button(panel, last ? "See results" : "Next question", true).setOnClickListener(v -> {
+            if (!activeOwner()) return;
+            quizAnswered = false;
+            quizChosen = null;
+            if (round.next()) question();
+        });
+    }
+
+    /** Bible Quiz: a small rounded art tile above the question card. Padded so the star sits inside the clip. */
+    private void quizArt() {
+        ImageView art = new ImageView(activity);
+        art.setImageResource(org.perazimchurch.app.R.drawable.game_art_quiz);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setPadding(dp(6), dp(6), dp(6), dp(6));
+        art.setBackground(shape(PerazimTheme.COLOR_SURFACE_2_SOLID));
+        art.setClipToOutline(true);
+        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(56), dp(56));
+        params.bottomMargin = dp(10);
+        page.addView(art, params);
+    }
+
+    /** Bible Quiz answer badge: a filled circle with the option letter, drawn as the tile's start icon. */
+    private static final class LetterBadge extends Drawable {
+        private final String letter;
+        private final int fill;
+        private final int ink;
+        private final int size;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        LetterBadge(String letter, int fill, int ink, int size) {
+            this.letter = letter;
+            this.fill = fill;
+            this.ink = ink;
+            this.size = size;
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            float cx = bounds.exactCenterX();
+            float cy = bounds.exactCenterY();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(fill);
+            canvas.drawCircle(cx, cy, Math.min(bounds.width(), bounds.height()) / 2f, paint);
+            paint.setColor(ink);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextSize(Math.min(bounds.width(), bounds.height()) * 0.56f);
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            canvas.drawText(letter, cx, cy - (metrics.ascent + metrics.descent) / 2f, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+    }
+
+    /** After a result: the owner's page of levels, with cleared levels ticked and the next level marked. */
+    private LinearLayout levelStrip(String id, int level, int count) {
+        String stored = scorePrefix + id;
+        int unlocked = GameResults.unlockedLevel(scores, stored);
+        int first = ((level - 1) / 8) * 8 + 1;
+        int last = Math.min(count, first + 7);
+        int cleared = GameResults.clearedCount(scores, stored, count, false);
+        LinearLayout strip = new LinearLayout(activity);
+        strip.setOrientation(LinearLayout.VERTICAL);
+        strip.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable fill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
+        fill.setCornerRadius(dp(16));
+        fill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
+        strip.setBackground(fill);
+        addText(strip, "Levels " + first + " to " + last + " · " + cleared + " of " + count + " cleared", 12, true);
+        LinearLayout row = null;
+        for (int n = first; n <= last; n++) {
+            if ((n - first) % 4 == 0) {
+                row = new LinearLayout(activity);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+                rowParams.topMargin = dp(8);
+                strip.addView(row, rowParams);
+            }
+            LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(38), 1f);
+            cell.setMargins(dp(3), 0, dp(3), 0);
+            row.addView(levelNode(n, GameResults.isCleared(scores, stored, n), n == level,
+                    n == level + 1 && n <= unlocked, n > unlocked), cell);
+        }
+        return strip;
+    }
+
+    private TextView levelNode(int n, boolean cleared, boolean now, boolean next, boolean locked) {
+        boolean light = PerazimTheme.isLight();
+        int fillColor;
+        int strokeColor;
+        int textColor;
+        if (now) {
+            fillColor = PerazimTheme.COLOR_SUCCESS; strokeColor = PerazimTheme.COLOR_SUCCESS; textColor = Color.WHITE;
+        } else if (cleared) {
+            fillColor = light ? Color.parseColor("#F5ECF7") : Color.argb(66, 138, 43, 163);
+            strokeColor = PerazimTheme.COLOR_SUCCESS;
+            textColor = light ? Color.parseColor("#681A7D") : Color.parseColor("#E2C4F5");
+        } else if (next) {
+            fillColor = light ? Color.parseColor("#FFF1E5") : Color.argb(51, 225, 125, 47);
+            strokeColor = PerazimTheme.COLOR_ORANGE_BRAND;
+            textColor = light ? Color.parseColor("#8A4A12") : Color.parseColor("#F8C894");
+        } else {
+            fillColor = PerazimTheme.COLOR_SURFACE_2_SOLID;
+            strokeColor = light ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554");
+            textColor = PerazimTheme.COLOR_TEXT_SECONDARY;
+        }
+        TextView node = new TextView(activity);
+        node.setText(cleared ? "✓" : String.valueOf(n));
+        node.setGravity(Gravity.CENTER);
+        node.setTextSize(13);
+        node.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        node.setTextColor(textColor);
+        GradientDrawable fill = shape(fillColor);
+        fill.setStroke(dp(1), strokeColor);
+        node.setBackground(fill);
+        node.setAlpha(locked ? 0.55f : 1f);
+        node.setContentDescription("Level " + n + (cleared ? ", cleared" : locked ? ", locked" : ""));
+        return node;
     }
 
     private void finishRound() {
