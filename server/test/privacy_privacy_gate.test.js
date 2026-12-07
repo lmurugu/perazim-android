@@ -54,10 +54,19 @@ async function run() {
     assert.strictEqual(unpublishedNotice.status, 503, 'unpublished notice is unavailable');
     assert.ok(!JSON.stringify(unpublishedNotice).includes('Synthetic test privacy notice'), 'unpublished notice content is not exposed');
 
+    const noNoticePresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
+    assert.strictEqual(noNoticePresentation.status, 200, 'existing account can sign in when no notice is published');
+    assert.strictEqual(noNoticePresentation.json.notice_required, false, 'absence of a published notice is not an acknowledgement requirement');
+    assert.strictEqual(noNoticePresentation.json.code, 'NO_CURRENT_PUBLISHED_NOTICE');
+
     publishTestNotice('DRAFT');
     const draftNotice = await invoke(privacyRoutes, 'get', '/notice/current');
     assert.strictEqual(draftNotice.status, 503, 'draft notice is not publicly served');
     assert.ok(!JSON.stringify(draftNotice).includes(syntheticNotice), 'draft notice content is not exposed');
+
+    const draftPresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
+    assert.strictEqual(draftPresentation.status, 200, 'draft notice does not block existing-account sign-in');
+    assert.strictEqual(draftPresentation.json.notice_required, false, 'draft notice is not an acknowledgement requirement');
 
     publishTestNotice('PUBLISHED');
     const currentPublished = await invoke(privacyRoutes, 'get', '/notice/current');
