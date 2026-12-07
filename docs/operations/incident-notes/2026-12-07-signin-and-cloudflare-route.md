@@ -30,12 +30,14 @@ The presentation endpoint now returns `notice_required:false` and `NO_CURRENT_PU
 11. With Wi-Fi temporarily off and mobile data enabled, the phone browser reported `NS_ERROR_OFFLINE`; cellular reachability was not verified. Wi-Fi was restored.
 12. Cloudflare MCP read-only inspection found no Perazim Worker or VPC service in the single account exposed to this session. The configured public URL nevertheless returned health JSON on the phone. The local shell resolver and web-fetch tool could not independently reach that hostname. The current computer-use browser inventory was empty.
 13. No unique request ID is recorded by the health handler, so the public health request could not be correlated to an individual Fedora log entry. No API shutdown was attempted to test origin-unavailable behavior.
+14. The owner later supplied a phone screenshot showing the v78 app at the signed-in account home (16:00 EAT); no personal account details were copied into this note. Recent Fedora logs contained successful GET/POST responses, but the logger records method/status/duration only, so those entries cannot be uniquely attributed to this sign-in.
 
 ## Result and remaining checks
 
 - **Fixed and installed:** Android's erroneous sign-out for the no-current-notice state; the app is v78 on the connected Infinix.
 - **Verified:** local API healthy after restart; public health JSON returned on the phone over Wi-Fi; published-notice acknowledgement test path remains intact in synthetic tests; no notice was published and registration remains closed.
-- **Not yet verified:** an actual sign-in using the owner's account, because credentials must be entered privately by the owner; cellular data connectivity; the deployed Cloudflare Worker/VPC binding and exact connector-to-Fedora request correlation, because the Cloudflare integration exposed a different account with no matching Worker/service.
+- **Verified on device:** the owner-provided screenshot confirms v78 completed sign-in and displayed the account home. The app build contains the stable workers.dev API origin; public health also returned Perazim JSON from the phone over Wi-Fi.
+- **Not yet verified:** sign-in over cellular; the deployed Cloudflare Worker/VPC binding and exact connector-to-Fedora request correlation, because the Cloudflare integration exposed a different account with no matching Worker/service and the API logger has no per-request correlation ID.
 
 ## Short repeatable procedure
 
@@ -44,4 +46,4 @@ The presentation endpoint now returns `notice_required:false` and `NO_CURRENT_PU
 3. For a published synthetic notice, verify a receipt is issued, acknowledgement is recorded, and subsequent protected access passes.
 4. Confirm local Fedora health, then public health from the phone over Wi-Fi and cellular separately; restore the phone's original connectivity after each temporary test.
 5. Verify the Cloudflare account and VPC service that own the public Worker, and correlate a request only if the API has an approved non-sensitive request ID.
-6. Have the owner enter credentials privately to verify the actual app sign-in. Do not put credentials in logs, reports, tests, or chat.
+6. The owner-provided screenshot verifies this sign-in run. For a future reproduction, have the owner enter credentials privately; do not put credentials in logs, reports, tests, or chat.
