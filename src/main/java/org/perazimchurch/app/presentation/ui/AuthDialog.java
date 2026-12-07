@@ -399,6 +399,10 @@ public final class AuthDialog {
                         PinUpgradeDialog.offerIfShort(context, authToken, pin);
                         PrivacyNoticeRemoteSource.fetchPresentation(context, authToken, new PrivacyNoticeRemoteSource.PresentationCallback() {
                             @Override public void onReady(@NonNull org.json.JSONObject presentation) {
+                                if (presentation.has("notice_required") && !presentation.optBoolean("notice_required", true)) {
+                                    finishLogin(context, user, listener, dialog, progressBar, btnSubmit);
+                                    return;
+                                }
                                 if (presentation.optBoolean("acknowledged", false)) {
                                     finishLogin(context, user, listener, dialog, progressBar, btnSubmit);
                                     return;

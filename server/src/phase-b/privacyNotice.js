@@ -42,7 +42,11 @@ async function getCurrentNotice() {
        FROM privacy_notice_versions WHERE is_active=TRUE LIMIT 1`
   );
   const row = result.rows[0];
-  if (!row) throw new Error('No active privacy notice is configured');
+  if (!row) {
+    const error = new Error('No active privacy notice is configured');
+    error.code = 'NO_ACTIVE_PRIVACY_NOTICE';
+    throw error;
+  }
   const documentPath = path.resolve(__dirname, '../..', row.document_path);
   if (path.dirname(documentPath) !== path.resolve(__dirname, '../..')) {
     throw new Error('Privacy notice path is outside the approved document directory');

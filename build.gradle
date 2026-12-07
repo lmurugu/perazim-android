@@ -67,7 +67,7 @@ android {
         minSdk 24
         targetSdk 36
         versionCode 5
-        versionName "2.2.3"
+        versionName "2.2.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
@@ -84,7 +84,7 @@ android {
     // Local debug and validation builds must upgrade the shared phone install in place.
     applicationVariants.all { variant ->
         if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
-            variant.outputs.each { output -> output.versionCodeOverride = 77 }
+            variant.outputs.each { output -> output.versionCodeOverride = 78 }
         }
     }
     signingConfigs {

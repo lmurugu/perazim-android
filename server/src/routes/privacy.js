@@ -84,7 +84,12 @@ router.get('/public-policy', async (req, res) => {
 router.post('/presentation', requireAuth, async (req, res) => {
   try {
     const notice = await getCurrentNotice();
-    if (!publicationIsCurrent(notice)) return res.status(503).json({ error: 'Published privacy document unavailable' });
+    // Match the auth gate: existing-account sign-in needs acknowledgement only
+    // when a current, published notice exists. Draft/unpublished notices remain
+    // private, and storage/integrity failures still fail closed as 503.
+    if (!publicationIsCurrent(notice)) {
+      return res.json({ notice_required: false, acknowledged: false, code: 'NO_CURRENT_PUBLISHED_NOTICE' });
+    }
     const existingAck = isPostgresActive()
       ? await query(`SELECT 1 FROM privacy_notice_acknowledgements WHERE user_id=$1 AND notice_version=$2 AND content_hash=$3 LIMIT 1`, [req.user.id, notice.version, notice.content_hash])
       : { rows: memoryStore.privacy_notice_acknowledgements.filter(row => row.user_id === req.user.id && row.notice_version === notice.version && row.content_hash === notice.content_hash) };
@@ -99,7 +104,10 @@ router.post('/presentation', requireAuth, async (req, res) => {
       [receiptHash, req.user.id, notice.version, notice.content_hash, presentedAt, presentedAt + RECEIPT_TTL_MS]
     ));
     return res.json({ version: notice.version, sha256: notice.content_hash, content: notice.content, presented_at: presentedAt, receipt });
-  } catch (_) {
+  } catch (error) {
+    if (error && error.code === 'NO_ACTIVE_PRIVACY_NOTICE') {
+      return res.json({ notice_required: false, acknowledged: false, code: 'NO_CURRENT_PUBLISHED_NOTICE' });
+    }
     return res.status(503).json({ error: 'Published privacy document unavailable' });
   }
 });
