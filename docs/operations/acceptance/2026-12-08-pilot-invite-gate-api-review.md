@@ -7,6 +7,7 @@
 
 - Live API source reference reported by the coordinator: `db31667e6d55e1643da7cc8139b9d20f39dcb26a` (`fix/privacy-sign-in-20261207`). This source does not enforce pilot invitations in registration.
 - This implementation branch starts from that exact API SHA: `fix/pilot-invite-gate-20261208`.
+- Feature implementation commit: `6e7cb8228bd98d5b3d18e0ac89769e0fe00b4550` (local only; not pushed).
 - The separately maintained Release Readiness checkout is at `f3ceceec09e282cc618517044daf3d77fc7cfbe3` and has uncommitted API and Android candidate changes.
 - The live API checkout and Release Readiness checkout were not edited. No live database, notice, environment flag, service, Cloudflare resource, phone, or production route was changed.
 
@@ -47,6 +48,8 @@ The uncommitted Release Readiness candidate contains invitation parsing in `Main
 ## Release status and safe next step
 
 This patch is not a release approval. The coordinator’s latest evidence says the production privacy-notice endpoint is still unavailable and the invite gate is absent from the running API source. No notice was published and no signup was enabled. The production Worker/tunnel was left unchanged.
+
+Read-only Fedora check on 8 December: `perazim-api.service` and the correctly named `perazim-cloudflared-vpc.service` were active; the API listened on loopback port 3000. `/api/health` returned `healthy`, version `1.0.0`; `/api/privacy/notice/current` returned HTTP 503. This confirms the local API and outbound tunnel service state, but it does not prove a fresh public Worker-to-Fedora request correlation or cellular app request. No service or route was changed.
 
 Before any live update: resolve the canonical 0025/0026 sequence in the integration checkout; verify the approved, effective privacy notice and the live server’s fail-closed invite configuration; verify the intended administrator permission grant and rollback package; then run the integrated API and Android acceptance checks. Any eventual API deployment must keep new registration closed unless the approved invite mode is deliberately enabled. Existing sign-in and the Cloudflare route must remain intact.
 
