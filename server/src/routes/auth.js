@@ -27,8 +27,9 @@ const TIMING_DUMMY_HASH = bcrypt.hashSync('timing-only-not-a-pin', 12);
 const registerIpLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Too many attempts. Please try again later.' } });
 const registerPhoneLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `phone:${String(req.body && req.body.phone || '')}`, message: { error: 'Too many attempts. Please try again later.' } });
 const changePinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `user:${req.user ? req.user.id : req.ip}`, message: { error: 'Too many attempts. Please try again later.' } });
-const { phaseBDatabaseAllowed, phaseBTransaction, newId } = require('../phase-b/security');
+const { PhaseBError, phaseBDatabaseAllowed, phaseBTransaction, newId, requireAdminAuthority, writeAudit } = require('../phase-b/security');
 const { getCurrentNotice, recordAcknowledgement } = require('../phase-b/privacyNotice');
+const { createInvitation, isInvitationCode, redeemInvitation } = require('../pilotRegistration');
 
 const router = express.Router();
 
@@ -82,9 +83,62 @@ function normalizePhone(phone) {
   return validateAndNormalizePhone(phone) || '';
 }
 
+function isCurrentPublishedNotice(document, now = Date.now()) {
+  const effectiveAt = Number(document?.effective_at);
+  return document?.publication_status === 'PUBLISHED' &&
+    Number.isSafeInteger(effectiveAt) && effectiveAt > 0 && effectiveAt <= now && !document.withdrawn_at;
+}
+
+router.post('/invitations', requireAuth, async (req, res) => {
+  if (process.env.PERAZIM_PILOT_INVITES_ENABLED !== 'true' || !isPostgresActive()) {
+    return res.status(503).json({ code: 'REGISTRATION_CLOSED', error: 'Pilot invitations are unavailable.' });
+  }
+  const phone = validateAndNormalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Enter a valid Kenyan mobile number.' });
+  const lifetimeDays = req.body?.lifetime_days === undefined ? 7 : Number(req.body.lifetime_days);
+  if (!Number.isInteger(lifetimeDays) || lifetimeDays < 1 || lifetimeDays > 14) {
+    return res.status(400).json({ error: 'Invitation lifetime must be from 1 to 14 days.' });
+  }
+  const privilegedToken = req.get('X-Privileged-Session') || '';
+  if (!privilegedToken) return res.status(401).json({ code: 'STEP_UP_REQUIRED', error: 'Fresh administrator authentication is required.' });
+  const now = Date.now();
+  try {
+    const invitation = await withTransaction(async client => {
+      await requireAdminAuthority(client, {
+        userId: req.user.id, authToken: req.token, privilegedToken,
+        capability: 'registration.invite.issue', scope: 'global', now, lock: true
+      });
+      const created = await createInvitation(client, phone, now + lifetimeDays * 86400000);
+      await writeAudit(client, {
+        actorId: req.user.id, action: 'pilot.registration_invite.issue',
+        resourceType: 'PILOT_INVITATION',
+        resourceId: crypto.createHash('sha256').update(created.code).digest('hex'),
+        requestId: crypto.randomUUID(), createdAt: now
+      });
+      return created;
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Pragma', 'no-cache');
+    return res.status(201).json({ invitation_code: invitation.code, expires_at: invitation.expiresAt });
+  } catch (error) {
+    if (error instanceof PhaseBError) return res.status(error.status).json({ code: error.code, error: error.message });
+    logRegistrationFailure('pilot_invitation_issue_failed', error);
+    return res.status(503).json({ error: 'The invitation could not be issued right now.' });
+  }
+});
+
 // POST /api/auth/register
 router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, res) => {
   try {
+    const production = process.env.NODE_ENV === 'production';
+    const inviteRequired = production || process.env.PERAZIM_PILOT_INVITES_ENABLED === 'true';
+    if (inviteRequired && (process.env.PERAZIM_PILOT_INVITES_ENABLED !== 'true' || !isPostgresActive())) {
+      return res.status(503).json({ code: 'REGISTRATION_CLOSED', error: 'Pilot registration is closed.' });
+    }
+    const inviteCode = req.body?.invite_code;
+    if (inviteRequired && !isInvitationCode(inviteCode)) {
+      return res.status(403).json({ code: 'INVITATION_REQUIRED', error: 'An active invitation for this phone number is required.' });
+    }
     let { phone, pin, name, campus_id } = req.body;
     if (!phone || !pin || !name) {
       return res.status(400).json({ error: 'Phone number, PIN, and full name are required' });
@@ -108,7 +162,7 @@ router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, re
     } catch (_) {
       return res.status(503).json({ error: 'Registration is temporarily unavailable. Please try again later.' });
     }
-    if (process.env.NODE_ENV === 'production' && currentNotice.publication_status !== 'PUBLISHED') {
+    if (inviteRequired && !isCurrentPublishedNotice(currentNotice)) {
       return res.status(503).json({ error: 'Registration is temporarily unavailable until the privacy notice is approved and published.' });
     }
     if (noticeAcknowledged !== true || noticeVersion !== currentNotice.version ||
@@ -120,20 +174,31 @@ router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, re
       return res.status(400).json({ error: 'PIN must be 6 to 12 digits' });
     }
 
-    // Check existing
-    const existing = await query('SELECT * FROM users WHERE phone = $1', [normPhone]);
-    if (existing.rows && existing.rows.length > 0) {
-      return res.status(409).json({ error: 'An account with this phone number already exists. Please log in.' });
-    }
-
-    const pinHash = await bcrypt.hash(pin, 12);
     const userId = 'user_' + crypto.randomUUID();
-    const now = Date.now();
+    let now;
     const campus = campus_id || 'campus_embu';
     // Starting allowance is server-owned; clients cannot grant themselves points.
     const initialGracePoints = 0;
 
     await withTransaction(async client => {
+      if (inviteRequired && !await redeemInvitation(client, inviteCode, normPhone)) {
+        throw Object.assign(new Error('Invitation unavailable'), { code: 'INVITATION_REQUIRED' });
+      }
+      const existing = await client.query('SELECT 1 FROM users WHERE phone = $1', [normPhone]);
+      if (existing.rows.length) {
+        throw Object.assign(new Error('Account already exists'), { code: 'ACCOUNT_EXISTS' });
+      }
+      const pinHash = await bcrypt.hash(pin, 12);
+      now = Date.now();
+      if (inviteRequired) {
+        const current = await client.query(
+          `SELECT 1 FROM privacy_notice_versions WHERE version=$1 AND content_hash=$2 AND is_active=TRUE
+            AND publication_status='PUBLISHED' AND withdrawn_at IS NULL AND effective_at <= $3 FOR SHARE`,
+          [currentNotice.version, currentNotice.content_hash, now]);
+        if (!current.rowCount) {
+          throw Object.assign(new Error('Notice no longer available'), { code: 'NOTICE_UNAVAILABLE' });
+        }
+      }
       await client.query(
         'INSERT INTO users (id, phone, pin_hash, name, campus_id, role, avatar_url, xp, streak, grace_points, is_active, created_at, updated_at, age_confirmed_at, age_policy_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)',
         [userId, normPhone, pinHash, name.trim(), campus, 'MEMBER', '', 0, 0, initialGracePoints, true, now, now, now, AGE_POLICY_VERSION]
@@ -181,6 +246,15 @@ router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, re
     const session = await issueSession(userObj);
     return res.status(201).json({ ...session, user: userObj });
   } catch (err) {
+    if (err.code === 'INVITATION_REQUIRED') {
+      return res.status(403).json({ code: 'INVITATION_REQUIRED', error: 'An active invitation for this phone number is required.' });
+    }
+    if (err.code === 'ACCOUNT_EXISTS') {
+      return res.status(409).json({ error: 'An account with this phone number already exists. Please log in.' });
+    }
+    if (err.code === 'NOTICE_UNAVAILABLE') {
+      return res.status(503).json({ error: 'Registration is temporarily unavailable. Reopen the signup form to load the current privacy notice.' });
+    }
     logRegistrationFailure('registration_failed', err);
     return res.status(500).json({ error: 'Server error during registration' });
   }

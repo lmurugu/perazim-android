@@ -24,7 +24,8 @@
     "test:governed-ai": "node test/offline_knowledge_package.test.js && node test/governed_knowledge.test.js && node test/knowledge_governance.test.js && node test/scripture_corpus.test.js && node test/response_validation.test.js && node test/online_ai_contract.test.js && node test/worker_service_auth.test.js",
     "db:migrate": "node scripts/db-migrate.js",
     "test:media-feed": "node test/media_feed.test.js",
-    "test:community-profiles": "node test/community_profiles_friends.test.js"
+    "test:community-profiles": "node test/community_profiles_friends.test.js",
+    "test:pilot-registration-invite": "node test/pilot_registration_invite.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
