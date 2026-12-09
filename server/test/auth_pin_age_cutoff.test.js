@@ -3,6 +3,7 @@
 // Review corrections 1-3: age confirmation at sign-up, one login answer for every
 // failure, legacy 4-digit PINs still sign in, PIN change revokes older tokens.
 // Runs on a fresh disposable PostgreSQL database.
+require('./enable_open_registration_for_synthetic_tests');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const { assertDisposableTestDatabase } = require('./test_database_safety');

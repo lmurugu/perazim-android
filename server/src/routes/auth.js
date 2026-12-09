@@ -125,7 +125,11 @@ router.post('/invitations', requireAuth, async (req, res) => {
 router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, res) => {
   try {
     const production = process.env.NODE_ENV === 'production';
-    const inviteRequired = production || process.env.PERAZIM_PILOT_INVITES_ENABLED === 'true';
+    // Registration is invitation-only outside the explicit synthetic test
+    // opt-out. A false flag never opens development, staging, or production.
+    const syntheticOpenRegistration = process.env.NODE_ENV === 'test' &&
+      process.env.PERAZIM_PILOT_INVITES_ENABLED === 'false';
+    const inviteRequired = !syntheticOpenRegistration;
     if (inviteRequired && (process.env.PERAZIM_PILOT_INVITES_ENABLED !== 'true' || !isPostgresActive())) {
       return res.status(503).json({ code: 'REGISTRATION_CLOSED', error: 'Pilot registration is closed.' });
     }

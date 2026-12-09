@@ -2,6 +2,7 @@
 delete process.env.DATABASE_URL;
 process.env.NODE_ENV = 'test';
 process.env.ALLOW_MEMORY_STORE = 'true';
+require('./enable_open_registration_for_synthetic_tests');
 const http = require('http');
 const { app, startServer } = require('../src/index');
 const { memoryStore } = require('../src/db');

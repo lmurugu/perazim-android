@@ -1,5 +1,6 @@
 'use strict';
 
+require('./enable_open_registration_for_synthetic_tests');
 const assert = require('assert');
 const { memoryStore } = require('../src/db');
 const authRoutes = require('../src/routes/auth');

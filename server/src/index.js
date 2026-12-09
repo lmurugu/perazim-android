@@ -21,6 +21,14 @@ const app = express();
 app.set('trust proxy', proxyTrustSetting(process.env.TRUST_PROXY_HOPS));
 const PORT = process.env.PORT || 3000;
 
+function resolveBindAddress(address = process.env.BIND_ADDRESS) {
+  if (!address) return '127.0.0.1';
+  if (address !== '127.0.0.1') {
+    throw new Error('BIND_ADDRESS must be 127.0.0.1 for the private API listener.');
+  }
+  return address;
+}
+
 // Security headers and CORS (plan 3.5 / audit S-02, S-03).
 // The mobile client does not need CORS. Browser origins are allowed only when listed in ALLOWED_ORIGINS.
 app.disable('x-powered-by');
@@ -108,6 +116,7 @@ if (process.env.NODE_ENV === 'production') {
 
 async function startServer() {
   validateStartup();
+  const bindAddress = resolveBindAddress();
   try {
     await initDb();
   } catch (err) {
@@ -118,9 +127,6 @@ async function startServer() {
   const erasureCleanupWorker = startErasureUploadCleanupWorker();
   const invitationCleanupWorker = startPilotInvitationCleanupWorker();
   return new Promise((resolve, reject) => {
-    // The production origin is reached only through the local Cloudflare tunnel.
-    // Never expose the API on a public or LAN interface.
-    const bindAddress = '127.0.0.1';
     const server = app.listen(PORT, bindAddress, () => {
       console.log(`🚀 Perazim Church Server listening on port ${PORT}`);
       server.on('close', () => {
@@ -141,4 +147,4 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = { app, startServer, validateStartup };
+module.exports = { app, startServer, validateStartup, resolveBindAddress };
