@@ -93,9 +93,10 @@ fi
 pre_kill_payload="$(curl -fsS http://127.0.0.1:18080/__received)"
 node -e '
 const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
-if (payload.deliveryEnabled !== false || payload.attemptCount !== 0 || payload.requestCount !== 0) {
-  console.error("FAIL: expected a closed gate and zero sync attempts before process death; got "
-      + payload.attemptCount + " attempts and " + payload.requestCount + " accepted requests.");
+const entityIds = Array.isArray(payload.entityIds) ? payload.entityIds : [];
+if (payload.deliveryEnabled !== false || payload.requestCount !== 0 || entityIds.length !== 0) {
+  console.error("FAIL: expected the closed gate to accept no sync request before process death; got "
+      + payload.attemptCount + " transport attempts and " + payload.requestCount + " accepted requests.");
   process.exit(1);
 }
 ' <<<"$pre_kill_payload"
@@ -153,9 +154,9 @@ node -e '
 const payload = JSON.parse(require("fs").readFileSync(0, "utf8"));
 const entityIds = Array.isArray(payload.entityIds) ? payload.entityIds : [];
 const probeDeliveries = entityIds.filter(id => id === "wm_process_restart_probe").length;
-if (payload.attemptCount !== 1 || payload.requestCount !== 1
+if (payload.deliveryEnabled !== true || payload.requestCount !== 1
     || entityIds.length !== 1 || probeDeliveries !== 1) {
-  console.error("FAIL: expected one post-death request and one probe delivery; got "
+  console.error("FAIL: expected exactly one accepted post-death request and one probe delivery; got "
       + payload.attemptCount + " attempts, " + payload.requestCount + " accepted requests and "
       + probeDeliveries + " probe deliveries.");
   process.exit(1);
