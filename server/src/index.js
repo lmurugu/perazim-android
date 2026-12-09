@@ -14,6 +14,8 @@ const membershipRoutes = require('./routes/membership');
 const adminMembershipRoutes = require('./routes/adminMembership');
 const privacyRoutes = require('./routes/privacy');
 const aiRoutes = require('./routes/ai');
+const { startErasureUploadCleanupWorker } = require('./privacy/erasureUploadCleanup');
+const { startPilotInvitationCleanupWorker } = require('./pilotRegistration');
 
 const app = express();
 app.set('trust proxy', proxyTrustSetting(process.env.TRUST_PROXY_HOPS));
@@ -113,13 +115,25 @@ async function startServer() {
     process.exit(1);
     throw err;
   }
+  const erasureCleanupWorker = startErasureUploadCleanupWorker();
+  const invitationCleanupWorker = startPilotInvitationCleanupWorker();
   return new Promise((resolve, reject) => {
-    const bindAddress = process.env.NODE_ENV === 'test' ? '127.0.0.1' : '0.0.0.0';
+    // The production origin is reached only through the local Cloudflare tunnel.
+    // Never expose the API on a public or LAN interface.
+    const bindAddress = '127.0.0.1';
     const server = app.listen(PORT, bindAddress, () => {
       console.log(`🚀 Perazim Church Server listening on port ${PORT}`);
+      server.on('close', () => {
+        erasureCleanupWorker.stop();
+        invitationCleanupWorker.stop();
+      });
       resolve(server);
     });
-    server.on('error', reject);
+    server.on('error', error => {
+      erasureCleanupWorker.stop();
+      invitationCleanupWorker.stop();
+      reject(error);
+    });
   });
 }
 

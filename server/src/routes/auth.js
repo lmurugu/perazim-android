@@ -28,7 +28,7 @@ const registerIpLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, stand
 const registerPhoneLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `phone:${String(req.body && req.body.phone || '')}`, message: { error: 'Too many attempts. Please try again later.' } });
 const changePinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `user:${req.user ? req.user.id : req.ip}`, message: { error: 'Too many attempts. Please try again later.' } });
 const { PhaseBError, phaseBDatabaseAllowed, phaseBTransaction, newId, requireAdminAuthority, writeAudit } = require('../phase-b/security');
-const { getCurrentNotice, recordAcknowledgement } = require('../phase-b/privacyNotice');
+const { getCurrentNotice, publicationIsCurrent, recordAcknowledgement } = require('../phase-b/privacyNotice');
 const { createInvitation, isInvitationCode, redeemInvitation } = require('../pilotRegistration');
 
 const router = express.Router();
@@ -81,12 +81,6 @@ function validateAndNormalizePhone(phone) {
 
 function normalizePhone(phone) {
   return validateAndNormalizePhone(phone) || '';
-}
-
-function isCurrentPublishedNotice(document, now = Date.now()) {
-  const effectiveAt = Number(document?.effective_at);
-  return document?.publication_status === 'PUBLISHED' &&
-    Number.isSafeInteger(effectiveAt) && effectiveAt > 0 && effectiveAt <= now && !document.withdrawn_at;
 }
 
 router.post('/invitations', requireAuth, async (req, res) => {
@@ -162,7 +156,7 @@ router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, re
     } catch (_) {
       return res.status(503).json({ error: 'Registration is temporarily unavailable. Please try again later.' });
     }
-    if (inviteRequired && !isCurrentPublishedNotice(currentNotice)) {
+    if (inviteRequired && !publicationIsCurrent(currentNotice)) {
       return res.status(503).json({ error: 'Registration is temporarily unavailable until the privacy notice is approved and published.' });
     }
     if (noticeAcknowledged !== true || noticeVersion !== currentNotice.version ||

@@ -17,6 +17,12 @@ function hashContent(content) {
   return crypto.createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
+function publicationIsCurrent(document, now = Date.now()) {
+  const effectiveAt = Number(document?.effective_at);
+  return document?.publication_status === 'PUBLISHED' &&
+    Number.isSafeInteger(effectiveAt) && effectiveAt > 0 && effectiveAt <= now && !document.withdrawn_at;
+}
+
 async function getCurrentNotice() {
   if (!isPostgresActive()) {
     const testNotice = process.env.NODE_ENV === 'test' ? memoryStore.data01TestPrivacyNotice : null;
@@ -77,5 +83,6 @@ module.exports = {
   ACKNOWLEDGEMENT_TEXT,
   getCurrentNotice,
   hashContent,
+  publicationIsCurrent,
   recordAcknowledgement
 };
