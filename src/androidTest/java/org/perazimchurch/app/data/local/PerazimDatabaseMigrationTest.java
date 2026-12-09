@@ -153,11 +153,10 @@ public class PerazimDatabaseMigrationTest {
         String xpKey = GamificationStore.KEY_PREFIX_XP + FIXTURE_USER_ID;
         String graceKey = GamificationStore.KEY_PREFIX_GRACE + FIXTURE_USER_ID;
         preferences.edit().putInt(xpKey, 73).putInt(graceKey, 0).commit();
-        PerazimDatabase source = null;
+        SupportSQLiteDatabase sourceDb = null;
         PerazimDatabase restored = null;
         try {
-            source = Room.databaseBuilder(context, PerazimDatabase.class, sourceName).build();
-            SupportSQLiteDatabase sourceDb = source.getOpenHelper().getWritableDatabase();
+            sourceDb = helper.createDatabase(sourceName, 6);
             seedUser(sourceDb);
             seedVerse(sourceDb);
             seedMessageAndDraft(sourceDb);
@@ -166,8 +165,8 @@ public class PerazimDatabaseMigrationTest {
                 assertEquals("Checkpoint should complete without a busy writer", 0,
                         checkpoint.getInt(0));
             }
-            source.close();
-            source = null;
+            sourceDb.close();
+            sourceDb = null;
 
             File sourceFile = context.getDatabasePath(sourceName);
             File restoredFile = context.getDatabasePath(restoredName);
@@ -176,15 +175,21 @@ public class PerazimDatabaseMigrationTest {
                     !walFile.exists() || walFile.length() == 0);
             copyDatabaseFile(sourceFile, restoredFile);
 
-            restored = Room.databaseBuilder(context, PerazimDatabase.class, restoredName).build();
+            restored = Room.databaseBuilder(context, PerazimDatabase.class, restoredName)
+                    .addMigrations(PerazimDatabase.MIGRATION_6_7)
+                    .build();
             SupportSQLiteDatabase restoredDb = restored.getOpenHelper().getWritableDatabase();
             assertEquals(7, pragmaInt(restoredDb, "user_version"));
             assertFixtureRowsPreserved(restoredDb, FIXTURE_VERSE_ID, "synthetic private note");
+            assertEquals(0, scalarInt(restoredDb,
+                    "SELECT COUNT(*) FROM sync_queue WHERE nextAttemptAt != 0"));
+            assertTrue("Migrated queue sequence should be populated",
+                    scalarInt(restoredDb, "SELECT MAX(sequenceNumber) FROM sync_queue") > 0);
             assertEquals("Database copy must not replace the separate preferences file", 73,
                     preferences.getInt(xpKey, -1));
             assertEquals(0, preferences.getInt(graceKey, -1));
         } finally {
-            if (source != null) source.close();
+            if (sourceDb != null) sourceDb.close();
             if (restored != null) restored.close();
             context.deleteDatabase(sourceName);
             context.deleteDatabase(restoredName);
