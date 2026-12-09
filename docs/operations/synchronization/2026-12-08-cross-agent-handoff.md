@@ -1,6 +1,6 @@
 # Perazim Android synchronization reference
 
-Checkpoint UTC: 2026-12-09 05:33:20Z
+Checkpoint UTC: 2026-12-09 05:44:45Z
 Canonical repository: https://github.com/lmurugu/perazim-android
 
 This sanitized source and readiness handoff does not authorize a merge, production change, signup opening, phone-data change, or release.
@@ -28,6 +28,10 @@ PR #91 records validation version 36 built and installed, with the Community hea
 The current Cloudflare connector exposes an account with zero Worker scripts and this CUA session has no browser surface, so production configuration was not independently verified. A coordinator report says public and Fedora loopback health returned HTTP 200 and the current privacy notice endpoint returned HTTP 503. Those response pairs do not uniquely correlate a public request to an origin log.
 
 The active privacy notice, owner approval, invite enforcement, migration and recovery readiness, and exact-device authenticated app flow remain unverified. Coordinator ADB evidence reports no attached Android device. Keep signup closed; this handoff does not authorize release.
+
+## Artifact cleanup review
+
+A read-only inventory found 24 Perazim APK outputs across the app build, worktrees, release folder, and game-redesign folder; Android SDK images were excluded. One pair of debug APKs is byte-identical. No local Gradle build process or open APK handle was found, but external worktree, agent, deployment, release dependencies, and rebuildability are not proven. All outputs remain preserved; no cleanup occurred and 0 bytes were reclaimed. The release/pilot artifact, v78 validation artifact, and unique outputs remain untouched. Exact private paths and hashes stay in the local operational handoff.
 
 ## Next actions
 
