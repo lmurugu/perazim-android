@@ -1,5 +1,6 @@
 'use strict';
 
+require('./enable_open_registration_for_synthetic_tests');
 const assert = require('assert/strict');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');

@@ -1,6 +1,7 @@
 'use strict';
 
 // Synthetic current-authority gate. Never accepts an application database URL.
+require('./enable_open_registration_for_synthetic_tests');
 const assert = require('assert/strict');
 const crypto = require('crypto');
 const { Pool } = require('pg');

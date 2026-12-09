@@ -3,6 +3,7 @@
 // Plan C.2: an erasure request must remove the member's personal content
 // and leave other members' content intact. Runs on a fresh disposable database.
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { assertDisposableTestDatabase } = require('./test_database_safety');
 const { initDb, query, withTransaction, closeDb } = require('../src/db');
 const { eraseMemberData } = require('../src/privacy/erasure');
@@ -26,8 +27,8 @@ async function run() {
   assert.equal((await query(`SELECT COUNT(*)::int AS n FROM messages WHERE id = 'msg_1'`)).rows[0].n, 1, 'fixture message is stored before erasure');
   await query(`INSERT INTO connections (id, requester_id, recipient_id, status, created_at) VALUES ('conn_1', 'erase_a', 'erase_b', 'ACCEPTED', $1)`, [now]);
 
-  const result = await withTransaction(client => eraseMemberData(client, 'erase_a', now));
-  assert.ok(Array.isArray(result.filenames));
+  const result = await withTransaction(client => eraseMemberData(client, 'erase_a', now, crypto.randomUUID()));
+  assert.equal(result.queuedUploadCount, 0, 'no upload files are queued when the account owns none');
 
   assert.equal((await query(`SELECT COUNT(*)::int AS n FROM prayers WHERE author_id = 'erase_a'`)).rows[0].n, 0, 'member prayers are removed');
   assert.equal((await query(`SELECT COUNT(*)::int AS n FROM prayer_amens WHERE user_id = 'erase_a'`)).rows[0].n, 0, 'member amens are removed');

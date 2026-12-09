@@ -3,6 +3,7 @@
  * Tests real PostgreSQL integration for all Phase B Community features.
  */
 
+require('./enable_open_registration_for_synthetic_tests');
 const { assertDisposableTestDatabase } = require('./test_database_safety');
 if (!process.env.DATABASE_URL) {
   throw new Error('Set DATABASE_URL to a disposable test database before running community_api.test.js');

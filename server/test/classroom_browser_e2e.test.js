@@ -1,3 +1,4 @@
+require('./enable_open_registration_for_synthetic_tests');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');

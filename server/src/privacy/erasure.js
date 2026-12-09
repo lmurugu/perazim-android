@@ -11,12 +11,17 @@
 //    hash is replaced with random data.
 //  - Membership claims keep their decision and date for governance, but the name
 //    and phone are replaced.
+//  - Pending correction proposals contain profile text; erase that payload when
+//    the subject account is anonymised. Fulfilled/rejected proposals are removed
+//    at decision time, while a payload hash and append-only work event remain.
 //  - Append-only accountability records (audit log, consent history, request
 //    history, membership history, privacy acknowledgements) cannot be changed by
 //    design. They are retained under the legal-obligation rule in the Privacy Policy.
 //    They hold no free-text personal content.
 //
-// Returns the uploaded filenames so the caller can delete the files after commit.
+// Adds owned uploads to a durable cleanup queue in the same transaction as the
+// database erasure. A separate worker removes bytes after commit and advances
+// the request to COMPLETED only when every queued file is gone.
 
 const crypto = require('crypto');
 
@@ -62,8 +67,14 @@ const ERASURE_POLICY = {
   'revoked_tokens.user_id': 'keep: revocation list until the token expires (security)',
   'consent_events.user_id': 'keep: append-only consent history',
   'data_subject_requests.requester_id': 'keep: append-only request history',
+  'data_subject_requests.assigned_to': 'keep: append-only privacy request review history',
+  'data_subject_requests.verified_by': 'keep: append-only privacy request review history',
+  'data_subject_requests.completed_by': 'keep: append-only privacy request review history',
   'data_subject_request_events.actor_id': 'keep: append-only request history',
   'data_subject_request_revisions.actor_id': 'keep: append-only request history',
+  'privacy_request_correction_proposals.submitted_by': 'delete: remove proposed profile text on erasure',
+  'privacy_request_work_events.actor_id': 'keep: append-only privacy request review history',
+  'privacy_request_work_events.target_user_id': 'keep: append-only privacy request review history',
   'privacy_notice_acknowledgements.user_id': 'keep: append-only acknowledgement evidence',
   'privacy_presentation_receipts.user_id': 'keep: append-only acknowledgement evidence',
   'privacy_publication_events.actor_id': 'keep: append-only publication history',
@@ -100,12 +111,35 @@ const ERASURE_POLICY = {
 };
 
 
-async function eraseMemberData(client, userId, now = Date.now()) {
+async function eraseMemberData(client, userId, now = Date.now(), requestInternalId = null) {
   if (typeof userId !== 'string' || !userId) throw new Error('eraseMemberData requires a user id');
 
-  // Uploaded media first: collect filenames before the rows disappear.
+  // Serialize against an in-flight upload transaction. The upload route takes
+  // this same row lock before it can register an owned file, so no new media
+  // row can appear after this transaction has enumerated the account's files.
+  const account = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+  if (!account.rows.length) throw new Error('The account to erase no longer exists');
+
+  // Queue only media rows owned by this account before their ownership rows are
+  // removed. Filenames remain server-side and are never returned or logged.
   const media = await client.query('SELECT filename FROM community_media WHERE owner_id = $1', [userId]);
-  const filenames = media.rows.map(row => row.filename);
+  if (media.rows.length && !requestInternalId) {
+    const error = new Error('A request record is required to queue owned uploads');
+    error.code = 'ERASURE_CLEANUP_REQUEST_REQUIRED';
+    throw error;
+  }
+  for (const row of media.rows) {
+    if (typeof row.filename !== 'string' || !/^att_[A-Za-z0-9_.-]{1,123}$/.test(row.filename)) {
+      const error = new Error('An owned upload has an unsafe storage reference');
+      error.code = 'ERASURE_CLEANUP_UNSAFE_REFERENCE';
+      throw error;
+    }
+    await client.query(
+      `INSERT INTO privacy_erasure_upload_cleanup (id,request_id,filename,status,attempt_count,next_attempt_at,created_at)
+       VALUES ($1,$2,$3,'PENDING',0,$4,$4) ON CONFLICT (request_id,filename) DO NOTHING`,
+      [crypto.randomUUID(), requestInternalId, row.filename, now]
+    );
+  }
 
   // Dependants of the member's posts, then the posts themselves.
   await client.query(`DELETE FROM post_amens WHERE post_id IN (SELECT id FROM community_posts WHERE author_id = $1)`, [userId]);
@@ -156,7 +190,12 @@ async function eraseMemberData(client, userId, now = Date.now()) {
     [userId, erasedPhone, crypto.randomBytes(32).toString('hex'), now, Math.floor(now / 1000) + 1]
   );
 
-  return { filenames };
+  // Correction proposal values are personal content, not append-only evidence.
+  // The trigger permits this deletion only after the linked account is inactive
+  // in the same transaction as a pending ERASURE request.
+  await client.query('DELETE FROM privacy_request_correction_proposals WHERE submitted_by=$1', [userId]);
+
+  return { queuedUploadCount: media.rows.length };
 }
 
 module.exports = { eraseMemberData, ERASURE_POLICY };

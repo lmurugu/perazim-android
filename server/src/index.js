@@ -14,10 +14,20 @@ const membershipRoutes = require('./routes/membership');
 const adminMembershipRoutes = require('./routes/adminMembership');
 const privacyRoutes = require('./routes/privacy');
 const aiRoutes = require('./routes/ai');
+const { startErasureUploadCleanupWorker } = require('./privacy/erasureUploadCleanup');
+const { startPilotInvitationCleanupWorker } = require('./pilotRegistration');
 
 const app = express();
 app.set('trust proxy', proxyTrustSetting(process.env.TRUST_PROXY_HOPS));
 const PORT = process.env.PORT || 3000;
+
+function resolveBindAddress(address = process.env.BIND_ADDRESS) {
+  if (!address) return '127.0.0.1';
+  if (address !== '127.0.0.1') {
+    throw new Error('BIND_ADDRESS must be 127.0.0.1 for the private API listener.');
+  }
+  return address;
+}
 
 // Security headers and CORS (plan 3.5 / audit S-02, S-03).
 // The mobile client does not need CORS. Browser origins are allowed only when listed in ALLOWED_ORIGINS.
@@ -106,6 +116,7 @@ if (process.env.NODE_ENV === 'production') {
 
 async function startServer() {
   validateStartup();
+  const bindAddress = resolveBindAddress();
   try {
     await initDb();
   } catch (err) {
@@ -113,13 +124,22 @@ async function startServer() {
     process.exit(1);
     throw err;
   }
+  const erasureCleanupWorker = startErasureUploadCleanupWorker();
+  const invitationCleanupWorker = startPilotInvitationCleanupWorker();
   return new Promise((resolve, reject) => {
-    const bindAddress = process.env.NODE_ENV === 'test' ? '127.0.0.1' : '0.0.0.0';
     const server = app.listen(PORT, bindAddress, () => {
       console.log(`🚀 Perazim Church Server listening on port ${PORT}`);
+      server.on('close', () => {
+        erasureCleanupWorker.stop();
+        invitationCleanupWorker.stop();
+      });
       resolve(server);
     });
-    server.on('error', reject);
+    server.on('error', error => {
+      erasureCleanupWorker.stop();
+      invitationCleanupWorker.stop();
+      reject(error);
+    });
   });
 }
 
@@ -127,4 +147,4 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = { app, startServer, validateStartup };
+module.exports = { app, startServer, validateStartup, resolveBindAddress };

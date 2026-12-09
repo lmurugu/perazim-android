@@ -12,6 +12,7 @@
  * 6. Cleanly terminates Child Process 2.
  */
 
+require('./enable_open_registration_for_synthetic_tests');
 const { assertDisposableTestDatabase } = require('./test_database_safety');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must target a disposable test database');
 assertDisposableTestDatabase(process.env.DATABASE_URL);

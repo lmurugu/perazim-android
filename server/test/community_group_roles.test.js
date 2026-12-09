@@ -4,6 +4,7 @@
  * Synthetic accounts only. Requires a disposable database whose name ends in _test.
  */
 
+require('./enable_open_registration_for_synthetic_tests');
 const { assertDisposableTestDatabase } = require('./test_database_safety');
 if (!process.env.DATABASE_URL) {
   throw new Error('Set DATABASE_URL to a disposable test database before running community_group_roles.test.js');

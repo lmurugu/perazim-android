@@ -1,0 +1,27 @@
+-- Proposed pilot retention values only. All rows remain DRAFT and are not
+-- executable until PMCI approves a policy, review date, and approval reference.
+INSERT INTO retention_rules
+  (rule_key,data_category,purpose_key,trigger_definition,duration_days,review_due_at,
+   disposal_method,policy_version,approval_reference,status,created_at)
+VALUES
+  ('PILOT_ACTIVE_ACCOUNT_CONTENT','ACCOUNT_AND_COMMUNITY_CONTENT',NULL,
+   'RETAIN_WHILE_ACCOUNT_ACTIVE; DELETE_ON_APPROVED_ERASURE_IF_NO_ACTIVE_HOLD',NULL,NULL,
+   'ERASE_ACTIVE_CONTENT_AND_OWNED_UPLOADS','PILOT-RETENTION-2026-12-DRAFT-1',NULL,'DRAFT',
+   (extract(epoch FROM clock_timestamp()) * 1000)::bigint),
+  ('PILOT_INVITATION_HASHES','INVITATION_HASH',NULL,
+   'PER_INVITE_EXPIRY_7_DAY_DEFAULT_14_DAY_MAX',15,NULL,
+   'DELETE_ON_REDEMPTION_OR_WITHIN_24H_AFTER_EXPIRY','PILOT-RETENTION-2026-12-DRAFT-1',NULL,'DRAFT',
+   (extract(epoch FROM clock_timestamp()) * 1000)::bigint),
+  ('PILOT_OPERATIONAL_LOGS','OPERATIONAL_AND_SECURITY_LOGS',NULL,
+   'LOG_EVENT_CREATED',30,NULL,
+   'EXPIRE_WITHOUT_CONTENT_OR_CREDENTIALS; EXTEND_ONLY_UNDER_REVIEWED_HOLD','PILOT-RETENTION-2026-12-DRAFT-1',NULL,'DRAFT',
+   (extract(epoch FROM clock_timestamp()) * 1000)::bigint),
+  ('PILOT_PRIVACY_EVIDENCE','PRIVACY_REQUEST_NOTICE_AND_AUDIT_EVIDENCE',NULL,
+   'REQUEST_CLOSED_OR_ACCOUNT_ERASED',365,NULL,
+   'DELETE_OR_DEIDENTIFY_AFTER_PERIOD_UNLESS_REVIEWED_HOLD','PILOT-RETENTION-2026-12-DRAFT-1',NULL,'DRAFT',
+   (extract(epoch FROM clock_timestamp()) * 1000)::bigint),
+  ('PILOT_BACKUPS','BACKUP_COPIES',NULL,
+   'BACKUP_CREATED',30,NULL,
+   'EXPIRE_BACKUP_AND_REPLAY_DELETIONS_BEFORE_RESTORE','PILOT-RETENTION-2026-12-DRAFT-1',NULL,'DRAFT',
+   (extract(epoch FROM clock_timestamp()) * 1000)::bigint)
+ON CONFLICT (rule_key) DO NOTHING;

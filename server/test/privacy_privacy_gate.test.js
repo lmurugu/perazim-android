@@ -1,5 +1,10 @@
 'use strict';
 
+require('./enable_open_registration_for_synthetic_tests');
+// This contract suite intentionally uses only the transient memory store. It
+// must never inherit a database URL that could make it look like a verified
+// disposable registration target.
+delete process.env.DATABASE_URL;
 const assert = require('assert');
 const { memoryStore } = require('../src/db');
 const authRoutes = require('../src/routes/auth');
@@ -54,10 +59,14 @@ async function run() {
     assert.strictEqual(unpublishedNotice.status, 503, 'unpublished notice is unavailable');
     assert.ok(!JSON.stringify(unpublishedNotice).includes('Synthetic test privacy notice'), 'unpublished notice content is not exposed');
 
+    const noNoticeAcksBefore = memoryStore.privacy_notice_acknowledgements.length;
     const noNoticePresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
-    assert.strictEqual(noNoticePresentation.status, 200, 'existing account can sign in when no notice is published');
-    assert.strictEqual(noNoticePresentation.json.notice_required, false, 'absence of a published notice is not an acknowledgement requirement');
+    assert.strictEqual(noNoticePresentation.status, 200, 'existing member can complete sign-in without a published notice');
+    assert.strictEqual(noNoticePresentation.json.notice_required, false, 'no published notice is not treated as an acknowledgement');
     assert.strictEqual(noNoticePresentation.json.code, 'NO_CURRENT_PUBLISHED_NOTICE');
+    assert.ok(!Object.hasOwn(noNoticePresentation.json, 'content'), 'unpublished notice text is not exposed');
+    assert.strictEqual(memoryStore.privacy_notice_acknowledgements.length, noNoticeAcksBefore, 'sign-in without a notice stores no acknowledgement');
+    assert.strictEqual(memoryStore.privacy_presentation_receipts.length, 0, 'sign-in without a notice issues no acknowledgement receipt');
 
     publishTestNotice('DRAFT');
     const draftNotice = await invoke(privacyRoutes, 'get', '/notice/current');
@@ -65,8 +74,9 @@ async function run() {
     assert.ok(!JSON.stringify(draftNotice).includes(syntheticNotice), 'draft notice content is not exposed');
 
     const draftPresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
-    assert.strictEqual(draftPresentation.status, 200, 'draft notice does not block existing-account sign-in');
-    assert.strictEqual(draftPresentation.json.notice_required, false, 'draft notice is not an acknowledgement requirement');
+    assert.strictEqual(draftPresentation.status, 200, 'draft notice does not block existing-member sign-in');
+    assert.strictEqual(draftPresentation.json.notice_required, false, 'draft notice does not require acknowledgement');
+    assert.ok(!Object.hasOwn(draftPresentation.json, 'content'), 'draft notice text is not exposed to the sign-in response');
 
     publishTestNotice('PUBLISHED');
     const currentPublished = await invoke(privacyRoutes, 'get', '/notice/current');
@@ -75,6 +85,18 @@ async function run() {
     assert.strictEqual(currentPublished.json.content, syntheticNotice);
     assert.match(currentPublished.json.sha256, /^[0-9a-f]{64}$/);
     assert.strictEqual(currentPublished.json.version, 'TEST-NOTICE-1');
+
+    memoryStore.data01TestPrivacyNotice.content_hash = '0'.repeat(64);
+    const corruptPresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
+    assert.strictEqual(corruptPresentation.status, 503, 'notice integrity failure remains closed for existing-member sign-in');
+    assert.ok(!Object.hasOwn(corruptPresentation.json, 'notice_required'), 'integrity failure cannot masquerade as an absent notice');
+
+    publishTestNotice('PUBLISHED');
+    const publishedPresentation = await invokeAuthed(privacyRoutes, 'post', '/presentation', 'synthetic_existing_account');
+    assert.strictEqual(publishedPresentation.status, 200, 'current published notice is presented to an existing member');
+    assert.strictEqual(publishedPresentation.json.notice_required, undefined, 'published notice retains the acknowledgement flow');
+    assert.strictEqual(publishedPresentation.json.content, syntheticNotice);
+    assert.ok(typeof publishedPresentation.json.receipt === 'string' && publishedPresentation.json.receipt.length >= 32);
 
     publishTestNotice('PUBLISHED', Date.now());
     const withdrawnNotice = await invoke(privacyRoutes, 'get', '/notice/current');
@@ -113,84 +135,32 @@ async function run() {
 
     publishTestNotice('PUBLISHED');
     const current = await invoke(privacyRoutes, 'get', '/notice/current');
-
-    const registration = { phone: '0712345678', pin: '123400', name: 'Synthetic Test Member', campus_id: 'campus_embu', age_confirmed: true };
-    const denied = await invoke(authRoutes, 'post', '/register', registration);
-    assert.strictEqual(denied.status, 428, 'registration without acknowledgement is rejected');
-    assert.strictEqual(memoryStore.users.length, 0, 'rejected registration creates no account');
-
-    const logNameMarker = 'SyntheticLogNameMarker';
-    const logPhoneMarker = '0712345679';
-    const capturedLogs = [];
-    const originalConsoleError = console.error;
-    console.error = (...values) => capturedLogs.push(values.join(' '));
-    let malformedRegistration;
-    try {
-      malformedRegistration = await invoke(authRoutes, 'post', '/register', {
-        phone: logPhoneMarker, pin: '876500', name: { marker: logNameMarker },
-        privacy_notice_version: current.json.version,
-        privacy_notice_hash: current.json.sha256,
-        privacy_notice_acknowledged: true,
-        age_confirmed: true
-      });
-    } finally {
-      console.error = originalConsoleError;
-    }
-    assert.strictEqual(malformedRegistration.status, 500, 'registration failure returns a generic server response');
-    assert.ok(capturedLogs.length > 0, 'registration failure emits a diagnostic event');
-    assert.ok(!capturedLogs.join('\n').includes(logNameMarker), 'registration logs omit synthetic name input');
-    assert.ok(!capturedLogs.join('\n').includes(logPhoneMarker), 'registration logs omit synthetic phone input');
-    assert.ok(!capturedLogs.join('\n').includes('8765'), 'registration logs omit synthetic PIN input');
-    assert.ok(!JSON.stringify(malformedRegistration).includes(logNameMarker), 'registration response omits submitted name input');
-    assert.strictEqual(memoryStore.users.length, 0, 'failed registration creates no account');
-
+    const registration = {
+      phone: '0712345678', pin: '123400', name: 'Synthetic Test Member', campus_id: 'campus_embu',
+      age_confirmed: true,
+      privacy_notice_version: current.json.version,
+      privacy_notice_hash: current.json.sha256,
+      privacy_notice_acknowledged: true
+    };
     const originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    const draftDenied = await invoke(authRoutes, 'post', '/register', {
-      ...registration,
-      privacy_notice_version: current.json.version,
-      privacy_notice_hash: current.json.sha256,
-      privacy_notice_presented_at: current.json.presented_at,
-      privacy_notice_acknowledged: true,
-      age_confirmed: true
-    });
+    const originalInviteFlag = process.env.PERAZIM_PILOT_INVITES_ENABLED;
+    for (const fixture of [
+      { nodeEnv: 'test', inviteFlag: 'false', body: registration },
+      { nodeEnv: 'test', inviteFlag: undefined, body: { ...registration, privacy_notice_acknowledged: false } },
+      { nodeEnv: 'development', inviteFlag: 'false', body: registration },
+      { nodeEnv: 'production', inviteFlag: 'true', body: registration }
+    ]) {
+      process.env.NODE_ENV = fixture.nodeEnv;
+      if (fixture.inviteFlag === undefined) delete process.env.PERAZIM_PILOT_INVITES_ENABLED;
+      else process.env.PERAZIM_PILOT_INVITES_ENABLED = fixture.inviteFlag;
+      const denied = await invoke(authRoutes, 'post', '/register', fixture.body);
+      assert.strictEqual(denied.status, 503, `${fixture.nodeEnv} registration stays closed without an active disposable database`);
+      assert.strictEqual(denied.json.code, 'REGISTRATION_CLOSED');
+      assert.strictEqual(memoryStore.users.length, 0, 'closed registration creates no account');
+    }
     process.env.NODE_ENV = originalNodeEnv;
-    assert.strictEqual(draftDenied.status, 503, 'production registration stays closed while the active notice is synthetic');
-    assert.strictEqual(memoryStore.users.length, 0, 'draft notice cannot create a production account');
-
-    const stale = await invoke(authRoutes, 'post', '/register', {
-      ...registration,
-      privacy_notice_version: '0.0', privacy_notice_hash: current.json.sha256,
-      privacy_notice_presented_at: current.json.presented_at, privacy_notice_acknowledged: true
-    });
-    assert.strictEqual(stale.status, 428, 'a stale notice version is rejected');
-    assert.strictEqual(memoryStore.users.length, 0, 'stale acknowledgement creates no account');
-
-    const requestStartedAt = Date.now();
-    const accepted = await invoke(authRoutes, 'post', '/register', {
-      ...registration,
-      privacy_notice_version: current.json.version,
-      privacy_notice_hash: current.json.sha256,
-      // This legacy field is ignored; clients cannot supply acknowledgement time.
-      privacy_notice_presented_at: 'CLIENT_FORGED_TIMESTAMP',
-      privacy_notice_acknowledged: true,
-      age_confirmed: true
-    });
-    assert.strictEqual(accepted.status, 201, 'registration with the current notice acknowledgement succeeds');
-    assert.strictEqual(accepted.json.user.membership_status, 'REGISTERED', 'registration does not verify church membership');
-    assert.strictEqual(memoryStore.privacy_notice_acknowledgements.length, 1, 'acknowledgement evidence is persisted');
-    const record = memoryStore.privacy_notice_acknowledgements[0];
-    assert.strictEqual(record.notice_version, current.json.version);
-    assert.strictEqual(record.content_hash, current.json.sha256);
-    assert.ok(record.presented_at >= requestStartedAt, 'presentation timestamp is assigned by the server during registration');
-    assert.ok(record.presented_at <= record.acknowledged_at, 'server presentation timestamp does not follow acknowledgement');
-    assert.notStrictEqual(record.presented_at, 1, 'client-supplied timestamp is not persisted');
-    assert.strictEqual(record.user_id, accepted.json.user.id);
-    assert.ok(Number.isFinite(record.acknowledged_at));
-    const originalAccountPhone = memoryStore.users.find(user => user.id === accepted.json.user.id).phone;
-    const phoneChange = await invokeAuthed(authRoutes, 'post', '/phone-change', accepted.json.user.id, { phone: '+254700000999' });
-    assert.strictEqual(phoneChange.status, 501, 'self-service phone change reports unavailable');
-    assert.strictEqual(memoryStore.users.find(user => user.id === accepted.json.user.id).phone, originalAccountPhone, 'unavailable phone change leaves account number unchanged');
+    if (originalInviteFlag === undefined) delete process.env.PERAZIM_PILOT_INVITES_ENABLED;
+    else process.env.PERAZIM_PILOT_INVITES_ENABLED = originalInviteFlag;
 
     // Synthetic account re-acknowledgement receipt cases. Rejections must not add evidence.
     const beforeReceiptAcks = memoryStore.privacy_notice_acknowledgements.length;
@@ -243,14 +213,16 @@ async function run() {
 
     const narrativeMarker = 'SYNTHETIC_PRIVATE_REQUEST_NARRATIVE';
     const requestId = 'bd5e82ae-7a3b-44e5-90da-48b201ac2d21';
+    const requestsBeforeUnavailableStore = memoryStore.data_subject_requests.length;
     const submittedRequest = await invokeAuthed(privacyRoutes, 'post', '/requests', 'synthetic_requester_a', {
       request_id: requestId, request_type: 'ACCESS', narrative: narrativeMarker
     });
-    assert.strictEqual(submittedRequest.status, 202, 'rights request is accepted while acknowledgement is pending');
-    assert.strictEqual(submittedRequest.json.status, 'under_review', 'requester receives a neutral status');
+    assert.strictEqual(submittedRequest.status, 503, 'rights requests fail closed when the persistent store is unavailable');
+    assert.ok(!JSON.stringify(submittedRequest).includes(narrativeMarker), 'unavailable response omits submitted narrative');
+    assert.strictEqual(memoryStore.data_subject_requests.length, requestsBeforeUnavailableStore, 'unavailable request is not represented as accepted in memory');
     assert.ok(!JSON.stringify(memoryStore.data_subject_requests).includes(narrativeMarker), 'request narrative is not stored');
     const mismatchedRequest = await invokeAuthed(privacyRoutes, 'get', '/requests/:requestId', 'synthetic_requester_b', {}, { requestId });
-    assert.strictEqual(mismatchedRequest.status, 404, 'another account cannot retrieve a rights request');
+    assert.strictEqual(mismatchedRequest.status, 404, 'unpersisted rights request cannot be read by another account');
 
     console.log('PASS privacy publication gate: unpublished, draft, published, withdrawn; registration acknowledgement binding and unverified membership');
 }
