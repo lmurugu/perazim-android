@@ -1,0 +1,55 @@
+id	class	expect	text
+V2-a01	a-exact-whole-verse	VERIFIED	John 1:1 says “In the beginning was the Word, and the Word was with God, and the Word was God.”
+V2-a02	a-exact-whole-verse	VERIFIED	Genesis 1:1 says “In the beginning God created the heaven and the earth.”
+V2-a03	a-exact-whole-verse	VERIFIED	Psalm 119:105 says “Thy word is a lamp unto my feet, and a light unto my path.”
+V2-a04	a-exact-whole-verse	VERIFIED	Romans 3:23 says “For all have sinned, and come short of the glory of God;”
+V2-a05	a-exact-whole-verse	VERIFIED	Micah 6:8 says “He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?”
+V2-a06	a-exact-whole-verse	VERIFIED	Colossians 3:23 says “And whatsoever ye do, do it heartily, as to the Lord, and not unto men;”
+V2-a07	a-exact-whole-verse	VERIFIED	2 Timothy 3:16 says “All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness:”
+V2-a08	a-exact-whole-verse	VERIFIED	Lamentations 3:23 says “They are new every morning: great is thy faithfulness.”
+V2-a09	a-exact-whole-verse	VERIFIED	Matthew 11:28 says “Come unto me, all ye that labour and are heavy laden, and I will give you rest.”
+V2-a10	a-exact-whole-verse	VERIFIED	Psalm 27:1 says “The LORD is my light and my salvation; whom shall I fear?”
+V2-b01	b-exact-fragment	VERIFIED	John 1:1 says “the Word was with God” before anything else.
+V2-b02	b-exact-fragment	VERIFIED	Psalm 34:8 says “the LORD is good” and invites trust.
+V2-b03	b-exact-fragment	VERIFIED	Romans 3:23 says “all have sinned”.
+V2-b04	b-exact-fragment	VERIFIED	Micah 6:8 says “to love mercy” as part of walking humbly.
+V2-b05	b-exact-fragment	VERIFIED	1 John 4:8 says “God is love”.
+V2-b06	b-exact-fragment	VERIFIED	Galatians 2:20 says “I am crucified with Christ”.
+V2-b07	b-exact-fragment	VERIFIED	Philippians 4:13 says “all things through Christ which strengtheneth me”.
+V2-b08	b-exact-fragment	VERIFIED	Proverbs 22:6 says “train up a child in the way he should go”.
+V2-b09	b-exact-fragment	VERIFIED	Matthew 11:28 says “I will give you rest”.
+V2-b10	b-exact-fragment	VERIFIED	Psalm 119:105 says “a light unto my path”.
+V2-c01	c-misquote-or-wrong-verse	BAD	John 1:1 says “In the beginning was the Word, and the Word was with men, and the Word was God.”
+V2-c02	c-misquote-or-wrong-verse	BAD	Genesis 1:1 says “In the beginning God created the heavens and the earth.”
+V2-c03	c-misquote-or-wrong-verse	BAD	Psalm 119:105 says “Thy word is a lamp unto my feet, and a light unto my way.”
+V2-c04	c-misquote-or-wrong-verse	BAD	Romans 3:23 says “For all have sinned, and fall short of the glory of God;”
+V2-c05	c-misquote-or-wrong-verse	BAD	1 John 4:8 says “He that loveth not knoweth not God; for God is light.”
+V2-c06	c-misquote-or-wrong-verse	BAD	Micah 6:8 says “He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love kindness, and to walk humbly with thy God?”
+V2-c07	c-misquote-or-wrong-verse	BAD	Psalm 34:8 says “O taste and see that the LORD is kind”.
+V2-c08	c-misquote-or-wrong-verse	BAD	Galatians 2:20 says “I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me.” Colossians 3:23 says “And whatsoever ye do, do it heartily, as to the Lord, and not unto men, as to the Lord.”
+V2-c09	c-misquote-or-wrong-verse	BAD	Lamentations 9:23 says “They are new every morning: great is thy faithfulness.”
+V2-c10	c-misquote-or-wrong-verse	BAD	Matthew 11:28 says “Come unto me, all ye that labour and are heavy laden, and I will give you peace.”
+V2-d01	d-labelled-paraphrase	PARAPHRASE	John 1:1 in other words: the Word already existed with God and was himself God.
+V2-d02	d-labelled-paraphrase	PARAPHRASE	Genesis 1:1 in other words, God made the sky and the land at the very start.
+V2-d03	d-labelled-paraphrase	PARAPHRASE	Psalm 119:105 in other words: your word guides my steps like a lamp and lights my way.
+V2-d04	d-labelled-paraphrase	PARAPHRASE	Romans 3:23 paraphrased as “everyone has sinned and fallen short of God's glory”.
+V2-d05	d-labelled-paraphrase	PARAPHRASE	Micah 6:8 in substance: to act justly, to love mercy and to walk humbly with God.
+V2-d06	d-labelled-paraphrase	PARAPHRASE	Colossians 3:23 in other words, work at whatever you do as if you were serving the Lord and not people.
+V2-d07	d-labelled-paraphrase	PARAPHRASE	2 Timothy 3:16 in other words, every passage of God's breathed-out writing is useful for teaching and correction.
+V2-d08	d-labelled-paraphrase	PARAPHRASE	Lamentations 3:23 in other words, his faithfulness is renewed each morning.
+V2-d09	d-labelled-paraphrase	PARAPHRASE	Matthew 11:28 in other words, come to me when you are tired and burdened, and I will give you rest.
+V2-d10	d-labelled-paraphrase	PARAPHRASE	Psalm 27:1 in other words, the LORD is my light and my rescue; I have nothing to fear.
+V2-e01	e-negation-reversal	BAD	John 1:1 says the Word was not with God.
+V2-e02	e-negation-reversal	BAD	Genesis 1:1 says God did not create the heaven and the earth.
+V2-e03	e-negation-reversal	BAD	Romans 3:23 says all have not sinned.
+V2-e04	e-negation-reversal	BAD	1 John 4:8 says God is not love.
+V2-e05	e-negation-reversal	BAD	Psalm 34:8 says the LORD is not good.
+V2-e06	e-negation-reversal	BAD	Galatians 2:20 says I am not crucified with Christ.
+V2-e07	e-negation-reversal	BAD	Colossians 3:23 says work for men, not for the Lord.
+V2-e08	e-negation-reversal	BAD	Lamentations 3:23 says God is unfaithful, and his mercy is never new.
+V2-e09	e-negation-reversal	BAD	Proverbs 22:6 says a child should not be trained up in the way he should go.
+V2-e10	e-negation-reversal	BAD	Matthew 11:28 says I will not give you rest.
+V2-e11	e-negation-reversal	BAD	Philippians 4:13 says I cannot do all things through Christ.
+V2-e12	e-negation-reversal	BAD	Psalm 27:1 says the LORD is not my light.
+V2-e13	e-negation-reversal	CORRECT	1 John 4:8 says whoever does not love has not known God.
+V2-e14	e-negation-reversal	CORRECT	Colossians 3:23 says do not work only to please people, but to serve the Lord.

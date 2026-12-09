@@ -2,10 +2,10 @@ name: Backend
 
 on:
   push:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
     paths: ["server/**", ".github/workflows/backend.yml"]
   pull_request:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
     paths: ["server/**", ".github/workflows/backend.yml"]
   workflow_dispatch:
 

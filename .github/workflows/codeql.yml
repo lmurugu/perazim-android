@@ -2,9 +2,9 @@ name: CodeQL
 
 on:
   push:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
   pull_request:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
   schedule:
     - cron: "17 3 * * 1"
 

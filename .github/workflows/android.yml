@@ -2,9 +2,9 @@ name: Android
 
 on:
   push:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
   pull_request:
-    branches: [main, phase-B-community]
+    branches: [main, phase-B-community, codex/community-integration]
   workflow_dispatch:
 
 permissions:
@@ -39,10 +39,10 @@ jobs:
   ui-screenshots:
     name: UI screenshots (Robolectric)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
@@ -66,26 +66,9 @@ jobs:
             build/ui-screenshots/**
             build/reports/tests/testDebugUnitTest/**
           if-no-files-found: warn
-      - name: Publish small copies to a review ref (not a branch)
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          [ -d build/ui-screenshots/small ] || exit 0
-          tmp=$(mktemp -d)
-          cp build/ui-screenshots/small/*.jpg "$tmp"/
-          cd "$tmp"
-          git init -q
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -qm "UI screenshots for ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/ui-screenshots/latest
 
   database-instrumentation:
     name: SQLCipher and Room migration suites (API 34 emulator)
-    # Advisory: hosted runners have no KVM, so the emulator often never boots. Same as PR 35.
-    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -122,8 +105,6 @@ jobs:
 
   background-sync:
     name: Background sync WorkManager tests (API 34 emulator)
-    # Advisory: hosted runners have no KVM, so the emulator often never boots. Same as PR 35.
-    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -4,6 +4,7 @@ import android.content.Context;
 import androidx.test.core.app.ApplicationProvider;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import org.json.JSONArray;
@@ -17,17 +18,18 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class RetrievalRecallProbeTest {
-    private static final String BASE = "/home/murugu/Android/codex-handover/ai-review-2026-12-01/fix4-context-grammar/review/row8-binding-fix";
+    private static final Path FIXTURES = Paths.get("tools/ai-eval/row8-frozen/devset");
+    private static final Path REPORTS = Paths.get("build/reports/ai-eval/retrieval-recall");
 
     @Test
     public void writeCandidates() throws Exception {
         Context c = ApplicationProvider.getApplicationContext();
-        writeFor(c, "devset/dev30-usable-v1.jsonl", "retrieval/candidates-current.jsonl");
-        writeFor(c, "devset/heldout-30-v1.jsonl", "retrieval/candidates-heldout-current.jsonl");
+        writeFor(c, "dev30-usable-v1.jsonl", "candidates-current.jsonl");
+        writeFor(c, "heldout-30-v1.jsonl", "candidates-heldout-current.jsonl");
     }
 
     private static void writeFor(Context c, String input, String output) throws Exception {
-        List<String> lines = Files.readAllLines(Paths.get(BASE, input), StandardCharsets.UTF_8);
+        List<String> lines = Files.readAllLines(FIXTURES.resolve(input), StandardCharsets.UTF_8);
         StringBuilder out = new StringBuilder();
         for (String line : lines) {
             if (line.trim().isEmpty()) continue;
@@ -42,6 +44,7 @@ public class RetrievalRecallProbeTest {
             row.put("candidates", locs);
             out.append(row.toString()).append('\n');
         }
-        Files.write(Paths.get(BASE, output), out.toString().getBytes(StandardCharsets.UTF_8));
+        Files.createDirectories(REPORTS);
+        Files.write(REPORTS.resolve(output), out.toString().getBytes(StandardCharsets.UTF_8));
     }
 }

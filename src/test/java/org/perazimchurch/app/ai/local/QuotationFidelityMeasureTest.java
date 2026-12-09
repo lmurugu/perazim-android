@@ -3,6 +3,7 @@ package org.perazimchurch.app.ai.local;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import org.junit.BeforeClass;
@@ -11,7 +12,8 @@ import org.perazimchurch.app.ai.library.KjvVerseText;
 
 /** Measurement harness (2 Dec): runs the validator over the frozen fixture file and writes one row per case. Asserts nothing. */
 public class QuotationFidelityMeasureTest {
-    private static final String DIR = "/home/murugu/Android/codex-handover/ai-review-2026-12-01/fix4-context-grammar/review/row8-binding-fix/validator";
+    private static final Path FIXTURES = Paths.get("tools/ai-eval/row8-frozen/validator");
+    private static final Path REPORTS = Paths.get("build/reports/ai-eval/quotation-fidelity");
     private static KjvVerseText kjv;
 
     @BeforeClass
@@ -28,7 +30,7 @@ public class QuotationFidelityMeasureTest {
     }
 
     private static void measure(String fixtures, String results) throws Exception {
-        List<String> lines = Files.readAllLines(Paths.get(DIR, fixtures), StandardCharsets.UTF_8);
+        List<String> lines = Files.readAllLines(FIXTURES.resolve(fixtures), StandardCharsets.UTF_8);
         StringBuilder out = new StringBuilder("id\tclass\texpect\toutcome\treason\tinput\tdisplayed\n");
         for (String line : lines.subList(1, lines.size())) {
             String[] f = line.split("\t", -1);
@@ -39,6 +41,7 @@ public class QuotationFidelityMeasureTest {
                     .append(v.reason == null ? "" : v.reason).append('\t').append(f[3]).append('\t')
                     .append(displayed).append('\n');
         }
-        Files.write(Paths.get(DIR, results), out.toString().getBytes(StandardCharsets.UTF_8));
+        Files.createDirectories(REPORTS);
+        Files.write(REPORTS.resolve(results), out.toString().getBytes(StandardCharsets.UTF_8));
     }
 }
