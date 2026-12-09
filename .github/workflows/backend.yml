@@ -31,7 +31,6 @@ jobs:
         working-directory: server
     env:
       NODE_ENV: test
-      JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-characters
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -40,16 +39,10 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-      - name: Run each suite on its own fresh migrated database
+      - name: Run backend test chain on fresh disposable databases
         env:
-          PGPASSWORD: ci-only-password
-        run: |
-          set -e
-          for t in api postgres migration_sync_receipts_existing_data logging_privacy_scan community_api prayer_visibility privacy_privacy_gate privacy_ack_contract erasure_cascade erasure_completeness auth_pin_age_cutoff migration_0007_guard; do
-            db="ci_${t}_test"
-            psql -h 127.0.0.1 -U postgres -qc "DROP DATABASE IF EXISTS $db" -c "CREATE DATABASE $db"
-            DATABASE_URL="postgres://postgres:ci-only-password@127.0.0.1:5432/$db" node test/$t.test.js
-          done
+          TEST_DATABASE_ADMIN_URL: postgres://postgres:ci-only-password@127.0.0.1:5432/postgres
+        run: npm test
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest

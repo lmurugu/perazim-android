@@ -30,6 +30,7 @@ const changePinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standa
 const { PhaseBError, phaseBDatabaseAllowed, phaseBTransaction, newId, requireAdminAuthority, writeAudit } = require('../phase-b/security');
 const { getCurrentNotice, publicationIsCurrent, recordAcknowledgement } = require('../phase-b/privacyNotice');
 const { createInvitation, isInvitationCode, redeemInvitation } = require('../pilotRegistration');
+const { syntheticOpenRegistrationAllowed } = require('../registrationPolicy');
 
 const router = express.Router();
 
@@ -124,11 +125,9 @@ router.post('/invitations', requireAuth, async (req, res) => {
 // POST /api/auth/register
 router.post('/register', registerIpLimiter, registerPhoneLimiter, async (req, res) => {
   try {
-    const production = process.env.NODE_ENV === 'production';
-    // Registration is invitation-only outside the explicit synthetic test
-    // opt-out. A false flag never opens development, staging, or production.
-    const syntheticOpenRegistration = process.env.NODE_ENV === 'test' &&
-      process.env.PERAZIM_PILOT_INVITES_ENABLED === 'false';
+    // Open registration is permitted only for explicitly opted-out tests
+    // using a loopback PostgreSQL database whose name ends in _test.
+    const syntheticOpenRegistration = syntheticOpenRegistrationAllowed(process.env, isPostgresActive());
     const inviteRequired = !syntheticOpenRegistration;
     if (inviteRequired && (process.env.PERAZIM_PILOT_INVITES_ENABLED !== 'true' || !isPostgresActive())) {
       return res.status(503).json({ code: 'REGISTRATION_CLOSED', error: 'Pilot registration is closed.' });

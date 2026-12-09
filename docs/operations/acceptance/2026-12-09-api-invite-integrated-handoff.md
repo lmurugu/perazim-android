@@ -2,9 +2,9 @@
 
 **State:** isolated candidate only; not deployed, not pushed, and not applied to the live database.
 
-**Worktree:** `/home/murugu/Android/worktrees/pilot-api-invite-integrated-20261209`
+**Worktree:** `/home/murugu/Android/worktrees/pilot-api-invite-closed-default-20261209`
 
-**Branch:** `codex/pilot-api-invite-integrated-20261209`
+**Branch:** `codex/pilot-api-invite-closed-default-20261209`
 
 **Integration base:** API invite-gate handoff commit `7833ed83f456acbee814198cf26e87efff971b45`, including feature commit `6e7cb8228bd98d5b3d18e0ac89769e0fe00b4550`, based on API source `db31667e6d55e1643da7cc8139b9d20f39dcb26a`.
 
@@ -13,7 +13,7 @@
 - Preserved the server-enforced invitation requirement: production registration is closed when PostgreSQL or `PERAZIM_PILOT_INVITES_ENABLED=true` is unavailable; when enabled, signup requires an active single-use invitation bound to the normalized phone. Notice publication and acknowledgement are checked again in the account-creation transaction.
 - Reconciled the invite schema to the canonical ordered migration name `0026`; migration `0025` remains the durable erasure-upload cleanup schema. There is one invite migration, not a duplicate `0025`.
 - Integrated the erasure cleanup queue/worker and privacy request review/fulfillment routes required by migrations `0025` and `0028`. Migration `0027` inserts configurable retention proposals as `DRAFT`; it does not authorize disposal.
-- Changed API startup to bind to the literal `127.0.0.1`. `BIND_ADDRESS` cannot override the loopback bind. Invitation and erasure cleanup workers stop with the HTTP server.
+- API startup defaults to `127.0.0.1` and accepts only that exact `BIND_ADDRESS`; non-loopback values fail startup. Keep this hardening in the eventual PR. Invitation and erasure cleanup workers stop with the HTTP server.
 - No reviewer permission was granted to a real account. Issuing an invitation still requires the existing `registration.invite.issue` capability and a fresh privileged session.
 
 ## Migration fingerprints
@@ -56,4 +56,26 @@ These are candidate/source and local synthetic proofs only. They do not establis
 5. **Apply the complete chain only after those prerequisites pass.** Use the reviewed migration runner to apply `0025`, `0026`, `0027`, `0028` in order under an approved maintenance plan. Verify every recorded checksum and preserve the additive schema on code rollback; do not drop the invite, erasure or privacy-review tables as a rollback shortcut. Keep `0027` rows in `DRAFT` unless a separately approved retention policy is implemented.
 6. **Restart only after successful migration review.** The candidate hard-binds to `127.0.0.1`; confirm the existing tunnel still targets that loopback origin. Verify notice serving/acknowledgement, closed/uninvited refusal, and the authorized synthetic invite flow before any real pilot invitation. Roll back code to the exact pre-update API release if needed while retaining the additive schema; use a reviewed database restore only under the operator's recovery plan.
 
+### Rollback preflight (mandatory before any future deployment)
+
+- Preserve the `BIND_ADDRESS` hardening in the reviewed commit: the upgraded API defaults to `127.0.0.1` and rejects any other value. Verify the actual listener remains loopback-only after any service rehearsal.
+- The old API source at `db31667e6d55e1643da7cc8139b9d20f39dcb26a` must be given an explicit `BIND_ADDRESS=127.0.0.1`; it does not provide the candidate's enforced default. Do not point that old code at a database upgraded through migration `0028`.
+- Before any migration, retain a verified backup of the pre-update `0024` database and rehearse restoring it to a separate recovery database. If code rollback requires the old API/schema pairing, use that separately restored `0024` backup only under an approved recovery plan. Never downgrade or restore a live upgraded database in place.
+- A code rollback after migration is not permission to remove additive tables or rewrite the live migration ledger. Preserve the upgraded database unless the approved recovery plan explicitly selects a separate restored target.
+
+### Claude review follow-up
+
+The review correction adds a pure registration-policy predicate: synthetic open registration requires `NODE_ENV=test`, the explicit `PERAZIM_PILOT_INVITES_ENABLED=false` opt-out, a valid loopback PostgreSQL URL whose decoded database name ends in `_test`, and an already active PostgreSQL connection. Missing, malformed, non-test, remote-host, query-override, fragment, or inactive-database cases remain closed. The regression test uses URL/configuration fixtures only and opens no database connection.
+
+The `npm test` chain and backend workflow run the registration-policy, bind-address, bind-startup, closed-mode, default-closed, and invite suites. Each database-backed suite receives a newly created unique `_test` database; the runner terminates remaining test connections and drops each database in `finally`. Pure policy, bind-address, and no-database closed-mode tests run without a database. These are candidate checks only and do not change deployment, device, or production gates.
+
 No live step in this plan has been authorized or executed by this handoff. The independent reviewer should inspect the exact integration commit and rerun the disposable verification before any operator considers deployment.
+
+### Final review correction verification — 2026-12-09
+
+- On the corrected source, the pure policy test rejects missing, malformed, remote, query-bearing, and non-`_test` database URLs; it also requires test mode, the explicit false flag, and an active PostgreSQL connection. The API memory suite and privacy publication contract keep registration closed when no confirmed disposable PostgreSQL target is active; invitation/notice acknowledgement behavior remains exercised in the DB-backed invite suite.
+- `npm test` passed (exit 0) against a temporary PostgreSQL 18.6 cluster bound only to `127.0.0.1`. The runner completed all 20 backend suites. Each DB-backed test used a fresh, uniquely named `_test` database and the runner removed it after the suite. The cluster and temporary files were removed.
+- `npm run test:migrations` passed (exit 0) on the same isolated cluster: migration apply, repeat, rollback, and custom-format dump/restore checks completed on three disposable databases. No live database was used.
+- `git diff --check`, JavaScript syntax checks, and the actual startup bind test passed. Startup rejects `BIND_ADDRESS=0.0.0.0` before opening PostgreSQL; with `127.0.0.1`, the socket bound only to loopback and `/api/health` returned 200.
+- Separate known failure, not part of this candidate's `npm test`: the clean `codex/pilot-api-invite-integrated-20261209` worktree at `984172e6eb669666c71e572e582f272c9e299c1e` has a `phase_b_workflow.test.js` fixture failure. It activates notice version `0.1` without deactivating the migration's existing active notice, violating `idx_privacy_notice_one_active`. Keep this result separate; no change was made to that worktree.
+- Migration identities remain the HANDOFF-verified SHA-256 values in the table above. Keep `0025` durable erasure cleanup, `0026` invitations, `0027` draft retention proposals, and `0028` privacy-request fulfillment in that exact order. Before any separately approved live rollout, recheck the live ledger, take and restore-test a pilot-specific `0024` backup, and follow the rollback preflight above. The old `db31667` server must retain explicit `BIND_ADDRESS=127.0.0.1` and must never be restarted against a database already migrated through `0028`; recover only by switching to a separately restored `0024` database under an approved plan, never by downgrading/restoring the upgraded database in place.

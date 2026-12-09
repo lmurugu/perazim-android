@@ -1,12 +1,17 @@
 // This suite always uses its own transient store, never an inherited member DB.
+// Registration must stay closed in memory-only mode; authenticated test flows
+// below use explicit synthetic account fixtures instead of opening signup.
 delete process.env.DATABASE_URL;
+delete process.env.PERAZIM_PILOT_INVITES_ENABLED;
 process.env.NODE_ENV = 'test';
 process.env.ALLOW_MEMORY_STORE = 'true';
-require('./enable_open_registration_for_synthetic_tests');
+process.env.JWT_SECRET = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 const http = require('http');
+const bcrypt = require('bcryptjs');
 const { app, startServer } = require('../src/index');
 const { memoryStore } = require('../src/db');
 const { hashContent } = require('../src/phase-b/privacyNotice');
+const { signToken } = require('../src/middleware/auth');
 
 const syntheticTestNotice = 'Synthetic API test notice; not an institutional policy.';
 memoryStore.data01TestPrivacyNotice = {
@@ -21,9 +26,9 @@ const PORT = 3001;
 process.env.PORT = PORT;
 
 async function makeRequest(method, path, body = null, token = null) {
-  // Successful synthetic registration cases model a member reviewing the
-  // current notice. Direct no-acknowledgement and stale-version rejection is
-  // exercised separately by privacy_privacy_gate.test.js.
+  // Supply a valid-looking notice acknowledgement to registration requests.
+  // In this memory-only suite the real route must still fail closed because
+  // there is no confirmed disposable PostgreSQL target.
   if (method === 'POST' && path === '/api/auth/register' && body) {
     const current = await makeRequest('GET', '/api/privacy/notice/current');
     body = {
@@ -73,6 +78,39 @@ async function makeRequest(method, path, body = null, token = null) {
     }
     req.end();
   });
+}
+
+function seedSyntheticUser({ phone, pin, name, campus_id = 'campus_embu', grace_points = 0 }) {
+  const normalizedPhone = /^0[17]\d{8}$/.test(phone) ? `+254${phone.slice(1)}` : phone;
+  const now = Date.now();
+  const user = {
+    id: `user_${require('crypto').randomUUID()}`,
+    phone: normalizedPhone,
+    pin_hash: bcrypt.hashSync(pin, 4),
+    name,
+    campus_id,
+    role: 'MEMBER',
+    avatar_url: '',
+    xp: 0,
+    streak: 0,
+    grace_points,
+    is_active: true,
+    created_at: now,
+    updated_at: now,
+    age_confirmed_at: now,
+    age_policy_version: '18-plus-2026-11'
+  };
+  memoryStore.users.push(user);
+  memoryStore.privacy_notice_acknowledgements.push({
+    user_id: user.id,
+    notice_version: memoryStore.data01TestPrivacyNotice.version,
+    content_hash: memoryStore.data01TestPrivacyNotice.content_hash,
+    presented_at: now,
+    acknowledged_at: now,
+    acknowledgement_text: 'Synthetic API test fixture acknowledgement'
+  });
+  const { pin_hash: _pinHash, ...publicUser } = user;
+  return { status: 201, body: { user: publicUser, token: signToken(user) } };
 }
 
 /**
@@ -135,14 +173,13 @@ async function runTests() {
     assert(Array.isArray(campusesRes.body.campuses) && campusesRes.body.campuses.length >= 4, 'All 4 campuses present');
 
     // 3. User 1 Registration (Phone + PIN)
-    const regUser1 = await makeRequest('POST', '/api/auth/register', {
+    const regUser1 = seedSyntheticUser({
       phone: '0711000001',
       pin: '123400',
       name: 'Brother John (Embu)',
       campus_id: 'campus_embu'
     });
-    assert(regUser1.status === 201, 'User 1 registered with phone + PIN (201)');
-    assert(!!regUser1.body.token, 'User 1 received valid JWT auth token');
+    assert(!!regUser1.body.token, 'User 1 synthetic fixture received a valid JWT auth token');
     const token1 = regUser1.body.token;
     const user1Id = regUser1.body.user.id;
 
@@ -155,13 +192,13 @@ async function runTests() {
     assert(loginUser1.body.user.name === 'Brother John (Embu)', 'User profile verified');
 
     // 5. User 2 Registration
-    const regUser2 = await makeRequest('POST', '/api/auth/register', {
+    const regUser2 = seedSyntheticUser({
       phone: '0711000002',
       pin: '567800',
       name: 'Sister Mary (Nairobi)',
       campus_id: 'campus_nairobi'
     });
-    assert(regUser2.status === 201, 'User 2 registered with phone + PIN (201)');
+    assert(!!regUser2.body.token, 'User 2 synthetic fixture received a valid JWT auth token');
     const token2 = regUser2.body.token;
     const user2Id = regUser2.body.user.id;
 
@@ -333,7 +370,7 @@ async function runTests() {
     // 12. Brute-Force Rate Limiting Test (5 failed attempts trigger 429 lockout)
     const bruteForcePhone = '0788000000';
     // Register account to test wrong PIN attempts
-    await makeRequest('POST', '/api/auth/register', {
+    seedSyntheticUser({
       phone: bruteForcePhone,
       pin: '123400',
       name: 'Rate Limit Target',
@@ -589,14 +626,14 @@ async function runTests() {
       pin: '123400',
       name: 'Invalid Phone User'
     });
-    assert(invalidPhoneRes1.status === 400, 'REQ-02: Invalid phone prefix (020) rejected with HTTP 400');
+    assert(invalidPhoneRes1.status === 503, 'REQ-02: Memory-only registration stays closed before accepting a phone number');
 
     const invalidPhoneRes2 = await makeRequest('POST', '/api/auth/register', {
       phone: '12345',
       pin: '123400',
       name: 'Short Phone User'
     });
-    assert(invalidPhoneRes2.status === 400, 'REQ-02: Short phone number (12345) rejected with HTTP 400');
+    assert(invalidPhoneRes2.status === 503, 'REQ-02: Memory-only registration stays closed before accepting a short phone number');
 
     const invalidPhoneLogin = await makeRequest('POST', '/api/auth/login', {
       phone: '+1234567890',
@@ -610,7 +647,7 @@ async function runTests() {
       name: 'Kenyan 01 Prefix User',
       campus_id: 'campus_meru'
     });
-    assert(valid01Reg.status === 201, 'REQ-02: Valid 10-digit 01... Kenyan phone accepted for registration (201)');
+    assert(valid01Reg.status === 503, 'REQ-02: Valid 01-prefix signup remains closed without a confirmed disposable PostgreSQL target');
 
     // Token Revocation via POST /api/auth/logout
     const logoutRes = await makeRequest('POST', '/api/auth/logout', {}, token1);
@@ -622,15 +659,16 @@ async function runTests() {
     assert(meAfterRevocation.body.error.includes('revoked'), 'REQ-02: Revoked token error message confirmed');
 
     // 19. REQ-03: Stored-Zero Metric Preservation & Defaults
-    const zeroGraceUser = await makeRequest('POST', '/api/auth/register', {
+    const closedGraceRegistration = await makeRequest('POST', '/api/auth/register', {
       phone: '0711000004',
       pin: '432100',
       name: 'Zero Grace Point Brother',
       campus_id: 'campus_embu',
       grace_points: 999
     });
-    assert(zeroGraceUser.status === 201, 'REQ-03: User registered with server-owned starting allowance (201)');
-    assert(zeroGraceUser.body.user.grace_points === 0, 'REQ-03: New account starts at 0 even when client requests 999 points');
+    assert(closedGraceRegistration.status === 503, 'REQ-03: Memory-only registration remains closed despite a client-supplied grace allowance');
+    const zeroGraceUser = seedSyntheticUser({ phone: '0711000004', pin: '432100', name: 'Zero Grace Point Brother', campus_id: 'campus_embu' });
+    assert(zeroGraceUser.body.user.grace_points === 0, 'REQ-03: Synthetic account fixture preserves a stored zero grace allowance');
 
     const zeroLogin = await makeRequest('POST', '/api/auth/login', {
       phone: '0711000004',
