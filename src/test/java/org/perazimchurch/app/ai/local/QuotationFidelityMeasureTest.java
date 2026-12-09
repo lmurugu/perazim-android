@@ -12,7 +12,7 @@ import org.perazimchurch.app.ai.library.KjvVerseText;
 
 /** Measurement harness (2 Dec): runs the validator over the frozen fixture file and writes one row per case. Asserts nothing. */
 public class QuotationFidelityMeasureTest {
-    private static final Path FIXTURES = Paths.get("tools/ai-eval/ci-portability/validator");
+    private static final Path FIXTURES = Paths.get("tools/ai-eval/row8-frozen/validator");
     private static final Path REPORTS = Paths.get("build/reports/ai-eval/quotation-fidelity");
     private static KjvVerseText kjv;
 

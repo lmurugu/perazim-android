@@ -1,0 +1,25 @@
+id	class	expect	text
+V3-r01	range-multi-verse	PASS	John 3:16-17 says “For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life. For God sent not his Son into the world to condemn the world; but that the world through him might be saved.”
+V3-r02	range-multi-verse	PASS	Romans 8:28-29 says “all things work together for good” and that God foreknew his people.
+V3-r03	range-multi-verse	BAD-PUNCT	Psalm 23:1-2 says “The LORD is my shepherd; I shall not want.” and “He maketh me to lie down in green pastures.”
+V3-r04	range-multi-verse	PASS	Matthew 5:3-4 says “Blessed are the poor in spirit: for theirs is the kingdom of heaven. Blessed are they that mourn: for they shall be comforted.”
+V3-r05	range-multi-verse	BAD	Matthew 5:3-4 says “Blessed are they that mourn: for they shall be comforted. Blessed are the poor in spirit: for theirs is the kingdom of heaven.”
+V3-r06	range-multi-verse	BAD	Matthew 5:3-99 says “Blessed are the poor in spirit.”
+V3-r07	range-multi-verse	PASS	Psalm 23:1-6 says “The LORD is my shepherd; I shall not want.”
+V3-r08	range-multi-verse	PASS	Romans 8:28-30 says “whom he did predestinate, them he also called”.
+V3-r09	range-multi-verse	PASS	John 3:16-17 says “For God sent not his Son into the world to condemn the world”.
+V3-r10	range-multi-verse	BAD	Psalm 23:1-2 says “He maketh me to lie down in green pastures: he leadeth me beside the still waters. The LORD is my shepherd”.
+V3-n01	nearby-references	PASS	John 3:16 and Romans 8:28 both teach God's love. John 3:16 says “For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.”
+V3-n02	nearby-references	BAD	Romans 8:28 and John 3:16 are both cited. The quote “For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.” is in Romans 8:28.
+V3-n03	nearby-references	PASS	Romans 8:28 says “all things work together for good”; John 3:16 says “For God so loved the world”.
+V3-n04	nearby-references	BAD	Romans 8:28 says “For God so loved the world”; John 3:16 says “all things work together for good”.
+V3-n05	nearby-references	PASS	John 3:16 (see also Romans 8:28) says “For God so loved the world”.
+V3-n06	nearby-references	AMBIG	Psalm 23:2 and Psalm 23:1: “The LORD is my shepherd; I shall not want.”
+V3-m01	multi-fragment	PASS	Hebrews 11:1 says “the substance of things hoped for” and “the evidence of things not seen”.
+V3-m02	multi-fragment	BAD	Hebrews 11:1 says “the substance of things hoped for” and “the evidence of things seen”.
+V3-p01	punctuation	BAD-PUNCT	Psalm 23:2 says “He maketh me to lie down in green pastures.”
+V3-p02	punctuation	PASS	Psalm 23:2 says “He maketh me to lie down in green pastures: he leadeth me beside the still waters.”
+V3-p03	punctuation	PASS	Isaiah 62:1 says “For Zion’s sake will I not hold my peace”.
+V3-f01	fabricated-in-range	BAD	Matthew 5:3-4 says “Blessed are the poor in spirit: for theirs is the kingdom of heaven. Blessed are the meek: for they shall be comforted.”
+V3-u01	unverified-claim	NOTVER	Romans 8:28 means God works all things for good in every trial.
+V3-q01	labelled-paraphrase-range	PARAPH	Matthew 5:3-4 in other words: the poor in spirit and the mourners are blessed.

@@ -18,14 +18,14 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class RetrievalRecallProbeTest {
-    private static final Path FIXTURES = Paths.get("tools/ai-eval/ci-portability/retrieval");
+    private static final Path FIXTURES = Paths.get("tools/ai-eval/row8-frozen/devset");
     private static final Path REPORTS = Paths.get("build/reports/ai-eval/retrieval-recall");
 
     @Test
     public void writeCandidates() throws Exception {
         Context c = ApplicationProvider.getApplicationContext();
-        writeFor(c, "public-group-a.jsonl", "candidates-public-a.jsonl");
-        writeFor(c, "public-group-b.jsonl", "candidates-public-b.jsonl");
+        writeFor(c, "dev30-usable-v1.jsonl", "candidates-current.jsonl");
+        writeFor(c, "heldout-30-v1.jsonl", "candidates-heldout-current.jsonl");
     }
 
     private static void writeFor(Context c, String input, String output) throws Exception {

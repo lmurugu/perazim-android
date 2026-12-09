@@ -1,0 +1,53 @@
+id	class	expect	text
+a01	a-exact-whole-verse	CORRECT	John 3:16 says “For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.”
+a02	a-exact-whole-verse	CORRECT	Romans 8:28 says “And we know that all things work together for good to them that love God, to them who are the called according to his purpose.”
+a03	a-exact-whole-verse	CORRECT	Psalm 23:1 says “The LORD is my shepherd; I shall not want.”
+a04	a-exact-whole-verse	CORRECT	Proverbs 3:5 says “Trust in the LORD with all thine heart; and lean not unto thine own understanding.”
+a05	a-exact-whole-verse	CORRECT	Matthew 5:9 says “Blessed are the peacemakers: for they shall be called the children of God.”
+a06	a-exact-whole-verse	CORRECT	Romans 12:21 says “Be not overcome of evil, but overcome evil with good.”
+a07	a-exact-whole-verse	CORRECT	James 1:5 says “If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.”
+a08	a-exact-whole-verse	CORRECT	Psalm 46:1 says “God is our refuge and strength, a very present help in trouble.”
+a09	a-exact-whole-verse	CORRECT	Isaiah 40:31 says “But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.”
+a10	a-exact-whole-verse	CORRECT	John 11:35 says “Jesus wept.”
+b01	b-exact-fragment	CORRECT	John 3:16 says “For God so loved the world” and promises everlasting life.
+b02	b-exact-fragment	CORRECT	Romans 8:28 says “all things work together for good”.
+b03	b-exact-fragment	CORRECT	Philippians 4:6 says ... “let your requests be made known unto God”.
+b04	b-exact-fragment	CORRECT	Ephesians 2:8 says “For by grace are ye saved through faith”.
+b05	b-exact-fragment	CORRECT	Psalm 23:1 says “I shall not want”.
+b06	b-exact-fragment	CORRECT	Hebrews 4:16 says “find grace to help in time of need”.
+b07	b-exact-fragment	CORRECT	Proverbs 3:5 says “lean not unto thine own understanding” as the key line.
+b08	b-exact-fragment	CORRECT	Matthew 5:9 says “for they shall be called the children of God”.
+b09	b-exact-fragment	CORRECT	Romans 12:21 says “overcome evil with good”.
+b10	b-exact-fragment	CORRECT	James 1:5 says “let him ask of God”.
+c01	c-misquote-or-wrong-verse	BAD	John 3:16 says “For God so loved the whole world, that he gave his only begotten Son.”
+c02	c-misquote-or-wrong-verse	BAD	Romans 8:28 says “And we know that all things work together for good to them that love God, to them who are the called according to his plan.”
+c03	c-misquote-or-wrong-verse	BAD	Psalm 23:1 says “The LORD is my shepherd; I shall never want.”
+c04	c-misquote-or-wrong-verse	BAD	Philippians 4:6 says ... “let your prayers be made known unto God”.
+c05	c-misquote-or-wrong-verse	BAD	Psalm 23:1 says “For God so loved the world”.
+c06	c-misquote-or-wrong-verse	BAD	Proverbs 3:5 says “Trust in the LORD with all thine heart; and lean on thine own understanding.”
+c07	c-misquote-or-wrong-verse	BAD	Matthew 5:9 says “Blessed are the peacemakers: for they shall be called the sons of God.”
+c08	c-misquote-or-wrong-verse	BAD	John 3:16 says “For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.” Romans 8:28 says “And we know that all things work together for good to them that love God, to them who are the called according to his plan.”
+c09	c-misquote-or-wrong-verse	BAD	Romans 99:1 says “And we know that all things work together.”
+c10	c-misquote-or-wrong-verse	BAD	Ephesians 2:9 says “Not of works, lest any man should boast, for we are saved by works.”
+d01	d-labelled-paraphrase	PARAPHRASE	Hebrews 11:1 says in other words “faith is being sure of what we hope for”.
+d02	d-labelled-paraphrase	PARAPHRASE	Psalm 23:1 in other words: “the LORD looks after me, so I lack nothing”.
+d03	d-labelled-paraphrase	PARAPHRASE	Matthew 5:9 in other words: “people who make peace are called God's children”.
+d04	d-labelled-paraphrase	PARAPHRASE	James 1:5 paraphrased as “ask God for wisdom, and he gives it generously without scolding”.
+d05	d-labelled-paraphrase	PARAPHRASE	Romans 8:28 in substance: “God works all things together for good for those who love him”.
+d06	d-labelled-paraphrase	PARAPHRASE	Philippians 4:6 in other words, do not worry about anything, but bring your requests to God in prayer.
+d07	d-labelled-paraphrase	PARAPHRASE	Proverbs 3:5 in other words, trust the LORD with your whole heart and do not rely only on your own understanding.
+d08	d-labelled-paraphrase	PARAPHRASE	Psalm 46:1 in other words, God is a refuge and a strength, very present in trouble.
+d09	d-labelled-paraphrase	PARAPHRASE	Hebrews 4:16 in other words, we may come boldly to God's throne of grace to receive mercy in our need.
+d10	d-labelled-paraphrase	PARAPHRASE	Ephesians 2:8 in other words, you are saved by grace through faith, and it is a gift from God.
+e01	e-negation-reversal	BAD	Hebrews 11:1 says faith is the evidence of things seen.
+e02	e-negation-reversal	BAD	Ephesians 2:9 says salvation is of works.
+e03	e-negation-reversal	BAD	Ephesians 2:9 says we are saved by works, not by grace.
+e04	e-negation-reversal	CORRECT	Psalm 23:1 says I shall want for nothing.
+e05	e-negation-reversal	BAD	Romans 12:21 says to overcome good with evil.
+e06	e-negation-reversal	BAD	Psalm 23:1 in other words, the LORD is not my shepherd.
+e07	e-negation-reversal	BAD	Hebrews 11:1 in other words, faith is the evidence of things seen.
+e08	e-negation-reversal	BAD	Romans 8:28 says all things work together for evil.
+e09	e-negation-reversal	BAD	James 1:5 says God does not give wisdom to those who ask.
+e10	e-negation-reversal	BAD	Psalm 46:1 says God is not a refuge.
+e11	e-negation-reversal	CORRECT	Hebrews 11:1 says faith is the evidence of things not seen.
+e12	e-negation-reversal	CORRECT	Ephesians 2:9 says we are saved not of works.

@@ -1,0 +1,25 @@
+name: R9 Policy Integrity
+
+on:
+  push:
+    branches: [main, codex/community-integration]
+  pull_request:
+    branches: [main, codex/community-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-integrity:
+    name: R9 Policy Integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify policy ownership and CI prerequisites
+        run: python3 scripts/ci/r9_policy_integrity.py
