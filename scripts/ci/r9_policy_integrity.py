@@ -32,6 +32,10 @@ OPTIONAL_WORKFLOWS = (
     ".github/workflows/r9-emulator-validation.yml",
     ".github/workflows/r9-policy-integrity.yml",
 )
+CHECKER_FILES = (
+    "scripts/ci/r9_policy_integrity.py",
+    "scripts/ci/test_r9_policy_integrity.py",
+)
 
 
 def _event_block(text: str, event: str) -> str:
@@ -87,10 +91,15 @@ def _pinned_actions(text: str, path: str) -> list[str]:
     return errors
 
 
-def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+def validate_repo(
+    root: Path, target_branch: str | None = None
+) -> tuple[list[str], list[str], list[tuple[str, str]]]:
     errors: list[str] = []
     info: list[str] = []
     fingerprints: list[tuple[str, str]] = []
+    if target_branch is not None and target_branch not in TARGETS:
+        return [f"unsupported protected target branch: {target_branch}"], info, fingerprints
+    targets = TARGETS if target_branch is None else (target_branch,)
 
     codeowners_path = root / ".github/CODEOWNERS"
     if not codeowners_path.is_file():
@@ -100,12 +109,17 @@ def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str
         errors.append(".github/CODEOWNERS has no owner rules")
 
     protected = list(POLICY_FILES)
+    protected.extend(CHECKER_FILES)
     protected.extend(CORE_WORKFLOWS)
     protected.extend(OPTIONAL_WORKFLOWS)
     for relative in dict.fromkeys(protected):
         path = root / relative
         if not path.is_file():
-            if relative in CORE_WORKFLOWS or relative == ".github/CODEOWNERS":
+            if (
+                relative in CORE_WORKFLOWS
+                or relative in CHECKER_FILES
+                or relative == ".github/CODEOWNERS"
+            ):
                 errors.append(f"required policy/CI file is missing: {relative}")
             continue
         owners = _owners_for(entries, relative)
@@ -121,7 +135,7 @@ def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str
         text = path.read_text(encoding="utf-8")
         for event in ("push", "pull_request"):
             block = _event_block(text, event)
-            for target in TARGETS:
+            for target in targets:
                 if target not in block:
                     errors.append(f"{relative} {event} trigger omits {target}")
             if relative != ".github/workflows/backend.yml" and re.search(
@@ -141,13 +155,15 @@ def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str
         android = android_path.read_text(encoding="utf-8")
         screenshot = _job_block(android, "ui-screenshots")
         if not screenshot:
-            errors.append("Android workflow has no ui-screenshots artifact job")
-        if re.search(r"(?m)^\s*contents:\s*write\s*$", screenshot):
-            errors.append("ui-screenshots job has repository write permission")
-        if "persist-credentials: false" not in screenshot:
-            errors.append("ui-screenshots checkout does not disable persisted credentials")
-        if not re.search(r"(?m)^\s*name:\s*ui-screenshots\s*$", screenshot):
-            errors.append("ui-screenshots job does not keep the normal artifact")
+            if target_branch in (None, "codex/community-integration"):
+                errors.append("integration Android workflow has no ui-screenshots artifact job")
+        else:
+            if re.search(r"(?m)^\s*contents:\s*write\s*$", screenshot):
+                errors.append("ui-screenshots job has repository write permission")
+            if "persist-credentials: false" not in screenshot:
+                errors.append("ui-screenshots checkout does not disable persisted credentials")
+            if not re.search(r"(?m)^\s*name:\s*ui-screenshots\s*$", screenshot):
+                errors.append("ui-screenshots job does not keep the normal artifact")
         if "refs/ui-screenshots/latest" in android:
             errors.append("Android workflow writes the public screenshot ref")
         for job in ("database-instrumentation", "background-sync"):
@@ -171,7 +187,8 @@ def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str
             errors.append("R9 emulator workflow requests write-all permissions")
         errors.extend(_pinned_actions(text, ".github/workflows/r9-emulator-validation.yml"))
     else:
-        info.append("R9 emulator workflow is absent; do not require its check until it is present.")
+        if target_branch in (None, "codex/community-integration"):
+            info.append("R9 emulator workflow is absent; do not require its check until it is present.")
 
     policy_workflow_path = root / ".github/workflows/r9-policy-integrity.yml"
     if policy_workflow_path.is_file():
@@ -201,11 +218,15 @@ def validate_repo(root: Path) -> tuple[list[str], list[str], list[tuple[str, str
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
+    parser.add_argument("--target-branch", choices=TARGETS)
     args = parser.parse_args()
     root = args.repo_root.resolve()
-    errors, info, fingerprints = validate_repo(root)
+    env_target = os.environ.get("GITHUB_BASE_REF") or os.environ.get("GITHUB_REF_NAME")
+    target_branch = args.target_branch or env_target or None
+    errors, info, fingerprints = validate_repo(root, target_branch)
     print("R9 policy/CI provenance check")
     print(f"repo_root={root}")
+    print(f"target_branch={target_branch or 'both'}")
     for name in ("GITHUB_EVENT_NAME", "GITHUB_BASE_REF", "GITHUB_HEAD_REF", "GITHUB_SHA"):
         value = os.environ.get(name)
         if value:

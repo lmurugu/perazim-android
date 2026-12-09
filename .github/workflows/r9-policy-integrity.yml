@@ -21,5 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Test policy integrity checker
+        run: python3 scripts/ci/test_r9_policy_integrity.py
       - name: Verify policy ownership and CI prerequisites
         run: python3 scripts/ci/r9_policy_integrity.py

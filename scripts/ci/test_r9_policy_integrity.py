@@ -12,7 +12,7 @@ from r9_policy_integrity import validate_repo
 
 
 PIN = "a" * 40
-CORE_EVENT = """+on:
+CORE_EVENT = """on:
   push:
     branches: [main, codex/community-integration]
   pull_request:
@@ -20,7 +20,15 @@ CORE_EVENT = """+on:
 permissions:
   contents: read
 """
-ANDROID = CORE_EVENT + f"""+jobs:
+CORE_EVENT_MAIN = """on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+"""
+ANDROID = CORE_EVENT + f"""jobs:
   ui-screenshots:
     name: UI screenshots (Robolectric)
     steps:
@@ -37,7 +45,15 @@ ANDROID = CORE_EVENT + f"""+jobs:
     name: background sync
     runs-on: ubuntu-latest
 """
-POLICY_WORKFLOW = f"""+name: R9 Policy Integrity
+ANDROID_MAIN = CORE_EVENT_MAIN + """jobs:
+  database-instrumentation:
+    name: database tests
+    runs-on: ubuntu-latest
+  background-sync:
+    name: background sync
+    runs-on: ubuntu-latest
+"""
+POLICY_WORKFLOW = f"""name: R9 Policy Integrity
 on:
   push:
     branches: [main, codex/community-integration]
@@ -54,6 +70,7 @@ jobs:
       - uses: actions/checkout@{PIN}
         with:
           persist-credentials: false
+      - run: python3 scripts/ci/test_r9_policy_integrity.py
       - run: python3 scripts/ci/r9_policy_integrity.py
 """
 
@@ -68,6 +85,12 @@ class R9PolicyIntegrityTests(unittest.TestCase):
         (self.root / ".github/workflows/android.yml").write_text(ANDROID, encoding="utf-8")
         (self.root / ".github/workflows/backend.yml").write_text(CORE_EVENT, encoding="utf-8")
         (self.root / ".github/workflows/codeql.yml").write_text(CORE_EVENT, encoding="utf-8")
+        (self.root / "scripts/ci/r9_policy_integrity.py").write_text(
+            "# synthetic policy checker fixture\n", encoding="utf-8"
+        )
+        (self.root / "scripts/ci/test_r9_policy_integrity.py").write_text(
+            "# synthetic policy test fixture\n", encoding="utf-8"
+        )
         (self.root / ".github/workflows/r9-emulator-validation.yml").write_text(
             "name: R9 Android emulator validation\n"
             "on:\n  pull_request:\n    branches: [codex/community-integration]\n"
@@ -87,11 +110,17 @@ class R9PolicyIntegrityTests(unittest.TestCase):
         self.assertEqual([], errors)
         self.assertEqual([], info)
         self.assertTrue(any(path == ".github/CODEOWNERS" for path, _ in fingerprints))
+        self.assertTrue(any(path == "scripts/ci/r9_policy_integrity.py" for path, _ in fingerprints))
 
     def test_rejects_missing_owner(self):
         (self.root / ".github/CODEOWNERS").write_text("* @publisher-bot\n", encoding="utf-8")
         errors, _, _ = validate_repo(self.root)
         self.assertTrue(any("not covered" in error for error in errors))
+
+    def test_rejects_missing_policy_checker(self):
+        (self.root / "scripts/ci/r9_policy_integrity.py").unlink()
+        errors, _, _ = validate_repo(self.root)
+        self.assertTrue(any("required policy/CI file is missing: scripts/ci/r9_policy_integrity.py" in error for error in errors))
 
     def test_rejects_public_screenshot_writer(self):
         path = self.root / ".github/workflows/android.yml"
@@ -116,6 +145,26 @@ class R9PolicyIntegrityTests(unittest.TestCase):
         path.write_text(CORE_EVENT.replace(", codex/community-integration", ""), encoding="utf-8")
         errors, _, _ = validate_repo(self.root)
         self.assertTrue(any("omits codex/community-integration" in error for error in errors))
+
+    def test_main_target_allows_main_only_workflows_without_screenshot_job(self):
+        (self.root / ".github/workflows/android.yml").write_text(ANDROID_MAIN, encoding="utf-8")
+        (self.root / ".github/workflows/backend.yml").write_text(CORE_EVENT_MAIN, encoding="utf-8")
+        (self.root / ".github/workflows/codeql.yml").write_text(CORE_EVENT_MAIN, encoding="utf-8")
+        (self.root / ".github/workflows/r9-emulator-validation.yml").unlink()
+        errors, info, _ = validate_repo(self.root, "main")
+        self.assertEqual([], errors)
+        self.assertEqual([], info)
+
+    def test_rejects_missing_main_trigger_for_main_target(self):
+        (self.root / ".github/workflows/codeql.yml").write_text(
+            CORE_EVENT_MAIN.replace("branches: [main]", "branches: []"), encoding="utf-8"
+        )
+        errors, _, _ = validate_repo(self.root, "main")
+        self.assertTrue(any("codeql.yml push trigger omits main" in error for error in errors))
+
+    def test_rejects_unrecognized_target_branch(self):
+        errors, _, _ = validate_repo(self.root, "feature/untrusted")
+        self.assertTrue(any("unsupported protected target branch" in error for error in errors))
 
     def test_rejects_path_filtered_android_workflow(self):
         path = self.root / ".github/workflows/android.yml"
