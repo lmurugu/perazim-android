@@ -89,8 +89,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   var frame=document.getElementById('screen'), now=document.getElementById('now');
   function file(id){return '02-screens/'+id+'/'+id+'_MOCK_'+mode+'_v01.html';}
   function go(id){
+    if(!Object.prototype.hasOwnProperty.call(NAME,id)) return;
     cur=id; frame.src=file(id);
-    now.innerHTML='<strong>'+NAME[id]+'</strong><br>'+id+' · '+mode;
+    now.textContent='';
+    var strong=document.createElement('strong'); strong.textContent=NAME[id];
+    now.appendChild(strong); now.appendChild(document.createElement('br'));
+    now.appendChild(document.createTextNode(id+' · '+mode));
     document.querySelectorAll('[data-scr]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-scr')===id);});
     try{history.replaceState(null,'','#'+id);}catch(e){}
   }

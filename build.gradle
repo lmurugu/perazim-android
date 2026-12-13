@@ -220,18 +220,18 @@ dependencies {
     implementation 'androidx.room:room-runtime:2.8.5'
     implementation 'net.zetetic:sqlcipher-android:4.16.0@aar'
     implementation 'androidx.sqlite:sqlite:2.6.2'
-    implementation 'androidx.work:work-runtime:2.12.0'
+    implementation 'androidx.work:work-runtime:2.9.1'
     annotationProcessor 'androidx.room:room-compiler:2.8.5'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     testImplementation 'com.google.zxing:core:3.5.4'
     testImplementation 'org.robolectric:robolectric:4.14.1'
     testImplementation 'androidx.test:core:1.6.1'
-    testImplementation 'androidx.work:work-testing:2.12.0'
+    testImplementation 'androidx.work:work-testing:2.9.1'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.room:room-testing:2.8.5'
-    androidTestImplementation 'androidx.work:work-testing:2.12.0'
+    androidTestImplementation 'androidx.work:work-testing:2.9.1'
 }
 
 // Fail any validation build whose assets carry the synthetic test knowledge package (SYNTHETIC_TEST, the

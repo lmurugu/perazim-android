@@ -584,7 +584,7 @@ const dailyName = mk('name', 'Daily Name', {
     BOTTOM('How it works', 'Guess now'),
   play: () => topbar({ title: 'Daily Name', sub: 'Guess 3 of 6', stars: '' }) +
     dnRow(120, 'AARON', ['x', 'x', 'x', 'y', 'x']) +
-    dnRow(176, 'MOSES', ['g', 'g', 'g', 'g', 'g']).replace('top:176px', 'top:176px') +
+    dnRow(176, 'MOSES', ['g', 'g', 'g', 'g', 'g']) +
     dnRow(232, 'JOSE ', ['y', 'x', 'g', 'x', 'x']) +
     dnRow(288, '     ', null) + dnKeys() +
     TX(16, 470, 328, `<span class="dim" style="font-size:11.5px;text-align:center;display:block">Green: right letter, right place. Amber: in the name, other place. Grey: not in the name.</span>`),
