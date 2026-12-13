@@ -87,10 +87,11 @@ final class GameReactionVisuals {
         caption.setTextSize(12);
         words.addView(caption);
 
-        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        // Bottom, above the navigation bar. A game screen's title, subtitle and question counter sit at the top.
+        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         WindowInsets insets = root.getRootWindowInsets();
-        int safeTop = insets == null ? 0 : insets.getSystemWindowInsetTop();
-        pos.setMargins(dp(context, 15), safeTop + dp(context, 59), dp(context, 15), 0);
+        int safeBottom = insets == null ? 0 : insets.getSystemWindowInsetBottom();
+        pos.setMargins(dp(context, 15), 0, dp(context, 15), safeBottom + dp(context, 16));
         overlay.addView(card, pos);
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
