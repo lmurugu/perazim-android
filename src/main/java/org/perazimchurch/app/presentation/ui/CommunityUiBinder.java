@@ -16,6 +16,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -26,9 +28,10 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.perazimchurch.app.community.CommunityLocalStore;
+import org.perazimchurch.app.community.spaces.CommunitySpaceLabels;
 import org.perazimchurch.app.data.local.session.SessionManager;
 import org.perazimchurch.app.data.remote.ApiClient;
-import org.perazimchurch.app.ui.theme.PerazimTheme;
+import org.perazimchurch.app.ui.theme.CommunityPalette;
 import java.text.DateFormat;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -36,13 +39,21 @@ import java.net.URL;
 import java.util.Calendar;
 import java.util.UUID;
 
-/** Reachable community flows backed by the PC API; cache and drafts never imply delivery. */
+/**
+ * Community tab: Feed, Spaces and Messages, backed by the church API.
+ * Cache and drafts never imply delivery. Every permission is decided by the server.
+ */
 public final class CommunityUiBinder {
     private final Activity activity;
     private final Runnable openPrayer;
     private final LinearLayout content;
     private final LinearLayout feed;
     private final TextView status;
+    private final LinearLayout feedSection, spacesSection, messagesSection, messagesHolder, pinnedHolder, circlesHolder;
+    private final TextView[] segments = new TextView[3];
+    private TextView compose;
+    private int currentSection = 0;
+    private String churchRole = "member";
     private String owner;
     private String server;
     private CommunityLocalStore store;
@@ -58,6 +69,9 @@ public final class CommunityUiBinder {
     public CommunityUiBinder(Activity activity, Runnable openPrayer) {
         this.activity = activity; this.openPrayer = openPrayer;
         content = column(); feed = column(); status = text("", 13);
+        feedSection = column(); spacesSection = column(); messagesSection = column(); messagesHolder = column(); pinnedHolder = column();
+        circlesHolder = new LinearLayout(activity); circlesHolder.setOrientation(LinearLayout.HORIZONTAL);
+        status.setTextColor(CommunityPalette.MUTED);
         resetScope();
     }
     private void resetScope() {
@@ -75,36 +89,112 @@ public final class CommunityUiBinder {
         }
         return true;
     }
-    public ScrollView bind() {
-        content.setPadding(dp(16), dp(20), dp(16), dp(32));
+    public View bind() {
+        content.setPadding(dp(16), dp(20), dp(16), dp(96));
         content.addView(text("Community", 26));
-        content.addView(text("Faith grows when we share life together.", 14));
-        row(content, button("Groups", this::showGroups), button("Classes", this::showClasses));
-        row(content, button("Messages", this::showConversations), button("Notifications", this::showNotifications));
-        row(content, button("Prayer wall", openPrayer), button("Bible games", () ->
-                org.perazimchurch.app.presentation.ui.games.GamesHubDialog.show(activity)));
-        row(content, button("My profile", this::editProfile), button("PC connection", this::showConnection));
-        row(content, button("+ Share a post", () -> composePost(null, null)), button("Saved drafts", this::showDrafts));
-        row(content, button("Daily challenge", this::showChallenge), button("Refresh", this::refresh));
-        Spinner filters = spinner(new String[]{"All discussions", "General", "Prayer", "Praise", "Events"});
+        TextView subtitle = text("Faith grows when we share life together.", 14);
+        subtitle.setTextColor(CommunityPalette.MUTED);
+        content.addView(subtitle);
+        content.addView(segmentedControl());
+
+        // Feed: pinned Bishop broadcast, department circles, member posts.
+        feedSection.addView(pinnedHolder);
+        HorizontalScrollView circlesScroll = new HorizontalScrollView(activity);
+        circlesScroll.setHorizontalScrollBarEnabled(false);
+        circlesScroll.addView(circlesHolder);
+        feedSection.addView(circlesScroll);
+        Spinner filters = spinner(new String[]{"All posts", "Testimonies and general", "Prayer requests", "Praise", "Events"});
         filters.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             public void onItemSelected(android.widget.AdapterView<?> p, View v, int n, long id) {
-                filter = new String[]{"ALL", "GENERAL", "PRAYER", "PRAISE", "EVENT"}[n]; refresh();
+                String next = new String[]{"ALL", "GENERAL", "PRAYER", "PRAISE", "EVENT"}[n];
+                if (!next.equals(filter)) { filter = next; refreshFeed(); }
             }
             public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        content.addView(filters); content.addView(status); content.addView(feed);
-        refresh(); return scroll(content);
+        feedSection.addView(filters); feedSection.addView(status); feedSection.addView(feed);
+        feedSection.addView(sectionLabel("MORE"));
+        row(feedSection, quietButton("Prayer wall", openPrayer), quietButton("Bible games", () ->
+                org.perazimchurch.app.presentation.ui.games.GamesHubDialog.show(activity)));
+        row(feedSection, quietButton("Classes", this::showClasses), quietButton("Notifications", this::showNotifications));
+        row(feedSection, quietButton("Saved drafts", this::showDrafts), quietButton("Daily challenge", this::showChallenge));
+        row(feedSection, quietButton("My profile", this::editProfile), quietButton("PC connection", this::showConnection));
+
+        // Spaces and Messages are filled when opened.
+        messagesSection.addView(messagesHolder);
+        content.addView(feedSection); content.addView(spacesSection); content.addView(messagesSection);
+
+        FrameLayout root = new FrameLayout(activity);
+        root.setBackgroundColor(CommunityPalette.BACKGROUND);
+        root.addView(scroll(content), new FrameLayout.LayoutParams(-1, -1));
+        compose = new TextView(activity);
+        compose.setText("+");
+        compose.setTextSize(30);
+        compose.setTextColor(Color.WHITE);
+        compose.setGravity(Gravity.CENTER);
+        compose.setIncludeFontPadding(false);
+        compose.setBackground(CommunityPalette.circle(CommunityPalette.ORANGE, 0, 0));
+        compose.setElevation(dp(6));
+        compose.setContentDescription("Compose");
+        compose.setOnClickListener(v -> showComposeChooser());
+        FrameLayout.LayoutParams fab = new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.BOTTOM | Gravity.END);
+        fab.setMargins(0, 0, dp(20), dp(20));
+        root.addView(compose, fab);
+        showSection(SECTION_FEED);
+        return root;
+    }
+
+    private static final int SECTION_FEED = 0, SECTION_SPACES = 1, SECTION_MESSAGES = 2;
+    private LinearLayout segmentedControl() {
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        bar.setBackground(CommunityPalette.rounded(CommunityPalette.PURPLE_TINT, dp(22), 0, 0));
+        String[] labels = {"Feed", "Spaces", "Messages"};
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView tab = new TextView(activity);
+            tab.setText(labels[i]);
+            tab.setTextSize(15);
+            tab.setGravity(Gravity.CENTER);
+            tab.setMinHeight(dp(44));
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setOnClickListener(v -> showSection(index));
+            segments[i] = tab;
+            bar.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(8), 0, dp(12));
+        bar.setLayoutParams(params);
+        return bar;
+    }
+    private void showSection(int section) {
+        currentSection = section;
+        for (int i = 0; i < segments.length; i++) {
+            boolean active = i == section;
+            segments[i].setTextColor(active ? Color.WHITE : CommunityPalette.PURPLE);
+            segments[i].setBackground(active ? CommunityPalette.rounded(CommunityPalette.PURPLE, dp(20), 0, 0) : null);
+            segments[i].setSelected(active);
+        }
+        feedSection.setVisibility(section == SECTION_FEED ? View.VISIBLE : View.GONE);
+        spacesSection.setVisibility(section == SECTION_SPACES ? View.VISIBLE : View.GONE);
+        messagesSection.setVisibility(section == SECTION_MESSAGES ? View.VISIBLE : View.GONE);
+        if (compose != null) compose.setVisibility(section == SECTION_FEED ? View.VISIBLE : View.GONE);
+        refresh();
     }
     public void refresh() {
-        if (!sameScope()) { resetScope(); feed.removeAllViews(); }
+        if (!sameScope()) { resetScope(); feed.removeAllViews(); pinnedHolder.removeAllViews(); circlesHolder.removeAllViews(); }
+        if (currentSection == SECTION_SPACES) loadSpaces();
+        else if (currentSection == SECTION_MESSAGES) renderMessages();
+        else { refreshFeed(); loadPinned(); loadSpaces(); }
+    }
+    private void refreshFeed() {
         String key = "feed_" + filter;
         renderPosts(feed, store.cached(key).optJSONArray("posts"), null);
         status.setText("Refreshing… Saved drafts remain on this phone until sent.");
         get("api/community/posts?limit=30&type=" + filter, response -> {
             store.cache(key, response); renderPosts(feed, response.optJSONArray("posts"), null);
-            status.setText(session().isGuest() ? "Public discussions · Sign in from Profile to join in" : "Connected · " + store.drafts().length() + " saved drafts");
-        }, (code, message) -> status.setText(error(code, message) + "\nShowing saved discussions. Tap Refresh to reconnect."));
+            status.setText(session().isGuest() ? "Public posts · Sign in from Profile to join in" : "Connected · " + store.drafts().length() + " saved drafts");
+        }, (code, message) -> status.setText(error(code, message) + "\nShowing saved posts."));
     }
     private void renderPosts(LinearLayout target, JSONArray posts, String groupId) {
         target.removeAllViews();
@@ -197,6 +287,480 @@ public final class CommunityUiBinder {
         if(!signedIn())return;JSONObject body=new JSONObject();postSafe(body,"status",state);
         post("api/community/posts/"+encode(event.optString("id"))+"/rsvp",body,r->toast("RSVP saved · "+r.optInt("attendingCount")+" attending"),this::showError);
     }
+    // ---------------------------------------------------------------------
+    // Spaces, councils and departments. The server decides every permission;
+    // the app only shows what the server returned.
+    // ---------------------------------------------------------------------
+    private void loadPinned() {
+        if (session().isGuest()) { pinnedHolder.removeAllViews(); return; }
+        renderPinned(store.cached("spaces_pinned").optJSONObject("post"));
+        get("api/community/spaces/broadcast/pinned", r -> { store.cache("spaces_pinned", r); renderPinned(r.optJSONObject("post")); },
+                (code, message) -> { if (code == 401 || code == 403) { store.cache("spaces_pinned", new JSONObject()); pinnedHolder.removeAllViews(); } });
+    }
+    private void renderPinned(JSONObject post) {
+        pinnedHolder.removeAllViews();
+        if (post == null) return;
+        LinearLayout card = column();
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(CommunityPalette.rounded(CommunityPalette.PURPLE, dp(20), 0, 0));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(4), 0, dp(10));
+        pinnedHolder.addView(card, params);
+        TextView label = text("Pinned · From the Bishop · " + date(post.optLong("created_at")), 12);
+        label.setTextColor(CommunityPalette.ORANGE_TINT);
+        card.addView(label);
+        TextView title = text(post.optString("title"), 19); title.setTextColor(Color.WHITE);
+        if (!post.optString("title").isEmpty()) card.addView(title);
+        TextView body = text(post.optString("body"), 16); body.setTextColor(Color.WHITE);
+        card.addView(body);
+        JSONObject stats = post.optJSONObject("read_stats");
+        if (stats != null) {
+            TextView read = text(CommunitySpaceLabels.readBy(stats.optInt("readBy"), stats.optInt("audience")), 13);
+            read.setTextColor(CommunityPalette.ORANGE_TINT);
+            card.addView(read);
+        }
+        if (post.optBoolean("confirmed_read")) {
+            TextView done = text("You marked this as read ✓", 14); done.setTextColor(Color.WHITE); card.addView(done);
+        } else {
+            card.addView(button("Mark as read", () -> confirmRead(post.optString("id"), this::loadPinned)));
+        }
+    }
+    private void confirmRead(String postId, Runnable after) {
+        if (!signedIn()) return;
+        JSONObject body = new JSONObject(); postSafe(body, "seen", true); postSafe(body, "confirmRead", true);
+        post("api/community/spaces/posts/" + encode(postId) + "/receipt", body, r -> { toast("Marked as read"); after.run(); }, this::showError);
+    }
+
+    private void loadSpaces() {
+        if (session().isGuest()) {
+            circlesHolder.removeAllViews(); spacesSection.removeAllViews();
+            spacesSection.addView(text("Sign in from Profile to see church announcements and your departments.", 15));
+            return;
+        }
+        JSONObject cached = store.cached("spaces_list");
+        if (cached.length() > 0) renderSpaces(cached);
+        get("api/community/spaces", r -> { store.cache("spaces_list", r); renderSpaces(r); }, (code, message) -> {
+            if (code == 401 || code == 403) { store.cache("spaces_list", new JSONObject()); renderSpaces(new JSONObject()); }
+            else if (currentSection == SECTION_SPACES) toast(error(code, message) + (cached.length() > 0 ? " · Showing saved list" : ""));
+        });
+    }
+    private void renderSpaces(JSONObject response) {
+        churchRole = response.optString("churchRole", "member");
+        JSONObject sections = response.optJSONObject("sections");
+        renderCircles(sections == null ? null : sections.optJSONArray("myDepartments"));
+        spacesSection.removeAllViews();
+        if (sections == null) { spacesSection.addView(text("Spaces could not load. Pull up Community again when connected.", 15)); return; }
+        boolean any = false;
+        for (String key : new String[]{"church", "leadership", "myDepartments", "discover"}) {
+            JSONArray items = sections.optJSONArray(key);
+            if (items == null || items.length() == 0) continue;
+            any = true;
+            spacesSection.addView(sectionLabel(CommunitySpaceLabels.sectionTitle(key)));
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item != null) spaceRow(item, "discover".equals(key));
+            }
+        }
+        if (!response.optBoolean("verified") && !any) {
+            spacesSection.addView(text("Announcements and departments open once the church office confirms your membership. Ask at the church office.", 15));
+        } else if (!any) {
+            spacesSection.addView(text("No spaces yet.", 15));
+        }
+    }
+    private void renderCircles(JSONArray departments) {
+        circlesHolder.removeAllViews();
+        if (departments == null) return;
+        for (int i = 0; i < departments.length(); i++) {
+            JSONObject item = departments.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout cell = new LinearLayout(activity);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(dp(4), dp(4), dp(8), dp(4));
+            int unread = item.optInt("unread");
+            FrameLayout ring = new FrameLayout(activity);
+            TextView circle = new TextView(activity);
+            circle.setText(CommunitySpaceLabels.initials(item.optString("name")));
+            circle.setTextSize(17); circle.setTypeface(Typeface.DEFAULT_BOLD);
+            circle.setGravity(Gravity.CENTER); circle.setTextColor(CommunityPalette.PURPLE);
+            circle.setBackground(CommunityPalette.circle(CommunityPalette.PURPLE_TINT, unread > 0 ? CommunityPalette.ORANGE : CommunityPalette.STROKE, dp(unread > 0 ? 3 : 1)));
+            ring.addView(circle, new FrameLayout.LayoutParams(dp(56), dp(56)));
+            if (unread > 0) ring.addView(badge(CommunitySpaceLabels.unreadBadge(unread)), new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+            cell.addView(ring);
+            TextView name = new TextView(activity);
+            name.setText(item.optString("name")); name.setTextSize(12); name.setTextColor(CommunityPalette.TEXT);
+            name.setMaxWidth(dp(72)); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cell.addView(name);
+            cell.setContentDescription(item.optString("name") + (unread > 0 ? ", " + unread + " new updates" : ""));
+            cell.setOnClickListener(v -> openSpace(item));
+            circlesHolder.addView(cell);
+        }
+    }
+    private TextView badge(String value) {
+        TextView badge = new TextView(activity);
+        badge.setText(value); badge.setTextSize(11); badge.setTextColor(Color.WHITE); badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setGravity(Gravity.CENTER); badge.setMinWidth(dp(20)); badge.setPadding(dp(5), dp(1), dp(5), dp(1));
+        badge.setBackground(CommunityPalette.rounded(CommunityPalette.ORANGE, dp(10), 0, 0));
+        return badge;
+    }
+    private TextView chip(String value) {
+        TextView chip = new TextView(activity);
+        chip.setText(value); chip.setTextSize(12); chip.setTextColor(CommunityPalette.PURPLE); chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setPadding(dp(8), dp(2), dp(8), dp(2));
+        chip.setBackground(CommunityPalette.rounded(CommunityPalette.PURPLE_TINT, dp(10), 0, 0));
+        return chip;
+    }
+    private TextView sectionLabel(String value) {
+        TextView label = text(value, 12);
+        label.setTextColor(CommunityPalette.MUTED); label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setPadding(dp(4), dp(14), 0, dp(4));
+        return label;
+    }
+    private void spaceRow(JSONObject item, boolean discover) {
+        LinearLayout card = card(spacesSection);
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.HORIZONTAL); head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = text(item.optString("name"), 17); name.setTypeface(Typeface.DEFAULT_BOLD);
+        head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        String role = CommunitySpaceLabels.roleBadge(item.optString("role", null));
+        if (!role.isEmpty()) head.addView(chip(role));
+        if (item.optBoolean("muted")) head.addView(chip("Muted"));
+        String unread = CommunitySpaceLabels.unreadBadge(item.optInt("unread"));
+        if (!unread.isEmpty()) { TextView b = badge(unread); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(dp(6), 0, 0, 0); head.addView(b, p); }
+        card.addView(head);
+        if (!item.optString("description").isEmpty()) { TextView d = text(item.optString("description"), 14); d.setTextColor(CommunityPalette.MUTED); card.addView(d); }
+        if (discover) {
+            card.addView(button("Join", () -> joinSpace(item)));
+        } else {
+            card.setMinimumHeight(dp(44));
+            card.setOnClickListener(v -> openSpace(item));
+            card.setContentDescription("Open " + item.optString("name"));
+        }
+    }
+    private void joinSpace(JSONObject item) {
+        if (!signedIn()) return;
+        post("api/community/spaces/" + encode(item.optString("id")) + "/join", new JSONObject(), r -> { toast("You joined " + item.optString("name")); loadSpaces(); }, this::showError);
+    }
+    private void openSpace(JSONObject item) {
+        if (!signedIn()) return;
+        switch (item.optString("type")) {
+            case "church": openAnnouncements(item); break;
+            case "council": openCouncil(item); break;
+            default: openDepartment(item); break;
+        }
+        post("api/community/spaces/" + encode(item.optString("id")) + "/read", new JSONObject(), r -> loadSpaces(), (c, m) -> { });
+    }
+
+    /** Tab strip inside a space screen; each tab renders into the shared body. */
+    private interface TabRender { void render(LinearLayout target); }
+    private void tabbedSpace(String title, String[] names, TabRender[] renders, LinearLayout header) {
+        LinearLayout body = column();
+        if (header != null) body.addView(header);
+        LinearLayout strip = new LinearLayout(activity);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        body.addView(strip);
+        LinearLayout target = column();
+        body.addView(target);
+        TextView[] tabs = new TextView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            TextView tab = new TextView(activity);
+            tab.setText(names[i]); tab.setTextSize(14); tab.setGravity(Gravity.CENTER); tab.setMinHeight(dp(44));
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setOnClickListener(v -> {
+                for (int j = 0; j < tabs.length; j++) {
+                    tabs[j].setTextColor(j == index ? CommunityPalette.PURPLE : CommunityPalette.MUTED);
+                    tabs[j].setBackground(j == index ? CommunityPalette.rounded(CommunityPalette.PURPLE_TINT, dp(18), 0, 0) : null);
+                }
+                target.removeAllViews();
+                renders[index].render(target);
+            });
+            tabs[i] = tab;
+            strip.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        panel(title, body);
+        tabs[0].performClick();
+    }
+
+    // L1: the church Announcements space. Bishop approves leaders' broadcasts here.
+    private void openAnnouncements(JSONObject space) {
+        LinearLayout body = column();
+        if (space.optJSONArray("postKinds") != null && space.optJSONArray("postKinds").length() > 0) {
+            body.addView(button(space.optBoolean("needsApproval") ? "New broadcast (the Bishop approves it)" : "New broadcast", () -> openComposer(space)));
+        }
+        LinearLayout list = column(); body.addView(list);
+        panel(space.optString("name", "Announcements"), body);
+        loadSpacePosts(space, null, list);
+    }
+
+    // L2 and L3: councils. Chat, plus pinned messages and events (the council calendar).
+    private void openCouncil(JSONObject space) {
+        LinearLayout header = column();
+        TextView note = text("Private · only council members can see this.", 13); note.setTextColor(CommunityPalette.MUTED); header.addView(note);
+        tabbedSpace(space.optString("name"), new String[]{"Chat", "Pinned", "Calendar"}, new TabRender[]{
+                target -> renderChat(space, target),
+                target -> { addComposeButton(space, target, "announcement"); LinearLayout list = column(); target.addView(list); loadSpacePosts(space, "announcement", list); },
+                target -> { addComposeButton(space, target, "event"); LinearLayout list = column(); target.addView(list); loadSpacePosts(space, "event", list); }
+        }, header);
+    }
+
+    // L4: department spaces. Announcements are HOD-only; members chat.
+    private void openDepartment(JSONObject space) {
+        LinearLayout header = column();
+        String role = CommunitySpaceLabels.roleBadge(space.optString("role", null));
+        if (!role.isEmpty()) header.addView(chip("You: " + role));
+        boolean muted = space.optBoolean("muted");
+        Button mute = quietButton(muted ? "Unmute chat" : "Mute chat", () -> {
+            JSONObject data = new JSONObject(); postSafe(data, "muted", !muted);
+            post("api/community/spaces/" + encode(space.optString("id")) + "/mute", data, r -> { toast(r.optBoolean("muted") ? "Chat muted. Church broadcasts still reach you." : "Chat unmuted"); loadSpaces(); }, this::showError);
+        });
+        if ("member".equals(space.optString("role"))) {
+            row(header, mute, quietButton("Leave department", () -> new AlertDialog.Builder(activity)
+                    .setTitle("Leave " + space.optString("name") + "?").setMessage("You can join again from Discover.")
+                    .setNegativeButton("Stay", null).setPositiveButton("Leave", (d, w) ->
+                            post("api/community/spaces/" + encode(space.optString("id")) + "/leave", new JSONObject(), r -> { toast("You left " + space.optString("name")); loadSpaces(); }, this::showError)).show()));
+        } else {
+            header.addView(mute);
+        }
+        tabbedSpace(space.optString("name"), new String[]{"Announcements", "Chat", "Events", "Members"}, new TabRender[]{
+                target -> { addComposeButton(space, target, "announcement"); LinearLayout list = column(); target.addView(list); loadSpacePosts(space, "announcement", list); },
+                target -> renderChat(space, target),
+                target -> { addComposeButton(space, target, "event"); LinearLayout list = column(); target.addView(list); loadSpacePosts(space, "event", list); },
+                target -> renderMembers(space, target)
+        }, header);
+    }
+    private void addComposeButton(JSONObject space, LinearLayout target, String kind) {
+        JSONArray kinds = space.optJSONArray("postKinds");
+        boolean allowed = false;
+        if (kinds != null) for (int i = 0; i < kinds.length(); i++) if (kind.equals(kinds.optString(i))) allowed = true;
+        if (allowed) target.addView(button("+ " + CommunitySpaceLabels.kindLabel(kind), () -> openComposer(space, kind)));
+    }
+
+    private void loadSpacePosts(JSONObject space, String kind, LinearLayout list) {
+        list.removeAllViews(); list.addView(text("Loading…", 14));
+        String endpoint = "api/community/spaces/" + encode(space.optString("id")) + "/posts" + (kind == null ? "" : "?kind=" + encode(kind));
+        // Council and department content is not cached on the phone.
+        get(endpoint, r -> {
+            list.removeAllViews();
+            JSONArray posts = r.optJSONArray("posts");
+            if (posts == null || posts.length() == 0) { list.addView(text("Nothing here yet.", 15)); return; }
+            for (int i = 0; i < posts.length(); i++) {
+                JSONObject p = posts.optJSONObject(i);
+                if (p != null) spacePostCard(space, p, list, () -> loadSpacePosts(space, kind, list));
+            }
+        }, (code, message) -> { list.removeAllViews(); list.addView(text(error(code, message), 14)); });
+    }
+    private void spacePostCard(JSONObject space, JSONObject p, LinearLayout list, Runnable reload) {
+        LinearLayout card = card(list);
+        boolean high = "high".equals(p.optString("priority"));
+        if (high) card.setBackground(CommunityPalette.rounded(CommunityPalette.CARD, dp(18), CommunityPalette.PURPLE, dp(2)));
+        String state = "pending_approval".equals(p.optString("status")) ? "Waiting for the Bishop · " : ("rejected".equals(p.optString("status")) ? "Not approved · " : "");
+        TextView meta = text(state + (p.optBoolean("pinned") ? "Pinned · " : "") + CommunitySpaceLabels.kindLabel(p.optString("kind")) + " · " + p.optString("author_name") + " · " + date(p.optLong("created_at")), 12);
+        meta.setTextColor(high ? CommunityPalette.PURPLE : CommunityPalette.MUTED);
+        card.addView(meta);
+        if (!p.optString("title").isEmpty()) card.addView(text(p.optString("title"), 18));
+        card.addView(text(p.optString("body"), 16));
+        if ("event".equals(p.optString("kind")) && p.optLong("event_at") > 0) card.addView(chip("When: " + date(p.optLong("event_at"))));
+        JSONObject stats = p.optJSONObject("read_stats");
+        if (stats != null) { TextView read = text(CommunitySpaceLabels.readBy(stats.optInt("readBy"), stats.optInt("audience")), 13); read.setTextColor(CommunityPalette.MUTED); card.addView(read); }
+        if ("published".equals(p.optString("status"))) {
+            if (p.optBoolean("confirmed_read")) { TextView done = text("You marked this as read ✓", 13); done.setTextColor(CommunityPalette.MUTED); card.addView(done); }
+            else if (high || "announcement".equals(p.optString("kind"))) card.addView(button("Mark as read", () -> confirmRead(p.optString("id"), reload)));
+        }
+        if ("pending_approval".equals(p.optString("status")) && "church".equals(space.optString("type")) && "bishop".equals(churchRole)) {
+            row(card, button("Approve and send", () -> approve(p, true, reload)), quietButton("Decline", () -> approve(p, false, reload)));
+        }
+        if (p.optBoolean("mine") || space.optBoolean("canModerate")) {
+            card.addView(quietButton("Remove", () -> new AlertDialog.Builder(activity).setTitle("Remove this post?")
+                    .setNegativeButton("Keep", null).setPositiveButton("Remove", (d, w) ->
+                            request("DELETE", "api/community/spaces/posts/" + encode(p.optString("id")), null, r -> { toast("Removed"); reload.run(); }, this::showError)).show()));
+        }
+    }
+    private void approve(JSONObject p, boolean yes, Runnable reload) {
+        JSONObject data = new JSONObject(); postSafe(data, "approve", yes);
+        post("api/community/spaces/posts/" + encode(p.optString("id")) + "/approve", data, r -> { toast(yes ? "Approved. Members now see it." : "Declined"); reload.run(); loadPinned(); }, this::showError);
+    }
+
+    private void renderChat(JSONObject space, LinearLayout target) {
+        if (!space.optBoolean("canChat")) { target.addView(text("This space has no chat.", 15)); return; }
+        LinearLayout messages = column(); target.addView(messages);
+        EditText input = input("Message " + space.optString("name"), true); input.setMinLines(1); target.addView(input);
+        Runnable load = () -> get("api/community/spaces/" + encode(space.optString("id")) + "/messages", r -> {
+            messages.removeAllViews();
+            JSONArray rows = r.optJSONArray("messages");
+            if (rows == null || rows.length() == 0) { messages.addView(text("No messages yet. Say hello.", 15)); return; }
+            for (int i = 0; i < rows.length(); i++) { JSONObject m = rows.optJSONObject(i); if (m != null) bubble(messages, space, m); }
+        }, (code, message) -> { messages.removeAllViews(); messages.addView(text(error(code, message), 14)); });
+        String[] pendingId = {id("sm")};
+        row(target, button("Send", () -> {
+            if (!required(input)) return;
+            JSONObject value = new JSONObject(); postSafe(value, "id", pendingId[0]); postSafe(value, "body", input.getText().toString().trim());
+            post("api/community/spaces/" + encode(space.optString("id")) + "/messages", value, r -> {
+                input.setText(""); pendingId[0] = id("sm"); load.run();
+            }, (code, message) -> alert("Not sent", error(code, message) + "\nYour text is still in the box. Tap Send to try again."));
+        }), quietButton("Refresh", load));
+        load.run();
+    }
+    private void bubble(LinearLayout parent, JSONObject space, JSONObject m) {
+        boolean mine = m.optBoolean("mine");
+        LinearLayout holder = new LinearLayout(activity);
+        holder.setGravity(mine ? Gravity.END : Gravity.START);
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(8), dp(12), dp(8));
+        box.setBackground(CommunityPalette.rounded(mine ? CommunityPalette.PURPLE : CommunityPalette.CARD, dp(18), CommunityPalette.STROKE, mine ? 0 : dp(1)));
+        TextView who = text((mine ? "You" : m.optString("sender_name")) + " · " + date(m.optLong("sent_at")), 11);
+        who.setTextColor(mine ? CommunityPalette.ORANGE_TINT : CommunityPalette.MUTED);
+        TextView body = text(m.optString("body"), 16); body.setTextColor(mine ? Color.WHITE : CommunityPalette.TEXT);
+        box.addView(who); box.addView(body);
+        body.setMaxWidth(dp(280)); who.setMaxWidth(dp(280));
+        if (mine || space.optBoolean("canModerate")) {
+            box.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(activity).setTitle("Remove this message?").setNegativeButton("Keep", null)
+                        .setPositiveButton("Remove", (d, w) -> request("DELETE", "api/community/spaces/messages/" + encode(m.optString("id")), null,
+                                r -> { toast("Removed"); parent.removeView(holder); }, this::showError)).show();
+                return true;
+            });
+        }
+        holder.addView(box, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(3), 0, dp(3));
+        parent.addView(holder, params);
+    }
+    private void renderMembers(JSONObject space, LinearLayout target) {
+        LinearLayout list = column(); target.addView(list); list.addView(text("Loading…", 14));
+        get("api/community/spaces/" + encode(space.optString("id")) + "/members", r -> {
+            list.removeAllViews();
+            JSONArray rows = r.optJSONArray("members");
+            if (rows == null || rows.length() == 0) { list.addView(text("No members yet.", 15)); return; }
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject m = rows.optJSONObject(i); if (m == null) continue;
+                LinearLayout line = new LinearLayout(activity); line.setGravity(Gravity.CENTER_VERTICAL); line.setMinimumHeight(dp(44));
+                line.addView(text(m.optString("name"), 16), new LinearLayout.LayoutParams(0, -2, 1));
+                String role = CommunitySpaceLabels.roleBadge(m.optString("role"));
+                if (!role.isEmpty() && !"Member".equals(role)) line.addView(chip(role));
+                list.addView(line);
+            }
+        }, (code, message) -> { list.removeAllViews(); list.addView(text(error(code, message), 14)); });
+    }
+
+    // Floating "+": feed post, prayer request, and only the spaces the server says this member may post to.
+    private void showComposeChooser() {
+        if (!signedIn()) return;
+        LinearLayout body = column();
+        AlertDialog dialog = panel("Share", body);
+        body.addView(button("Feed post: testimony, photo or event", () -> { dialog.dismiss(); composePost(null, null); }));
+        body.addView(quietButton("Prayer request (Prayer Wall)", () -> { dialog.dismiss(); openPrayer.run(); }));
+        LinearLayout targets = column(); body.addView(targets);
+        get("api/community/spaces/composer", r -> {
+            JSONArray rows = r.optJSONArray("targets");
+            if (rows == null || rows.length() == 0) return;
+            targets.addView(sectionLabel("POST TO A SPACE"));
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject t = rows.optJSONObject(i); if (t == null) continue;
+                JSONObject space = new JSONObject();
+                postSafe(space, "id", t.optString("id")); postSafe(space, "name", t.optString("name")); postSafe(space, "type", t.optString("type"));
+                postSafe(space, "postKinds", t.optJSONArray("kinds")); postSafe(space, "needsApproval", t.optBoolean("needsApproval"));
+                targets.addView(quietButton(CommunitySpaceLabels.composerTarget(t.optString("name"), t.optBoolean("needsApproval")), () -> { dialog.dismiss(); openComposer(space); }));
+            }
+        }, (code, message) -> { });
+    }
+    private void openComposer(JSONObject space) {
+        JSONArray kinds = space.optJSONArray("postKinds");
+        openComposer(space, kinds != null && kinds.length() > 0 ? kinds.optString(0) : "announcement");
+    }
+    // Bishop broadcast composer, and the announcement/event composer for councils and departments.
+    private void openComposer(JSONObject space, String initialKind) {
+        if (!signedIn()) return;
+        JSONArray allowed = space.optJSONArray("postKinds");
+        java.util.List<String> kinds = new java.util.ArrayList<>();
+        if (allowed != null) for (int i = 0; i < allowed.length(); i++) if (!"poll".equals(allowed.optString(i))) kinds.add(allowed.optString(i));
+        if (kinds.isEmpty()) { alert("Not available", "You can't post in " + space.optString("name") + "."); return; }
+        LinearLayout body = column();
+        boolean church = "church".equals(space.optString("type"));
+        if (church) {
+            TextView info = text("High priority: reaches every confirmed member, is pinned at the top of the Feed, has comments off, and asks each member to mark it as read.", 14);
+            info.setTextColor(CommunityPalette.PURPLE); body.addView(info);
+        }
+        if (space.optBoolean("needsApproval")) {
+            TextView approval = text("The Bishop approves this before members see it.", 14);
+            approval.setTextColor(CommunityPalette.ORANGE); body.addView(approval);
+        }
+        String[] labels = new String[kinds.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = CommunitySpaceLabels.kindLabel(kinds.get(i));
+        Spinner kind = spinner(labels);
+        int start = kinds.indexOf(initialKind); if (start >= 0) kind.setSelection(start);
+        if (labels.length > 1) body.addView(kind);
+        EditText title = input("Title", false), message = input("Message", true);
+        body.addView(title); body.addView(message);
+        long[] when = {System.currentTimeMillis() + 86400000L};
+        Button date = button("Event time: " + date(when[0]), () -> { });
+        date.setOnClickListener(v -> chooseDate(when, date));
+        body.addView(date);
+        date.setVisibility("event".equals(kinds.get(Math.max(0, kind.getSelectedItemPosition()))) ? View.VISIBLE : View.GONE);
+        kind.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int n, long rowId) {
+                date.setVisibility("event".equals(kinds.get(n)) ? View.VISIBLE : View.GONE);
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        String postId = id("sp");
+        AlertDialog dialog = panel((church ? "Broadcast · " : "Post · ") + space.optString("name"), body);
+        body.addView(button(church ? "Send broadcast" : "Post", () -> {
+            if (!required(message)) return;
+            String chosen = kinds.get(Math.max(0, kind.getSelectedItemPosition()));
+            JSONObject value = new JSONObject();
+            postSafe(value, "id", postId); postSafe(value, "kind", chosen);
+            postSafe(value, "title", title.getText().toString().trim()); postSafe(value, "body", message.getText().toString().trim());
+            if ("event".equals(chosen)) postSafe(value, "eventAt", when[0]);
+            post("api/community/spaces/" + encode(space.optString("id")) + "/posts", value, r -> {
+                dialog.dismiss();
+                JSONObject saved = r.optJSONObject("post");
+                toast(saved != null && "pending_approval".equals(saved.optString("status")) ? "Sent to the Bishop for approval" : "Posted");
+                loadPinned(); loadSpaces();
+            }, (code, msg) -> alert("Not posted", error(code, msg) + "\nYour text is still here. Tap the button to try again."));
+        }));
+    }
+
+    // Messages: groups and one-to-one chats, plus a QR scan to connect with a member.
+    private void renderMessages() {
+        messagesHolder.removeAllViews();
+        if (session().isGuest()) { messagesHolder.addView(text("Sign in from Profile to message members and join groups.", 15)); return; }
+        row(messagesHolder, button("Scan QR to connect", () -> QrConnectionDialog.show(activity)), quietButton("+ New message", () ->
+                chooseMember(m -> showConversation(m.optString("id"), m.optString("name")))));
+        messagesHolder.addView(sectionLabel("GROUPS"));
+        LinearLayout groups = column(); messagesHolder.addView(groups);
+        messagesHolder.addView(quietButton("+ Create a group", this::createGroup));
+        messagesHolder.addView(sectionLabel("CHATS"));
+        LinearLayout chats = column(); messagesHolder.addView(chats);
+        getCached("groups", "api/community/groups", r -> {
+            groups.removeAllViews(); JSONArray rows = r.optJSONArray("groups");
+            if (rows == null || rows.length() == 0) groups.addView(text("No groups yet.", 15));
+            if (rows != null) for (int i = 0; i < rows.length(); i++) {
+                JSONObject g = rows.optJSONObject(i); if (g == null) continue;
+                LinearLayout card = card(groups); card.addView(text(g.optString("name"), 17));
+                TextView count = text(g.optInt("member_count") + " members", 13); count.setTextColor(CommunityPalette.MUTED); card.addView(count);
+                card.setOnClickListener(v -> showGroup(g)); card.setContentDescription("Open group " + g.optString("name"));
+            }
+        });
+        getCached("conversations", "api/community/conversations", r -> {
+            chats.removeAllViews(); JSONArray rows = r.optJSONArray("conversations");
+            if (rows == null || rows.length() == 0) chats.addView(text("No conversations yet.", 15));
+            if (rows != null) for (int i = 0; i < rows.length(); i++) {
+                JSONObject c = rows.optJSONObject(i); if (c == null) continue;
+                LinearLayout card = card(chats);
+                LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL);
+                head.addView(text(c.optString("partner_name"), 17), new LinearLayout.LayoutParams(0, -2, 1));
+                String unread = CommunitySpaceLabels.unreadBadge(c.optInt("unread_count"));
+                if (!unread.isEmpty()) head.addView(badge(unread));
+                card.addView(head);
+                TextView last = text(c.optString("last_message_content"), 14); last.setTextColor(CommunityPalette.MUTED); last.setMaxLines(2); card.addView(last);
+                card.setOnClickListener(v -> showConversation(c.optString("partner_id"), c.optString("partner_name")));
+                card.setContentDescription("Open chat with " + c.optString("partner_name"));
+            }
+        });
+    }
+
     public void showGroups() {
         if(!signedIn())return;LinearLayout body=column();body.addView(text("Private spaces for study, fellowship, and ministry. The owner adds members.",14));
         body.addView(button("+ Create a group",this::createGroup));LinearLayout list=column();body.addView(list);panel("My groups",body);
@@ -426,7 +990,7 @@ public final class CommunityUiBinder {
     }
     private String error(int code,String message) {
         if(code==401)return "Your session has expired or belongs to another server. Sign in again from Profile.";
-        if(code==403)return "You don't have access to this space. Ask its owner.";
+        if(code==403)return message!=null&&!message.trim().isEmpty()?message:"You don't have access to this space.";
         if(code<=0)return "The PC server could not be reached.";
         return message==null||message.trim().isEmpty()?"Request failed ("+code+")":message;
     }
@@ -436,15 +1000,16 @@ public final class CommunityUiBinder {
     private void chooseDate(long[] target,Button button){Calendar c=Calendar.getInstance();c.setTimeInMillis(target[0]);new DatePickerDialog(activity,(picker,y,m,d)->{
         c.set(y,m,d);new TimePickerDialog(activity,(time,h,min)->{c.set(Calendar.HOUR_OF_DAY,h);c.set(Calendar.MINUTE,min);c.set(Calendar.SECOND,0);target[0]=c.getTimeInMillis();button.setText("Starts: "+date(target[0]));},c.get(Calendar.HOUR_OF_DAY),c.get(Calendar.MINUTE),true).show();
     },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();}
-    private AlertDialog panel(String title,LinearLayout body){body.setPadding(dp(16),dp(12),dp(16),dp(24));AlertDialog d=new AlertDialog.Builder(activity).setTitle(title).setView(scroll(body)).setNegativeButton("Close",null).create();d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawableResource(android.R.color.black);d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,(int)(activity.getResources().getDisplayMetrics().heightPixels*0.90));d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}return d;}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.VERTICAL);l.setBackgroundColor(PerazimTheme.COLOR_BG_DEEP);return l;}
-    private ScrollView scroll(LinearLayout body){ScrollView s=new ScrollView(activity);s.setFillViewport(true);s.setBackgroundColor(PerazimTheme.COLOR_BG_DEEP);s.addView(body);return s;}
-    private LinearLayout card(LinearLayout parent){LinearLayout c=column();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(PerazimTheme.createCardGradient(dp(14),dp(1)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(8),0,dp(8));parent.addView(c,p);return c;}
-    private TextView text(String value,int size){TextView t=new TextView(activity);t.setText(value);t.setTextSize(size);t.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);t.setPadding(0,dp(5),0,dp(7));t.setLineSpacing(dp(2),1.1f);if(size>=19)t.setTypeface(Typeface.DEFAULT_BOLD);return t;}
-    private EditText input(String hint,boolean multiline){EditText e=new EditText(activity);e.setHint(hint);e.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);e.setHintTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);e.setTextSize(16);e.setPadding(dp(10),dp(10),dp(10),dp(10));e.setBackgroundColor(PerazimTheme.COLOR_SURFACE_2);e.setInputType(InputType.TYPE_CLASS_TEXT|(multiline?InputType.TYPE_TEXT_FLAG_MULTI_LINE:InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));if(multiline){e.setMinLines(3);e.setGravity(Gravity.TOP);}LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(6));e.setLayoutParams(p);return e;}
-    private Button button(String title,Runnable click){Button b=new Button(activity);b.setText(title);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(44));b.setMinimumWidth(0);b.setTextColor(Color.WHITE);b.setBackground(PerazimTheme.createActivePillGradient(dp(10)));b.setPadding(dp(10),dp(8),dp(10),dp(8));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(p);b.setOnClickListener(v->click.run());return b;}
+    private AlertDialog panel(String title,LinearLayout body){body.setPadding(dp(16),dp(12),dp(16),dp(24));AlertDialog d=new AlertDialog.Builder(activity).setTitle(title).setView(scroll(body)).setNegativeButton("Close",null).create();d.show();if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(CommunityPalette.BACKGROUND));d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,(int)(activity.getResources().getDisplayMetrics().heightPixels*0.90));d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}return d;}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.VERTICAL);l.setBackgroundColor(Color.TRANSPARENT);return l;}
+    private ScrollView scroll(LinearLayout body){ScrollView s=new ScrollView(activity);s.setFillViewport(true);s.setBackgroundColor(CommunityPalette.BACKGROUND);s.addView(body);return s;}
+    private LinearLayout card(LinearLayout parent){LinearLayout c=column();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(CommunityPalette.rounded(CommunityPalette.CARD,dp(18),CommunityPalette.STROKE,dp(1)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(8),0,dp(8));parent.addView(c,p);return c;}
+    private TextView text(String value,int size){TextView t=new TextView(activity);t.setText(value);t.setTextSize(size);t.setTextColor(CommunityPalette.TEXT);t.setPadding(0,dp(5),0,dp(7));t.setLineSpacing(dp(2),1.1f);if(size>=19)t.setTypeface(Typeface.DEFAULT_BOLD);return t;}
+    private EditText input(String hint,boolean multiline){EditText e=new EditText(activity);e.setHint(hint);e.setTextColor(CommunityPalette.TEXT);e.setHintTextColor(CommunityPalette.MUTED);e.setTextSize(16);e.setPadding(dp(10),dp(10),dp(10),dp(10));e.setBackground(CommunityPalette.rounded(CommunityPalette.CARD,dp(14),CommunityPalette.STROKE,dp(1)));e.setInputType(InputType.TYPE_CLASS_TEXT|(multiline?InputType.TYPE_TEXT_FLAG_MULTI_LINE:InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));if(multiline){e.setMinLines(3);e.setGravity(Gravity.TOP);}LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(6));e.setLayoutParams(p);return e;}
+    private Button button(String title,Runnable click){Button b=new Button(activity);b.setText(title);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(44));b.setMinimumWidth(0);b.setTextColor(Color.WHITE);b.setBackground(CommunityPalette.rounded(CommunityPalette.ORANGE,dp(20),0,0));b.setPadding(dp(10),dp(8),dp(10),dp(8));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(2),dp(5),dp(2),dp(5));b.setLayoutParams(p);b.setOnClickListener(v->click.run());return b;}
+    private Button quietButton(String title,Runnable click){Button b=button(title,click);b.setTextColor(CommunityPalette.PURPLE);b.setBackground(CommunityPalette.rounded(CommunityPalette.PURPLE_TINT,dp(20),0,0));return b;}
     private void row(LinearLayout parent,Button a,Button b){LinearLayout r=new LinearLayout(activity);r.setOrientation(LinearLayout.HORIZONTAL);for(Button v:new Button[]{a,b}){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(4),dp(2),dp(4));r.addView(v,p);}parent.addView(r);}
-    private Spinner spinner(String[] values){Spinner s=new Spinner(activity);ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_item,values);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(adapter);s.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PerazimTheme.COLOR_PURPLE_SOFT));s.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PerazimTheme.COLOR_SURFACE_2));return s;}
+    private Spinner spinner(String[] values){Spinner s=new Spinner(activity);ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_item,values);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(adapter);s.setBackgroundTintList(android.content.res.ColorStateList.valueOf(CommunityPalette.PURPLE));s.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(CommunityPalette.CARD));return s;}
     private boolean required(EditText field){if(field.getText().toString().trim().isEmpty()){field.setError("Please enter some text");return false;}return true;}
     private int dp(int value){return (int)(value*activity.getResources().getDisplayMetrics().density+0.5f);}
     private static String encode(String value){return Uri.encode(value);}

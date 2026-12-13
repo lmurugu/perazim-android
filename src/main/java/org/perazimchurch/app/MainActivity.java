@@ -109,7 +109,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
 
     // Navigation Shell Views
     private FrameLayout tabContainer;
-    private ScrollView[] tabViews = new ScrollView[6];
+    private View[] tabViews = new View[6];
     private LinearLayout[] navTabButtons = new LinearLayout[5];
     private TextView[] navTabLabels = new TextView[5];
     private ImageView[] navTabIcons = new ImageView[5];
@@ -1807,7 +1807,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     // TAB 3: FELLOWSHIP SCREEN WITH COMMUNITY PRAYER WALL & BIBLICAL HUMOR
     // =========================================================================
 
-    private ScrollView buildFellowshipScreen() {
+    private View buildFellowshipScreen() {
         if (factory == null) {
             factory = ViewModelFactory.getInstance(this);
         }
