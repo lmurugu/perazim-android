@@ -135,6 +135,7 @@ android {
         // Validation build: isolated app ID and loopback-only test traffic; no online origin or AI relay.
         validation {
             initWith debug
+            matchingFallbacks = ['debug']
             applicationIdSuffix '.validation'
             buildConfigField "String", "API_BASE_URL", '""'
             buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
@@ -149,13 +150,6 @@ android {
             } else if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
-        }
-        // Validation builds: debug-like, with the on-device Qwen runtime enabled for
-        // device validation only. Release keeps OFFLINE_QWEN_ENABLED and ONLINE_AI_ENABLED off.
-        validation {
-            initWith debug
-            matchingFallbacks = ['debug']
-            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
         }
     }
     sourceSets {
