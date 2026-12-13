@@ -16,6 +16,7 @@ Agents must not, without a separate owner decision:
 
 ## Mandatory gates
 
+- Read [SECURITY_REDTEAM.md](SECURITY_REDTEAM.md) before any build work.
 - No real member data in tests, fixtures, commits or logs.
 - No secrets, keystores, `.env` files, `google-services.json`, `local.properties` or runtime databases in Git.
 - No production launch until every Launch Gate in the plan is checked.

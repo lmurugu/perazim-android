@@ -1,5 +1,6 @@
 # Perazim Android
 
+Read [SECURITY_REDTEAM.md](SECURITY_REDTEAM.md) before any build work.
 Use `/home/murugu/Android/app` for the app checkout. Read
 [AGENTS.md](AGENTS.md) for repository instructions and the
 [Games and Bible Search handover](docs/internal/games-bible-search-handover.md)
