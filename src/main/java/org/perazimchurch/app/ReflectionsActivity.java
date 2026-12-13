@@ -43,14 +43,14 @@ public class ReflectionsActivity extends Activity implements View.OnClickListene
     public static final int COLOR_PURPLE_SHADOW = Color.parseColor("#450E53");
     public static final int COLOR_PURPLE_SOFT = Color.parseColor("#C896D8");
     public static int COLOR_PURPLE_BORDER() { return PerazimTheme.COLOR_STROKE; }
-    public static final int COLOR_PURPLE_TINT = Color.parseColor("#F5ECF7");
+    public static final int COLOR_PURPLE_GHOST = Color.parseColor("#F5ECF7");
     public static int COLOR_PURPLE_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     public static final int COLOR_ORANGE = Color.parseColor("#E17D2F");
     public static final int COLOR_ORANGE_DARK = Color.parseColor("#78350A");
     public static final int COLOR_ORANGE_SHADOW = Color.parseColor("#98450B");
-    public static final int COLOR_ORANGE_BORDER = Color.parseColor("#F9DFCC");
-    public static final int COLOR_ORANGE_TINT = Color.parseColor("#FDF5EF");
+    public static final int COLOR_ORANGE_MUTED = Color.parseColor("#F9DFCC");
+    public static final int COLOR_ORANGE_GHOST = Color.parseColor("#FDF5EF");
 
     public static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
     public static int COLOR_CANVAS() { return PerazimTheme.COLOR_BG_DEEP; }
@@ -117,7 +117,7 @@ public class ReflectionsActivity extends Activity implements View.OnClickListene
         LinearLayout card = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card.setOrientation(LinearLayout.VERTICAL);
 
-        TextView pill = createPillInline("2 SAMUEL 5:20 · BAAL PERAZIM", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView pill = createPillInline("2 SAMUEL 5:20 · BAAL PERAZIM", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         card.addView(pill);
 
         TextView heading = new TextView(this);

@@ -38,14 +38,14 @@ public class HymnsActivity extends Activity implements View.OnClickListener {
     public static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     public static final int COLOR_PURPLE_SHADOW = Color.parseColor("#450E53");
     public static int COLOR_PURPLE_BORDER() { return PerazimTheme.COLOR_STROKE; }
-    public static final int COLOR_PURPLE_TINT = Color.parseColor("#F5ECF7");
+    public static final int COLOR_PURPLE_GHOST = Color.parseColor("#F5ECF7");
     public static int COLOR_PURPLE_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     public static final int COLOR_ORANGE = Color.parseColor("#E17D2F");
     public static final int COLOR_ORANGE_DARK = Color.parseColor("#78350A");
     public static final int COLOR_ORANGE_SHADOW = Color.parseColor("#98450B");
-    public static final int COLOR_ORANGE_BORDER = Color.parseColor("#F9DFCC");
-    public static final int COLOR_ORANGE_TINT = Color.parseColor("#FDF5EF");
+    public static final int COLOR_ORANGE_MUTED = Color.parseColor("#F9DFCC");
+    public static final int COLOR_ORANGE_GHOST = Color.parseColor("#FDF5EF");
 
     public static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
     public static int COLOR_CANVAS() { return PerazimTheme.COLOR_BG_DEEP; }
@@ -113,7 +113,7 @@ public class HymnsActivity extends Activity implements View.OnClickListener {
         LinearLayout card1 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card1.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag1 = createPillInline("FAITH & COVENANT", COLOR_PURPLE_TINT, COLOR_PURPLE);
+        TextView tag1 = createPillInline("FAITH & COVENANT", COLOR_PURPLE_GHOST, COLOR_PURPLE);
         card1.addView(tag1);
 
         TextView h1Title = new TextView(this);
@@ -155,7 +155,7 @@ public class HymnsActivity extends Activity implements View.OnClickListener {
         LinearLayout card2 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card2.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag2 = createPillInline("REDEMPTION & HOPE", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView tag2 = createPillInline("REDEMPTION & HOPE", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         card2.addView(tag2);
 
         TextView h2Title = new TextView(this);
@@ -194,10 +194,10 @@ public class HymnsActivity extends Activity implements View.OnClickListener {
         content.addView(card2);
 
         // HYMN 3: BAAL PERAZIM ANTHEM
-        LinearLayout card3 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_BORDER, dp(2));
+        LinearLayout card3 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_MUTED, dp(2));
         card3.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag3 = createPillInline("PERAZIM ANTHEM", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView tag3 = createPillInline("PERAZIM ANTHEM", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         card3.addView(tag3);
 
         TextView h3Title = new TextView(this);

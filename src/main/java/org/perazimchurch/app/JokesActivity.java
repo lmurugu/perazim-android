@@ -38,14 +38,14 @@ public class JokesActivity extends Activity implements View.OnClickListener {
     public static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     public static final int COLOR_PURPLE_SHADOW = Color.parseColor("#450E53");
     public static int COLOR_PURPLE_BORDER() { return PerazimTheme.COLOR_STROKE; }
-    public static final int COLOR_PURPLE_TINT = Color.parseColor("#F5ECF7");
+    public static final int COLOR_PURPLE_GHOST = Color.parseColor("#F5ECF7");
     public static int COLOR_PURPLE_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     public static final int COLOR_ORANGE = Color.parseColor("#E17D2F");
     public static final int COLOR_ORANGE_DARK = Color.parseColor("#78350A");
     public static final int COLOR_ORANGE_SHADOW = Color.parseColor("#98450B");
-    public static final int COLOR_ORANGE_BORDER = Color.parseColor("#F9DFCC");
-    public static final int COLOR_ORANGE_TINT = Color.parseColor("#FDF5EF");
+    public static final int COLOR_ORANGE_MUTED = Color.parseColor("#F9DFCC");
+    public static final int COLOR_ORANGE_GHOST = Color.parseColor("#FDF5EF");
 
     public static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
     public static int COLOR_CANVAS() { return PerazimTheme.COLOR_BG_DEEP; }
@@ -124,7 +124,7 @@ public class JokesActivity extends Activity implements View.OnClickListener {
                 "FINANCIAL ACUMEN",
                 "Who was the greatest financier in the Bible?",
                 "Noah! He floated his entire stock successfully while the rest of the world was in total liquidation!",
-                COLOR_PURPLE_TINT,
+                COLOR_PURPLE_GHOST,
                 COLOR_PURPLE,
                 COLOR_PURPLE_BORDER()
         ));
@@ -134,9 +134,9 @@ public class JokesActivity extends Activity implements View.OnClickListener {
                 "SUNDAY SCHOOL CLASSIC",
                 "Why did Moses wander in the desert for 40 years?",
                 "Because even in antiquity, men steadfastly refused to stop and ask for directions!",
-                COLOR_ORANGE_TINT,
+                COLOR_ORANGE_GHOST,
                 COLOR_ORANGE,
-                COLOR_ORANGE_BORDER
+                COLOR_ORANGE_MUTED
         ));
 
         // JOKE 3
@@ -144,7 +144,7 @@ public class JokesActivity extends Activity implements View.OnClickListener {
                 "PROPHETIC DELIVERY",
                 "Why did Elijah never need food delivery apps?",
                 "Because the ravens delivered his meals by the Brook Cherith every single day — with zero fees and top ratings!",
-                COLOR_PURPLE_TINT,
+                COLOR_PURPLE_GHOST,
                 COLOR_PURPLE,
                 COLOR_PURPLE_BORDER()
         ));
@@ -154,9 +154,9 @@ public class JokesActivity extends Activity implements View.OnClickListener {
                 "MARINE BIOLOGY",
                 "Why was Jonah the ultimate deep-sea explorer?",
                 "He spent three full days studying marine anatomy from the inside out before concluding it was time to preach in Nineveh!",
-                COLOR_ORANGE_TINT,
+                COLOR_ORANGE_GHOST,
                 COLOR_ORANGE,
-                COLOR_ORANGE_BORDER
+                COLOR_ORANGE_MUTED
         ));
 
         // JOKE 5
@@ -164,7 +164,7 @@ public class JokesActivity extends Activity implements View.OnClickListener {
                 "SUNDAY SLEEPER",
                 "The Pastor and the Usher",
                 "Pastor: 'Usher, wake up that brother snoring in row four!'\nUsher: 'Pastor, you put him to sleep, you wake him up!'",
-                COLOR_PURPLE_TINT,
+                COLOR_PURPLE_GHOST,
                 COLOR_PURPLE,
                 COLOR_PURPLE_BORDER()
         ));

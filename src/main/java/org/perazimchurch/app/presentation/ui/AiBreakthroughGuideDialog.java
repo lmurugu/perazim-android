@@ -84,14 +84,14 @@ public class AiBreakthroughGuideDialog extends Dialog {
     private static final int COLOR_PRIMARY_PURPLE = Color.parseColor("#681A7D");
     private static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     private static final int COLOR_PURPLE_SHADOW  = Color.parseColor("#450E53");
-    private static final int COLOR_PURPLE_TINT    = Color.parseColor("#F5ECF7");
-    private static int COLOR_BORDER_GREY() { return PerazimTheme.COLOR_STROKE; }
+    private static final int COLOR_PURPLE_GHOST    = Color.parseColor("#F5ECF7");
+    private static int COLOR_STROKE() { return PerazimTheme.COLOR_STROKE; }
     private static final int COLOR_ACCENT_ORANGE  = Color.parseColor("#E17D2F");
     private static final int COLOR_ORANGE_SHADOW  = Color.parseColor("#98450B");
     private static final int COLOR_WHITE          = Color.parseColor("#FFFFFF");
     private static int COLOR_TEXT_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     private static int COLOR_TEXT_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
-    private static int COLOR_BG_NEUTRAL() { return PerazimTheme.COLOR_BG_DEEP; }
+    private static int COLOR_BG_DEEP() { return PerazimTheme.COLOR_BG_DEEP; }
 
     private final Activity activity;
     private final boolean light;
@@ -729,7 +729,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(PerazimTheme.COLOR_SURFACE_SOLID);
         bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(1), COLOR_BORDER_GREY());
+        bg.setStroke(dp(1), COLOR_STROKE());
         layout.setBackground(bg);
         layout.setPadding(dp(20), dp(20), dp(20), dp(20));
 

@@ -44,14 +44,14 @@ public class SermonsActivity extends Activity implements View.OnClickListener {
     public static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     public static final int COLOR_PURPLE_SHADOW = Color.parseColor("#450E53");
     public static int COLOR_PURPLE_BORDER() { return PerazimTheme.COLOR_STROKE; }
-    public static final int COLOR_PURPLE_TINT = Color.parseColor("#F5ECF7");
+    public static final int COLOR_PURPLE_GHOST = Color.parseColor("#F5ECF7");
     public static int COLOR_PURPLE_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     public static final int COLOR_ORANGE = Color.parseColor("#E17D2F");
     public static final int COLOR_ORANGE_DARK = Color.parseColor("#78350A");
     public static final int COLOR_ORANGE_SHADOW = Color.parseColor("#98450B");
-    public static final int COLOR_ORANGE_BORDER = Color.parseColor("#F9DFCC");
-    public static final int COLOR_ORANGE_TINT = Color.parseColor("#FDF5EF");
+    public static final int COLOR_ORANGE_MUTED = Color.parseColor("#F9DFCC");
+    public static final int COLOR_ORANGE_GHOST = Color.parseColor("#FDF5EF");
 
     public static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
     public static int COLOR_CANVAS() { return PerazimTheme.COLOR_BG_DEEP; }
@@ -178,10 +178,10 @@ public class SermonsActivity extends Activity implements View.OnClickListener {
         content.addView(speakerCard);
 
         // Featured Seminar Card
-        LinearLayout seminarCard = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_BORDER, dp(2));
+        LinearLayout seminarCard = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_MUTED, dp(2));
         seminarCard.setOrientation(LinearLayout.VERTICAL);
 
-        TextView semTag = createPillInline("FEATURED LEADERSHIP SEMINAR", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView semTag = createPillInline("FEATURED LEADERSHIP SEMINAR", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         seminarCard.addView(semTag);
 
         TextView semTitle = new TextView(this);

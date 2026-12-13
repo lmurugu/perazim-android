@@ -85,19 +85,19 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     public static final int COLOR_PURPLE_SHADOW   = Color.parseColor("#450E53"); // 3D bevel shadow
     public static final int COLOR_PURPLE_LIGHT    = Color.parseColor("#8E30A8"); // Brightened purple
     public static final int COLOR_PURPLE_SOFT     = Color.parseColor("#C896D8"); // Soft purple text
-    public static int COLOR_BORDER_GREY() { return PerazimTheme.COLOR_STROKE; } // Whitened purple card border
-    public static final int COLOR_PURPLE_TINT     = Color.parseColor("#F5ECF7"); // Pastel purple tint
+    public static int COLOR_STROKE() { return PerazimTheme.COLOR_STROKE; } // Whitened purple card border
+    public static final int COLOR_PURPLE_GHOST     = Color.parseColor("#F5ECF7"); // Pastel purple tint
     public static int COLOR_TEXT_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; } // Muted purple-grey text
     public static int COLOR_TEXT_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; } // Deep purple-black text
 
     public static final int COLOR_ACCENT_ORANGE   = Color.parseColor("#E17D2F"); // Secondary Brand Warm Amber/Orange
     public static final int COLOR_ORANGE_DARK     = Color.parseColor("#78350A"); // Darkened orange
     public static final int COLOR_ORANGE_SHADOW   = Color.parseColor("#98450B"); // 3D bevel shadow
-    public static final int COLOR_ORANGE_BORDER   = Color.parseColor("#F9DFCC"); // Whitened orange border
-    public static final int COLOR_ORANGE_TINT     = Color.parseColor("#FDF5EF"); // Pastel orange tint
+    public static final int COLOR_ORANGE_MUTED   = Color.parseColor("#F9DFCC"); // Whitened orange border
+    public static final int COLOR_ORANGE_GHOST     = Color.parseColor("#FDF5EF"); // Pastel orange tint
 
     public static final int COLOR_WHITE           = Color.parseColor("#FFFFFF"); // Card surface
-    public static int COLOR_BG_NEUTRAL() { return PerazimTheme.COLOR_BG_DEEP; } // Whitened purple canvas
+    public static int COLOR_BG_DEEP() { return PerazimTheme.COLOR_BG_DEEP; } // Whitened purple canvas
 
     // --- STATE VARIABLES ---
     private int streakCount = 0;
@@ -910,7 +910,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     private ScrollView buildLegacyHomeScreen() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(COLOR_BG_NEUTRAL());
+        scrollView.setBackgroundColor(COLOR_BG_DEEP());
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -935,7 +935,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(tvSubGreeting);
 
         // Quick Actions Grid (Give / Tithe, Full Scripture, Submit Prayer)
-        LinearLayout quickActionsCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout quickActionsCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         quickActionsCard.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lpQuick = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -957,7 +957,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(quickActionsCard);
 
         // 2. Daily Devotion Progress Track
-        LinearLayout progressCard = createCard(COLOR_WHITE, dp(16), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout progressCard = createCard(COLOR_WHITE, dp(16), COLOR_STROKE(), dp(1));
         progressCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpProgressCard = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1004,7 +1004,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         progressBar.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(10)));
 
         GradientDrawable bgTrack = new GradientDrawable();
-        bgTrack.setColor(COLOR_PURPLE_TINT);
+        bgTrack.setColor(COLOR_PURPLE_GHOST);
         bgTrack.setCornerRadius(dp(6));
 
         GradientDrawable progressFill = new GradientDrawable();
@@ -1077,7 +1077,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(verseCard);
 
         // 4. THE "3-MINUTE BREAKTHROUGH" SEQUENTIAL ROUTINE (Glorify Pattern)
-        LinearLayout routineCard = createCard(COLOR_WHITE, dp(16), COLOR_ORANGE_BORDER, dp(2));
+        LinearLayout routineCard = createCard(COLOR_WHITE, dp(16), COLOR_ORANGE_MUTED, dp(2));
         routineCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpRoutine = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1110,9 +1110,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         stepBox.setOrientation(LinearLayout.VERTICAL);
         stepBox.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable sbBg = new GradientDrawable();
-        sbBg.setColor(COLOR_BG_NEUTRAL());
+        sbBg.setColor(COLOR_BG_DEEP());
         sbBg.setCornerRadius(dp(10));
-        sbBg.setStroke(dp(1), COLOR_BORDER_GREY());
+        sbBg.setStroke(dp(1), COLOR_STROKE());
         stepBox.setBackground(sbBg);
 
         tvRoutineStepTitle = new TextView(this);
@@ -1160,7 +1160,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         };
 
         for (final String[] ev : churchEvents) {
-            LinearLayout evCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+            LinearLayout evCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
             evCard.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams lpEv = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1176,7 +1176,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             tagCat.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
             tagCat.setTypeface(Typeface.DEFAULT_BOLD);
             tagCat.setTextColor(COLOR_ACCENT_ORANGE);
-            tagCat.setBackground(createPillBg(COLOR_ORANGE_TINT, COLOR_ORANGE_BORDER));
+            tagCat.setBackground(createPillBg(COLOR_ORANGE_GHOST, COLOR_ORANGE_MUTED));
             tagCat.setPadding(dp(6), dp(2), dp(6), dp(2));
             tagRow.addView(tagCat);
 
@@ -1211,7 +1211,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             btnRsvp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             btnRsvp.setTypeface(Typeface.DEFAULT_BOLD);
             btnRsvp.setTextColor(COLOR_PRIMARY_PURPLE);
-            btnRsvp.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_BORDER_GREY()));
+            btnRsvp.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_STROKE()));
             btnRsvp.setPadding(dp(8), dp(4), dp(8), dp(4));
             btnRsvp.setOnClickListener(v -> {
                 xpCount += 5;
@@ -1256,16 +1256,16 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
 
         GradientDrawable bg = new GradientDrawable();
         if (done) {
-            bg.setColor(COLOR_PURPLE_TINT);
+            bg.setColor(COLOR_PURPLE_GHOST);
             bg.setStroke(dp(1), COLOR_PRIMARY_PURPLE);
             tv.setTextColor(COLOR_PRIMARY_PURPLE);
         } else if (active) {
-            bg.setColor(COLOR_ORANGE_TINT);
+            bg.setColor(COLOR_ORANGE_GHOST);
             bg.setStroke(dp(1), COLOR_ACCENT_ORANGE);
             tv.setTextColor(COLOR_ACCENT_ORANGE);
         } else {
-            bg.setColor(COLOR_BG_NEUTRAL());
-            bg.setStroke(dp(1), COLOR_BORDER_GREY());
+            bg.setColor(COLOR_BG_DEEP());
+            bg.setStroke(dp(1), COLOR_STROKE());
             tv.setTextColor(COLOR_TEXT_MUTED());
         }
         bg.setCornerRadius(dp(12));
@@ -1314,15 +1314,15 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     private void updateRoutineView() {
         if (routineStep == 1) {
             stepIndicatorRead.setText("1. Read 📖");
-            stepIndicatorRead.setBackground(createPillBg(COLOR_ORANGE_TINT, COLOR_ACCENT_ORANGE));
+            stepIndicatorRead.setBackground(createPillBg(COLOR_ORANGE_GHOST, COLOR_ACCENT_ORANGE));
             stepIndicatorRead.setTextColor(COLOR_ACCENT_ORANGE);
 
             stepIndicatorReflect.setText("2. Reflect");
-            stepIndicatorReflect.setBackground(createPillBg(COLOR_BG_NEUTRAL(), COLOR_BORDER_GREY()));
+            stepIndicatorReflect.setBackground(createPillBg(COLOR_BG_DEEP(), COLOR_STROKE()));
             stepIndicatorReflect.setTextColor(COLOR_TEXT_MUTED());
 
             stepIndicatorPray.setText("3. Pray");
-            stepIndicatorPray.setBackground(createPillBg(COLOR_BG_NEUTRAL(), COLOR_BORDER_GREY()));
+            stepIndicatorPray.setBackground(createPillBg(COLOR_BG_DEEP(), COLOR_STROKE()));
             stepIndicatorPray.setTextColor(COLOR_TEXT_MUTED());
 
             tvRoutineStepTitle.setText("Step 1: Read Today's Word (30s)");
@@ -1332,15 +1332,15 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             btnRoutineNext.setEnabled(true);
         } else if (routineStep == 2) {
             stepIndicatorRead.setText("1. Read ✓");
-            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorRead.setTextColor(COLOR_PRIMARY_PURPLE);
 
             stepIndicatorReflect.setText("2. Reflect 💡");
-            stepIndicatorReflect.setBackground(createPillBg(COLOR_ORANGE_TINT, COLOR_ACCENT_ORANGE));
+            stepIndicatorReflect.setBackground(createPillBg(COLOR_ORANGE_GHOST, COLOR_ACCENT_ORANGE));
             stepIndicatorReflect.setTextColor(COLOR_ACCENT_ORANGE);
 
             stepIndicatorPray.setText("3. Pray");
-            stepIndicatorPray.setBackground(createPillBg(COLOR_BG_NEUTRAL(), COLOR_BORDER_GREY()));
+            stepIndicatorPray.setBackground(createPillBg(COLOR_BG_DEEP(), COLOR_STROKE()));
             stepIndicatorPray.setTextColor(COLOR_TEXT_MUTED());
 
             tvRoutineStepTitle.setText("Step 2: Bishop's Key Insight (1 min)");
@@ -1350,15 +1350,15 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             btnRoutineNext.setEnabled(true);
         } else if (routineStep == 3) {
             stepIndicatorRead.setText("1. Read ✓");
-            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorRead.setTextColor(COLOR_PRIMARY_PURPLE);
 
             stepIndicatorReflect.setText("2. Reflect ✓");
-            stepIndicatorReflect.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorReflect.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorReflect.setTextColor(COLOR_PRIMARY_PURPLE);
 
             stepIndicatorPray.setText("3. Pray 🙏");
-            stepIndicatorPray.setBackground(createPillBg(COLOR_ORANGE_TINT, COLOR_ACCENT_ORANGE));
+            stepIndicatorPray.setBackground(createPillBg(COLOR_ORANGE_GHOST, COLOR_ACCENT_ORANGE));
             stepIndicatorPray.setTextColor(COLOR_ACCENT_ORANGE);
 
             tvRoutineStepTitle.setText("Step 3: 1-Tap Breakthrough Prayer (1 min)");
@@ -1368,15 +1368,15 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             btnRoutineNext.setEnabled(true);
         } else {
             stepIndicatorRead.setText("1. Read ✓");
-            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorRead.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorRead.setTextColor(COLOR_PRIMARY_PURPLE);
 
             stepIndicatorReflect.setText("2. Reflect ✓");
-            stepIndicatorReflect.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorReflect.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorReflect.setTextColor(COLOR_PRIMARY_PURPLE);
 
             stepIndicatorPray.setText("3. Pray ✓");
-            stepIndicatorPray.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+            stepIndicatorPray.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
             stepIndicatorPray.setTextColor(COLOR_PRIMARY_PURPLE);
 
             tvRoutineStepTitle.setText("🎉 3-Minute Breakthrough Completed!");
@@ -1496,7 +1496,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         LinearLayout commBox = new LinearLayout(this);
         commBox.setOrientation(LinearLayout.VERTICAL);
         commBox.setPadding(dp(12), dp(10), dp(12), dp(10));
-        commBox.setBackground(createPillBg(COLOR_BG_NEUTRAL(), COLOR_BORDER_GREY()));
+        commBox.setBackground(createPillBg(COLOR_BG_DEEP(), COLOR_STROKE()));
         LinearLayout.LayoutParams lpComm = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lpComm.setMargins(0, dp(14), 0, dp(14));
@@ -1575,7 +1575,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         churchHeader.setText("PERAZIM MISSION CHURCH");
         churchHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         churchHeader.setTypeface(Typeface.DEFAULT_BOLD);
-        churchHeader.setTextColor(COLOR_ORANGE_BORDER);
+        churchHeader.setTextColor(COLOR_ORANGE_MUTED);
         churchHeader.setGravity(Gravity.CENTER);
         previewCard.addView(churchHeader);
 
@@ -1601,7 +1601,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         TextView pastorAttribution = new TextView(this);
         pastorAttribution.setText("PERAZIM MISSION CHURCH — “The Place of Great Breakthrough”\nBishop Dr. David Mutweri · Embu, Kenya\n📞 " + ChurchConfig.PASTORAL_PHONE_DISPLAY + " · ✉️ bishop@perazimchurch.org\n#GodOfTheBreakthrough");
         pastorAttribution.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        pastorAttribution.setTextColor(COLOR_ORANGE_BORDER);
+        pastorAttribution.setTextColor(COLOR_ORANGE_MUTED);
         pastorAttribution.setGravity(Gravity.CENTER);
         pastorAttribution.setPadding(dp(4), dp(2), dp(4), dp(2));
         pastorAttribution.setOnClickListener(v -> showContactDialog());
@@ -1615,9 +1615,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         btnTheme.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         btnTheme.setTextColor(COLOR_PURPLE_DARK);
         GradientDrawable thmBg = new GradientDrawable();
-        thmBg.setColor(COLOR_PURPLE_TINT);
+        thmBg.setColor(COLOR_PURPLE_GHOST);
         thmBg.setCornerRadius(dp(8));
-        thmBg.setStroke(dp(1), COLOR_BORDER_GREY());
+        thmBg.setStroke(dp(1), COLOR_STROKE());
         btnTheme.setBackground(thmBg);
         LinearLayout.LayoutParams lpBtnTheme = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1683,7 +1683,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         GradientDrawable copyBg = new GradientDrawable();
         copyBg.setColor(COLOR_WHITE);
         copyBg.setCornerRadius(dp(8));
-        copyBg.setStroke(dp(1), COLOR_BORDER_GREY());
+        copyBg.setStroke(dp(1), COLOR_STROKE());
         btnCopy.setBackground(copyBg);
         btnCopy.setOnClickListener(v -> {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1873,13 +1873,13 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     private ScrollView buildLegacySermonsScreen() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(COLOR_BG_NEUTRAL());
+        scrollView.setBackgroundColor(COLOR_BG_DEEP());
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(32));
 
-        LinearLayout liveCard = createCard(COLOR_WHITE, dp(16), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout liveCard = createCard(COLOR_WHITE, dp(16), COLOR_STROKE(), dp(1));
         liveCard.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout liveBadgeRow = new LinearLayout(this);
@@ -1954,7 +1954,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     }
 
     private LinearLayout createSermonCard(String title, String metadata, String assetThumbnail) {
-        LinearLayout card = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout card = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -2043,7 +2043,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     private ScrollView buildLegacyFellowshipScreen() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(COLOR_BG_NEUTRAL());
+        scrollView.setBackgroundColor(COLOR_BG_DEEP());
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -2086,7 +2086,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
             final String prayerText = prayerData[i][2];
             final int initialCount = Integer.parseInt(prayerData[i][3]);
 
-            LinearLayout pCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+            LinearLayout pCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
             pCard.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams lpP = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2157,7 +2157,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(createInteractiveRiddleCard("Geography", "Where did Elijah contest against the 450 prophets of Baal?", "Mount Carmel (1 Kings 18:19)", 25));
 
         // Section: Biblical Humor & Joy Card
-        LinearLayout humorCard = createCard(COLOR_WHITE, dp(16), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout humorCard = createCard(COLOR_WHITE, dp(16), COLOR_STROKE(), dp(1));
         humorCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpHumor = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2255,7 +2255,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         identityCard.addView(tvSlogan);
 
         View sepId = new View(this);
-        sepId.setBackgroundColor(COLOR_BORDER_GREY());
+        sepId.setBackgroundColor(COLOR_STROKE());
         LinearLayout.LayoutParams lpSepId = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
         lpSepId.setMargins(0, dp(2), 0, dp(8));
@@ -2291,7 +2291,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         tvValues.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         tvValues.setTypeface(Typeface.DEFAULT_BOLD);
         tvValues.setTextColor(COLOR_PURPLE_DARK);
-        tvValues.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_BORDER_GREY()));
+        tvValues.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_STROKE()));
         tvValues.setPadding(dp(8), dp(6), dp(8), dp(6));
         identityCard.addView(tvValues);
 
@@ -2510,14 +2510,14 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     private ScrollView buildLegacyProfileScreen() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(COLOR_BG_NEUTRAL());
+        scrollView.setBackgroundColor(COLOR_BG_DEEP());
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(16), dp(16), dp(32));
 
         // 1. MEMBER PROFILE HEADER CARD
-        LinearLayout profileHeaderCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout profileHeaderCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         profileHeaderCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpProfHeader = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2575,7 +2575,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         tvCovenantBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         tvCovenantBadge.setTypeface(Typeface.DEFAULT_BOLD);
         tvCovenantBadge.setTextColor(COLOR_PRIMARY_PURPLE);
-        tvCovenantBadge.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_BORDER_GREY()));
+        tvCovenantBadge.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_STROKE()));
         tvCovenantBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
         memberInfo.addView(tvCovenantBadge);
 
@@ -2584,7 +2584,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
 
         // Divider
         View divHeader = new View(this);
-        divHeader.setBackgroundColor(COLOR_BORDER_GREY());
+        divHeader.setBackgroundColor(COLOR_STROKE());
         LinearLayout.LayoutParams lpDiv = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
         lpDiv.setMargins(0, 0, 0, dp(12));
@@ -2604,9 +2604,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         hudRow.setOrientation(LinearLayout.HORIZONTAL);
         hudRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout streakCard = createMetricCard("🔥 " + streakCount + " Days", "Streak", streakFrozen ? "❄️ Frozen" : "Active", COLOR_ORANGE_TINT, COLOR_ACCENT_ORANGE);
-        LinearLayout xpCard = createMetricCard("⭐ " + xpCount + " XP", "Spiritual XP", "Level " + org.perazimchurch.app.domain.model.SpiritualLevel.levelFor(xpCount) + " Disciple", COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE);
-        LinearLayout graceCard = createMetricCard("💜 " + graceCount + " Pts", "Grace Points", "Tokens Available", COLOR_ORANGE_TINT, COLOR_ORANGE_DARK);
+        LinearLayout streakCard = createMetricCard("🔥 " + streakCount + " Days", "Streak", streakFrozen ? "❄️ Frozen" : "Active", COLOR_ORANGE_GHOST, COLOR_ACCENT_ORANGE);
+        LinearLayout xpCard = createMetricCard("⭐ " + xpCount + " XP", "Spiritual XP", "Level " + org.perazimchurch.app.domain.model.SpiritualLevel.levelFor(xpCount) + " Disciple", COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE);
+        LinearLayout graceCard = createMetricCard("💜 " + graceCount + " Pts", "Grace Points", "Tokens Available", COLOR_ORANGE_GHOST, COLOR_ORANGE_DARK);
 
         hudRow.addView(streakCard);
         hudRow.addView(xpCard);
@@ -2651,7 +2651,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(actionsRow2);
 
         // 4. CHURCH IDENTITY & AFFILIATION CARD (Guidebook §73.2)
-        LinearLayout churchCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout churchCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         churchCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpChurch = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2694,7 +2694,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(churchCard);
 
         // 5. PERSONAL CONTENT & OFFLINE CACHE STATUS CARD (Guidebook §73.4)
-        LinearLayout cacheCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout cacheCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         cacheCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpCache = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2735,7 +2735,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         content.addView(cacheCard);
 
         // 6. PASTORAL CARE DIRECT ACTIONS CARD (Guidebook §73.5)
-        LinearLayout pastoralCard = createCard(COLOR_WHITE, dp(14), COLOR_BORDER_GREY(), dp(1));
+        LinearLayout pastoralCard = createCard(COLOR_WHITE, dp(14), COLOR_STROKE(), dp(1));
         pastoralCard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lpPastoral = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2787,7 +2787,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(bgColor);
         bg.setCornerRadius(dp(10));
-        bg.setStroke(dp(1), COLOR_BORDER_GREY());
+        bg.setStroke(dp(1), COLOR_STROKE());
         card.setBackground(bg);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
@@ -2888,7 +2888,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
     }
 
     private LinearLayout createInteractiveRiddleCard(String category, String question, final String answer, final int xpReward) {
-        final LinearLayout card = createCard(COLOR_WHITE, dp(16), COLOR_BORDER_GREY(), dp(1));
+        final LinearLayout card = createCard(COLOR_WHITE, dp(16), COLOR_STROKE(), dp(1));
         card.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2904,7 +2904,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         catTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         catTag.setTypeface(Typeface.DEFAULT_BOLD);
         catTag.setTextColor(COLOR_PRIMARY_PURPLE);
-        catTag.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_BORDER_GREY()));
+        catTag.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_STROKE()));
         catTag.setPadding(dp(8), dp(4), dp(8), dp(4));
         badgeRow.addView(catTag);
 
@@ -2916,7 +2916,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         xpBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         xpBadge.setTypeface(Typeface.DEFAULT_BOLD);
         xpBadge.setTextColor(COLOR_ACCENT_ORANGE);
-        xpBadge.setBackground(createPillBg(COLOR_ORANGE_TINT, COLOR_ORANGE_BORDER));
+        xpBadge.setBackground(createPillBg(COLOR_ORANGE_GHOST, COLOR_ORANGE_MUTED));
         xpBadge.setPadding(dp(8), dp(4), dp(8), dp(4));
         badgeRow.addView(xpBadge);
         card.addView(badgeRow);
@@ -2943,9 +2943,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         answerBox.setOrientation(LinearLayout.VERTICAL);
         answerBox.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable ansBg = new GradientDrawable();
-        ansBg.setColor(COLOR_BG_NEUTRAL());
+        ansBg.setColor(COLOR_BG_DEEP());
         ansBg.setCornerRadius(dp(10));
-        ansBg.setStroke(dp(1), COLOR_BORDER_GREY());
+        ansBg.setStroke(dp(1), COLOR_STROKE());
         answerBox.setBackground(ansBg);
         answerBox.setVisibility(View.GONE);
 
@@ -2975,7 +2975,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
                     GamificationStore.saveSpiritualXp(this, resolveGamificationUserId(), xpCount);
                     updateHud();
                     xpBadge.setText("✓ +" + xpReward + " XP");
-                    xpBadge.setBackground(createPillBg(COLOR_PURPLE_TINT, COLOR_PRIMARY_PURPLE));
+                    xpBadge.setBackground(createPillBg(COLOR_PURPLE_GHOST, COLOR_PRIMARY_PURPLE));
                     xpBadge.setTextColor(COLOR_PRIMARY_PURPLE);
                     Toast.makeText(this, "🎉 +" + xpReward + " XP Earned! Total: " + xpCount + " XP", Toast.LENGTH_SHORT).show();
                 }
@@ -3219,9 +3219,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(10), dp(8), dp(10), dp(8));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(COLOR_PURPLE_TINT);
+        bg.setColor(COLOR_PURPLE_GHOST);
         bg.setCornerRadius(dp(8));
-        bg.setStroke(dp(1), COLOR_BORDER_GREY());
+        bg.setStroke(dp(1), COLOR_STROKE());
         row.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

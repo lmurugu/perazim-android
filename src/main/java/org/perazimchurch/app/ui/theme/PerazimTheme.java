@@ -71,13 +71,8 @@ public final class PerazimTheme {
     public static int COLOR_TEXT_DARK      = Color.parseColor("#2A0F33");
     public static int COLOR_TEXT_MUTED     = COLOR_TEXT_SECONDARY;
     public static int COLOR_PURPLE_SHADOW  = Color.parseColor("#2A0F33");
-    public static int COLOR_PURPLE_TINT    = COLOR_PURPLE_GHOST;
-    public static int COLOR_BORDER_GREY    = COLOR_STROKE;
-    public static int COLOR_BG_NEUTRAL     = COLOR_BG_DEEP;
     public static int COLOR_ORANGE_DARK    = Color.parseColor("#C06119");
     public static int COLOR_ORANGE_SHADOW  = Color.parseColor("#C06119");
-    public static int COLOR_ORANGE_BORDER  = COLOR_ORANGE_MUTED;
-    public static int COLOR_ORANGE_TINT    = COLOR_ORANGE_GHOST;
     public static int COLOR_SUCCESS        = Color.parseColor("#8A2BA3"); // no Bible green: nearest Bible purple
 
     // =========================================================================
@@ -152,9 +147,7 @@ public final class PerazimTheme {
         COLOR_SURFACE_2_SOLID = Color.parseColor(light ? "#F8F1FB" : "#3D1749"); // Bible card and canvas
         COLOR_STROKE = Color.parseColor(light ? "#F2FFFFFF" : "#4A3554");
         // Aliases that mirror the tokens above
-        COLOR_BG_NEUTRAL = COLOR_BG_DEEP;
         COLOR_TEXT_MUTED = COLOR_TEXT_SECONDARY;
-        COLOR_BORDER_GREY = COLOR_STROKE;
         COLOR_PURPLE_DEEP = COLOR_TEXT_PRIMARY; // text-on-glass alias follows the active foreground colour
     }
 

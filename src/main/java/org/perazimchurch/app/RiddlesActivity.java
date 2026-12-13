@@ -38,14 +38,14 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
     public static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_TEXT_PRIMARY; }
     public static final int COLOR_PURPLE_SHADOW = Color.parseColor("#450E53");
     public static int COLOR_PURPLE_BORDER() { return PerazimTheme.COLOR_STROKE; }
-    public static final int COLOR_PURPLE_TINT = Color.parseColor("#F5ECF7");
+    public static final int COLOR_PURPLE_GHOST = Color.parseColor("#F5ECF7");
     public static int COLOR_PURPLE_MUTED() { return PerazimTheme.COLOR_TEXT_SECONDARY; }
 
     public static final int COLOR_ORANGE = Color.parseColor("#E17D2F");
     public static final int COLOR_ORANGE_DARK = Color.parseColor("#78350A");
     public static final int COLOR_ORANGE_SHADOW = Color.parseColor("#98450B");
-    public static final int COLOR_ORANGE_BORDER = Color.parseColor("#F9DFCC");
-    public static final int COLOR_ORANGE_TINT = Color.parseColor("#FDF5EF");
+    public static final int COLOR_ORANGE_MUTED = Color.parseColor("#F9DFCC");
+    public static final int COLOR_ORANGE_GHOST = Color.parseColor("#FDF5EF");
 
     public static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
     public static int COLOR_CANVAS() { return PerazimTheme.COLOR_BG_DEEP; }
@@ -119,7 +119,7 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
         LinearLayout card1 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card1.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag1 = createPillInline("CREATION RIDDLE", COLOR_PURPLE_TINT, COLOR_PURPLE);
+        TextView tag1 = createPillInline("CREATION RIDDLE", COLOR_PURPLE_GHOST, COLOR_PURPLE);
         card1.addView(tag1);
 
         TextView q1 = new TextView(this);
@@ -145,10 +145,10 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
         content.addView(card1);
 
         // RIDDLE 2: LAZARUS
-        LinearLayout card2 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_BORDER, dp(2));
+        LinearLayout card2 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_ORANGE_MUTED, dp(2));
         card2.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag2 = createPillInline("MIRACLE RIDDLE", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView tag2 = createPillInline("MIRACLE RIDDLE", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         card2.addView(tag2);
 
         TextView q2 = new TextView(this);
@@ -177,7 +177,7 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
         LinearLayout card3 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card3.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag3 = createPillInline("BREAKTHROUGH RIDDLE", COLOR_PURPLE_TINT, COLOR_PURPLE);
+        TextView tag3 = createPillInline("BREAKTHROUGH RIDDLE", COLOR_PURPLE_GHOST, COLOR_PURPLE);
         card3.addView(tag3);
 
         TextView q3 = new TextView(this);
@@ -206,7 +206,7 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
         LinearLayout card4 = createCard(this, PerazimTheme.COLOR_SURFACE_SOLID, dp(16), COLOR_PURPLE_BORDER(), dp(1));
         card4.setOrientation(LinearLayout.VERTICAL);
 
-        TextView tag4 = createPillInline("GENEALOGY RIDDLE", COLOR_ORANGE_TINT, COLOR_ORANGE);
+        TextView tag4 = createPillInline("GENEALOGY RIDDLE", COLOR_ORANGE_GHOST, COLOR_ORANGE);
         card4.addView(tag4);
 
         TextView q4 = new TextView(this);
@@ -246,7 +246,7 @@ public class RiddlesActivity extends Activity implements View.OnClickListener {
         tv.setVisibility(View.GONE);
 
         GradientDrawable gd = new GradientDrawable();
-        gd.setColor(COLOR_PURPLE_TINT);
+        gd.setColor(COLOR_PURPLE_GHOST);
         gd.setCornerRadius(dp(8));
         gd.setStroke(dp(1), COLOR_PURPLE_BORDER());
         tv.setBackground(gd);

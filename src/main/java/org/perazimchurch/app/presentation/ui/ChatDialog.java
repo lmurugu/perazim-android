@@ -298,14 +298,14 @@ public class ChatDialog extends Dialog {
 
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(PerazimTheme.COLOR_WHITE);
-        bg.setStroke(dp(1), PerazimTheme.COLOR_BORDER_GREY);
+        bg.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
         bar.setBackground(bg);
 
         etMessageInput = new EditText(getContext());
         etMessageInput.setHint("Type fellowship message...");
         etMessageInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, PerazimTheme.TEXT_SIZE_BODY_SM);
         etMessageInput.setTextColor(PerazimTheme.COLOR_TEXT_DARK);
-        etMessageInput.setBackground(createCardBackground(PerazimTheme.COLOR_BG_NEUTRAL, PerazimTheme.RADIUS_MD, PerazimTheme.COLOR_BORDER_GREY, 1));
+        etMessageInput.setBackground(createCardBackground(PerazimTheme.COLOR_BG_DEEP, PerazimTheme.RADIUS_MD, PerazimTheme.COLOR_STROKE, 1));
         etMessageInput.setPadding(dp(12), dp(10), dp(12), dp(10));
         etMessageInput.setSingleLine(true);
         etMessageInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
@@ -492,8 +492,8 @@ public class ChatDialog extends Dialog {
 
         GradientDrawable bubbleBg = new GradientDrawable();
         if (isMe) {
-            bubbleBg.setColor(PerazimTheme.COLOR_PURPLE_TINT);
-            bubbleBg.setStroke(dp(1), PerazimTheme.COLOR_BORDER_GREY);
+            bubbleBg.setColor(PerazimTheme.COLOR_PURPLE_GHOST);
+            bubbleBg.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
             bubbleBg.setCornerRadii(new float[]{
                     dp(14), dp(14),
                     dp(14), dp(14),
@@ -502,7 +502,7 @@ public class ChatDialog extends Dialog {
             });
         } else {
             bubbleBg.setColor(PerazimTheme.COLOR_WHITE);
-            bubbleBg.setStroke(dp(1), PerazimTheme.COLOR_BORDER_GREY);
+            bubbleBg.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
             bubbleBg.setCornerRadii(new float[]{
                     dp(14), dp(14),
                     dp(14), dp(14),
