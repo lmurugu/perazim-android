@@ -75,7 +75,6 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ClassroomCallActivity" android:exported="false" />
 
         <activity
             android:name=".LocalBibleAudioActivity"
