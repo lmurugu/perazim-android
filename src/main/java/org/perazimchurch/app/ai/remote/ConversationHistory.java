@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** In-memory, bounded online conversation. Never persists or shares offline-guide messages. */
+/** Bounded prompt context. The guide persists eligible local turns separately in its encrypted on-device store. */
 public final class ConversationHistory {
     public static final int MAX_TURNS = 12;
     public static final int MAX_TEXT = 1200;
@@ -36,6 +36,17 @@ public final class ConversationHistory {
 
     public synchronized boolean isEmpty() { return turns.isEmpty(); }
     public synchronized void clear() { turns.clear(); }
+
+    /** Restores a bounded context window from the app's encrypted on-device conversation store. */
+    public synchronized void restore(List<Turn> saved) {
+        turns.clear();
+        if (saved == null) return;
+        int start = Math.max(0, saved.size() - MAX_TURNS);
+        for (int i = start; i < saved.size(); i++) {
+            Turn turn = saved.get(i);
+            if (turn != null) turns.add(new Turn(turn.role, turn.text));
+        }
+    }
 
     /** Compact context for the already-deployed one-turn relay (which ignores the history field). */
     public static String legacyQuestion(String question, List<Turn> history) {

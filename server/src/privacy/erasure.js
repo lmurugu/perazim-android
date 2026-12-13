@@ -28,6 +28,9 @@ const ERASURE_POLICY = {
   'community_posts.author_id': 'delete',
   'post_comments.author_id': 'delete',
   'post_amens.user_id': 'delete',
+  'game_leaderboard_profiles.user_id': 'delete',
+  'game_score_weeks.user_id': 'delete',
+  'game_score_events.user_id': 'delete',
   'event_rsvps.user_id': 'delete',
   'group_memberships.user_id': 'delete',
   'in_app_notifications.user_id': 'delete',
@@ -49,6 +52,10 @@ const ERASURE_POLICY = {
   'user_permissions.user_id': 'delete',
   'pilot_bootstrap.user_id': 'delete',
   'refresh_tokens.user_id': 'delete',
+  'community_reports.reporter_id': 'delete',
+  'user_blocks.blocker_id': 'delete',
+  'user_blocks.blocked_id': 'delete',
+  'user_post_hides.user_id': 'delete',
   // Anonymised: the record stays, the identifying fields are replaced.
   'membership_claims.user_id': 'anonymise',
   // Kept with a reason (append-only history, security, or another person's record).
@@ -75,6 +82,8 @@ const ERASURE_POLICY = {
   'retention_reviews.reviewed_by': 'keep: append-only retention record',
   'community_groups.created_by': 'keep: creator link to the anonymised account',
   'community_classes.created_by': 'keep: creator link to the anonymised account',
+  'group_audit_log.actor_id': 'keep: group change record, actor link to the anonymised account',
+  'community_reports.resolved_by': 'keep: moderator decision record',
   'user_permissions.granted_by': 'keep: records who granted another permission',
   'user_permissions.revoked_by': 'keep: records who revoked another permission',
   'ai_knowledge_conflict_groups.created_by': 'keep: governance record',
@@ -122,6 +131,9 @@ async function eraseMemberData(client, userId, now = Date.now()) {
 
   // Progress and uploads.
   await client.query('DELETE FROM user_challenge_completions WHERE user_id = $1', [userId]);
+  await client.query('DELETE FROM game_score_events WHERE user_id = $1', [userId]);
+  await client.query('DELETE FROM game_score_weeks WHERE user_id = $1', [userId]);
+  await client.query('DELETE FROM game_leaderboard_profiles WHERE user_id = $1', [userId]);
   await client.query('DELETE FROM community_media WHERE owner_id = $1', [userId]);
   await client.query('DELETE FROM membership_account_identities WHERE user_id = $1', [userId]);
 

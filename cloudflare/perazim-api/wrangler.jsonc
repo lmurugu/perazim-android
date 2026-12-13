@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "perazim-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vpc_services": [
+    {
+      "binding": "PERAZIM_API",
+      "service_id": "01a24ee2-9a63-7c63-b742-8d13b6666ac5"
+    }
+  ]
+}

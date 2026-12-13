@@ -1,0 +1,93 @@
+package org.perazimchurch.app.ai.local;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.perazimchurch.app.ai.library.KjvVerseText;
+import org.perazimchurch.app.ai.library.NamedPassages;
+
+/**
+ * Row 8 binding: a verse from one book, carried over from a prior turn, must not answer a question that names another book.
+ * Covers the numbered-book pairs that share a name or a prefix, in both directions, plus the same-book follow-up that must pass.
+ */
+public class ScriptureBookBindingTest {
+    private static List<String> names;
+
+    @BeforeClass
+    public static void load() throws Exception {
+        KjvVerseText kjv = KjvVerseText.fromFiles(new File("src/main/assets/bible/text/KJV.tsv.gz"),
+                new File("src/main/assets/bible/kjv_manifest.json"));
+        names = NamedPassages.bookNames(kjv);
+    }
+
+    private static JSONArray evidence(String location) throws Exception {
+        JSONArray array = new JSONArray();
+        array.put(new JSONObject().put("location", location).put("text", "KJV text for " + location).put("sourceId", "Bible"));
+        return array;
+    }
+
+    @Test
+    public void row8PriorVerseFromAnotherBookIsDroppedWhenAnotherBookIsNamed() throws Exception {
+        JSONArray scoped = LocalScriptureRetriever.keepNamedBookEvidence(evidence("2 John 1:4"), "2 Peter");
+        assertEquals(0, scoped.length());
+    }
+
+    @Test
+    public void numberedAndPrefixPairsNeverCrossBooksInEitherDirection() throws Exception {
+        String[][] pairs = {
+                {"2 Peter", "2 John"}, {"1 John", "2 John"}, {"3 John", "1 John"}, {"1 Timothy", "2 Timothy"},
+                {"1 Peter", "2 Peter"}, {"1 Samuel", "2 Samuel"}, {"1 Kings", "2 Kings"},
+                {"1 Corinthians", "2 Corinthians"}, {"1 Thessalonians", "2 Thessalonians"}, {"1 Chronicles", "2 Chronicles"},
+        };
+        for (String[] pair : pairs) {
+            for (int direction = 0; direction < 2; direction++) {
+                String named = pair[direction];
+                String other = pair[1 - direction];
+                assertTrue("KJV name missing: " + named, names.contains(named));
+                assertTrue("KJV name missing: " + other, names.contains(other));
+                String question = "Does the Bible book of " + named + " say anything about this?";
+                assertEquals(named + " keeps its own prior verse", 1,
+                        LocalScriptureRetriever.keepNamedBookEvidence(evidence(named + " 1:4"), named).length());
+                assertEquals(named + " drops " + other + " prior verse", 0,
+                        LocalScriptureRetriever.keepNamedBookEvidence(evidence(other + " 1:4"), named).length());
+                assertFalse(named + " question must not bind to " + other,
+                        LocalScriptureRetriever.verseBelongsToNamedBook(other + " 1:4", question, names));
+                assertTrue(named + " question binds to its own book",
+                        LocalScriptureRetriever.verseBelongsToNamedBook(named + " 1:4", question, names));
+                assertEquals("only " + named + " is named in: Explain " + named + " 1:4", singleton(named),
+                        LocalScriptureRetriever.namedBooks("Explain " + named + " 1:4", names));
+            }
+        }
+    }
+
+    @Test
+    public void aLongerBookNameWinsOverTheNameInsideIt() {
+        assertEquals(singleton("2 John"), LocalScriptureRetriever.namedBooks("Explain 2 John 1:4 for me", names));
+        assertEquals(singleton("John"), LocalScriptureRetriever.namedBooks("What is John 3:16 about?", names));
+    }
+
+    @Test
+    public void sameBookFollowUpStillBindsAndKeepsItsPriorVerse() throws Exception {
+        assertEquals(1, LocalScriptureRetriever.keepNamedBookEvidence(evidence("John 3:16"), "John").length());
+        assertTrue(LocalScriptureRetriever.verseBelongsToNamedBook("John 3:16", "What does that mean in John?", names));
+    }
+
+    @Test
+    public void aQuestionNamingNoBookPlacesNoRestriction() {
+        assertTrue(LocalScriptureRetriever.verseBelongsToNamedBook("2 John 1:4", "Does the Bible say anything about love?", names));
+    }
+
+    private static Set<String> singleton(String value) {
+        return new HashSet<>(Arrays.asList(value));
+    }
+}

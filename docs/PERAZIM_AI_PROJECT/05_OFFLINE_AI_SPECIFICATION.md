@@ -1,11 +1,11 @@
-# PERAZIM MISSIONS CHURCH INTERNATIONAL
+# PERAZIM MISSION CHURCH (PMCI)
 # AI PROJECT
 
 ## Document 05: Offline AI Specification
 
 **Document number:** 05  
 **Document status:** Technical and functional specification  
-**Project:** Perazim Missions Church International AI Assistant  
+**Project:** Perazim Mission Church (PMCI) AI Assistant  
 **Primary model:** Existing Qwen2.5 0.5B Instruct GGUF  
 **Inference runtime:** Existing packaged ARM64 llama.cpp implementation  
 **Local storage:** Android Room / SQLite  
@@ -19,6 +19,8 @@
 - `06_ONLINE_AI_SPECIFICATION.md`
 - `07_RESPONSE_ROUTING_AND_CACHING.md`
 - `08_SECURITY_AND_ACCESS_CONTROL.md`
+- `17_HERMENEUTICS_LIBRARY_SPECIFICATION.md`
+- `hermeneutics-library/HERMENEUTICAL_PROTOCOL.md`
 
 ---
 
@@ -213,9 +215,9 @@ The current `BibleContextExtractor.java` uses local SQLite retrieval and keyword
 
 Codex must inspect its current implementation and improve it without breaking the Bible reader or existing Scripture features.
 
-The current KJV default must be reviewed against the product's ESV-first preference.
+The KJV default matches the AI's translation policy, which is the KJV and the NASB only (decision A-105).
 
-The system must not package or redistribute ESV content without verified permission.
+The system must not package, redistribute or quote ESV content for the AI.
 
 ## 7.2 General document retrieval
 
@@ -279,15 +281,17 @@ It should avoid returning isolated verses where the surrounding passage material
 
 For detailed biblical study, retrieval may include:
 
-- The requested passage.
+- The requested passage and its literary unit.
 - Immediate literary context.
-- Relevant cross-references.
+- Relevant cross-references, each checked in its own context.
 - Relevant approved study notes.
-- Licensed original-language resources where available.
+- Rights-cleared original-language text, morphology, syntax and lexical resources.
+- Genre, discourse and figures-of-speech references where relevant.
+- Dated historical, cultural, geographical and primary-source evidence where relevant.
 
-The system must identify the translation accurately.
+Follow `17_HERMENEUTICS_LIBRARY_SPECIFICATION.md` and `hermeneutics-library/HERMENEUTICAL_PROTOCOL.md` for source classification, lexical and grammatical safeguards, historical evidence, licences and citations. Retrieve only resources actually installed in an approved local package. A catalogue URL is not retrieved evidence.
 
-The ESV is the preferred translation, subject to verified licensing.
+The system must identify the translation accurately. The AI quotes the KJV and the NASB, with translation attribution (decision A-105). The ESV is excluded.
 
 The system must not fabricate biblical quotations or references when retrieval fails.
 
@@ -611,7 +615,10 @@ The evaluation must include:
 
 ## 19.3 Theological tests
 
-- Biblical interpretation.
+- Biblical interpretation using the mandatory Hermeneutical Protocol.
+- Hebrew and Greek morphology, syntax, lexical sense and contextual word usage.
+- Genre, literary form, discourse relationships and figures of speech.
+- Historical and cultural claims with dated, geographically relevant source evidence.
 - Doctrinal explanation.
 - Historical theology.
 - Apologetics.
@@ -649,7 +656,7 @@ The offline AI is acceptable only when testing demonstrates that:
 2. The existing Qwen and llama.cpp integration is preserved unless a justified change is approved.
 3. Approved church knowledge is retrieved locally.
 4. Relevant Scripture is supplied to the local model.
-5. ESV preference is implemented where licensing permits.
+5. The AI quotes only the KJV and the NASB, with translation attribution (decision A-105).
 6. KJV is not silently presented as ESV.
 7. Source references are retained.
 8. Authority and audience classifications are enforced.

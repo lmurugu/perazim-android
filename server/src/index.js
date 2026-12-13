@@ -66,8 +66,8 @@ app.use('/api/prayers', prayerRoutes);
 app.use('/api/campuses', campusRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/community', communityRoutes);
-app.use('/api/classroom-calls', require('./routes/classroomCalls'));
 app.use('/api/media', require('./routes/mediaFeed').createMediaFeedRouter());
+app.use('/api/games', require('./routes/games'));
 app.use('/api', membershipRoutes);
 app.use('/api/admin', adminMembershipRoutes);
 app.use('/api/admin/ai-sources', require('./routes/knowledgeGovernance'));
@@ -114,7 +114,12 @@ async function startServer() {
   }
   return new Promise((resolve, reject) => {
     const bindAddress = process.env.NODE_ENV === 'test' ? '127.0.0.1' : '0.0.0.0';
-    const server = app.listen(PORT, bindAddress, () => {
+    // Express 5 passes listen errors (such as a port already in use) to this callback.
+    const server = app.listen(PORT, bindAddress, (err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
       console.log(`🚀 Perazim Church Server listening on port ${PORT}`);
       resolve(server);
     });
