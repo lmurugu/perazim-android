@@ -1,11 +1,11 @@
-# PERAZIM MISSIONS CHURCH INTERNATIONAL
+# PERAZIM MISSION CHURCH (PMCI)
 # AI PROJECT
 
 ## Document 04: Knowledge Architecture and Management System
 
 **Document number:** 04  
 **Document status:** Foundational data and knowledge management specification  
-**Project:** Perazim Missions Church International AI Assistant  
+**Project:** Perazim Mission Church (PMCI) AI Assistant  
 **Applies to:** Offline Qwen, Online Gemini and the knowledge administration system  
 **Pilot technical administrator:** Project owner  
 **Related documents:**
@@ -15,6 +15,8 @@
 - `03_THEOLOGICAL_FOUNDATION.md`
 - `05_OFFLINE_AI_SPECIFICATION.md`
 - `06_ONLINE_AI_SPECIFICATION.md`
+- `17_HERMENEUTICS_LIBRARY_SPECIFICATION.md`
+- `hermeneutics-library/README.md`
 
 ---
 
@@ -90,7 +92,7 @@ These collections provide a logical classification. Codex may implement them thr
 
 ## 3.1 Collection A: Church Identity and Institutional Information
 
-This collection contains information about Perazim Missions Church International.
+This collection contains information about Perazim Mission Church (PMCI).
 
 Examples include:
 
@@ -147,6 +149,8 @@ Examples include:
 The system must identify the source, translation, author, licence and intended use where applicable.
 
 Research resources may support interpretation but must not automatically become official Perazim doctrine.
+
+The downloadable biblical-language, syntax, genre, historical-background and commentary candidates are governed by [Document 17 — Offline Biblical Hermeneutics Library Specification](17_HERMENEUTICS_LIBRARY_SPECIFICATION.md) and its [resource catalogue](hermeneutics-library/RESOURCE_CATALOG.md). The catalogue is a candidate register, not proof of licence clearance or publication approval. Follow its acquisition runbook and the exact file/component rights before downloading, indexing or publishing any resource.
 
 ## 3.4 Collection D: Ministry and Discipleship Resources
 
@@ -809,7 +813,7 @@ The existing application contains a local Bible database with multiple translati
 
 The inspected implementation currently defaults to KJV for retrieval.
 
-The preferred product behaviour is ESV-first, subject to licensing.
+The AI's translation behaviour is KJV and NASB only, with translation attribution (decision A-105, 23 November 2026). ESV is excluded from AI quotations.
 
 Before redistributing or packaging Bible translations, Codex must verify:
 
@@ -825,9 +829,9 @@ Before redistributing or packaging Bible translations, Codex must verify:
 
 The existence of a translation in the current database does not establish that the church has permission to redistribute it.
 
-Where ESV cannot legally be packaged, the system must use an appropriately licensed alternative and identify it accurately.
+The AI uses only the KJV and the NASB, within their verified licence permissions, and identifies each translation accurately.
 
-The architecture must remain capable of integrating a licensed ESV source later.
+ESV is not part of the AI's translation set. Adding any translation to the AI requires a new approved decision under the change control rules of the Decisions Register.
 
 # 19. TECHNICAL DATA MODEL REQUIREMENTS
 
@@ -880,7 +884,7 @@ The knowledge architecture is acceptable only when testing demonstrates that:
 18. AI-generated answers do not automatically become approved knowledge.
 19. The pilot administrator's actions are audited.
 20. Technical approval remains distinct from formal doctrinal amendment.
-21. ESV and other Bible translation content is used only within verified licence permissions.
+21. KJV and NASB Bible content is used only within verified licence permissions. The AI does not use ESV content.
 22. Offline and online AI apply the same knowledge authority rules.
 
 ---

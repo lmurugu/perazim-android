@@ -99,4 +99,23 @@ public final class OfflineScriptureDeviceTest {
             context.deleteDatabase(databaseName);
         }
     }
+
+    @Test public void singleRareEntityRetrievesItsKjvPassageWithoutAMatchingWordPair() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String databaseName = "ai-scripture-single-anchor-" + UUID.randomUUID();
+        PerazimDatabase database = Room.databaseBuilder(context, PerazimDatabase.class, databaseName)
+                .createFromAsset("database/perazim_database.db")
+                .addMigrations(PerazimDatabase.MIGRATION_5_6)
+                .build();
+        try {
+            org.json.JSONArray evidence = LocalScriptureRetriever.retrieve(database.bibleDao(),
+                    "Where in the Bible does the man Melchizedek appear?");
+            assertTrue("A rare named entity should retrieve relevant KJV evidence", evidence.length() > 0);
+            assertEquals("Genesis 14:18", evidence.getJSONObject(0).getString("location"));
+            assertTrue(evidence.getJSONObject(0).getString("text").contains("Melchizedek"));
+        } finally {
+            database.close();
+            context.deleteDatabase(databaseName);
+        }
+    }
 }

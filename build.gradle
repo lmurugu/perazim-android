@@ -1,8 +1,12 @@
 plugins { id 'com.android.application' version '8.9.1' }
 
+// Release checks (for example scripts/inspect_release_apk.py) can run on the
+// throwaway Android debug keystore instead: pass -PthrowawayReleaseCheck=true.
+// In that mode keystore.properties is neither read nor used.
+def throwawayReleaseCheck = providers.gradleProperty('throwawayReleaseCheck').orElse('false').get() == 'true'
 def keystorePropertiesFile = file("keystore.properties")
 def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
+if (!throwawayReleaseCheck && keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
@@ -33,9 +37,30 @@ def configuredApiBaseUrl = { String propertyName, boolean allowLocalHttp, boolea
 }
 def localApiBaseUrl = configuredApiBaseUrl('perazimLocalApiBaseUrl', true, false)
 def pilotApiBaseUrl = configuredApiBaseUrl('perazimPilotApiBaseUrl', false, true)
+def androidTestBuildType = providers.gradleProperty('perazimAndroidTestBuildType').orElse('debug').get()
+if (!(androidTestBuildType in ['debug', 'validation'])) {
+    throw new GradleException('perazimAndroidTestBuildType must be debug or validation')
+}
+
+// Shared church content feed (website repo lmurugu/perazim-mission-church, data/).
+// The same feed drives the website and the Perazim web app. Tabs are read from
+// <base>/csv/<tab>.csv. REMOTE_SHEET_FEEDS_ENABLED follows this URL; enabling it was
+// approved by the owner on 2026-11-18. Override with -PperazimContentFeedUrl=https://...
+// or pass -PperazimContentFeedUrl= (empty) to build without remote content.
+def contentFeedBaseUrl = {
+    def value = providers.gradleProperty('perazimContentFeedUrl')
+            .orElse('https://lmurugu.github.io/perazim-mission-church/data').get().trim()
+    if (!value) return ''
+    def uri = new java.net.URI(value)
+    if (uri.scheme != 'https' || !uri.host || uri.rawUserInfo || uri.rawQuery || uri.rawFragment) {
+        throw new GradleException('perazimContentFeedUrl must be an HTTPS URL without query or credentials')
+    }
+    return value.endsWith('/') ? value.substring(0, value.length() - 1) : value
+}()
 
 android {
     namespace 'org.perazimchurch.app'
+    testBuildType androidTestBuildType
     compileSdk 36
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     packagingOptions {
@@ -44,15 +69,30 @@ android {
             keepDebugSymbols += ['**/*.so']
         }
     }
+    // v58 decision A: Matthew Henry and Wesley commentaries stay out of the APK (optional download, pending clearance).
+    // The source file stays in the tree, so unit tests that read it still run.
+    aaptOptions {
+        ignoreAssetsPattern '!reference-commentaries.db.gz'
+    }
     buildFeatures {
         buildConfig true
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // UI screenshot tests only render when asked: ./gradlew testDebugUnitTest -Dperazim.screenshots=true
+                systemProperty 'perazim.screenshots', System.getProperty('perazim.screenshots', 'false')
+                maxHeapSize = '2g'
+            }
+        }
     }
     defaultConfig {
         applicationId "org.perazimchurch.app"
         minSdk 24
         targetSdk 36
         versionCode 5
-        versionName "2.2.1"
+        versionName "2.2.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
@@ -60,15 +100,24 @@ android {
             }
         }
 
-        // Unverified external feeds and AI relays must not be packaged in any APK variant.
-        buildConfigField "boolean", "REMOTE_SHEET_FEEDS_ENABLED", "false"
+        // Content sync reads the shared church content feed (CONTENT_FEED_BASE_URL),
+        // which is reviewed through pull requests in lmurugu/perazim-mission-church.
+        // Owner approved enabling it on 2026-11-18. Generative AI relays stay off.
+        buildConfigField "boolean", "REMOTE_SHEET_FEEDS_ENABLED", groovy.json.JsonOutput.toJson(contentFeedBaseUrl as boolean)
         buildConfigField "boolean", "ONLINE_AI_ENABLED", "false"
         buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         buildConfigField "String", "API_BASE_URL", "\"\""
+        buildConfigField "String", "CONTENT_FEED_BASE_URL", groovy.json.JsonOutput.toJson(contentFeedBaseUrl)
+    }
+    // Local debug and validation builds must upgrade the shared phone install in place.
+    applicationVariants.all { variant ->
+        if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
+            variant.outputs.each { output -> output.versionCodeOverride = 77 }
+        }
     }
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
+            if (keystorePropertiesFile.exists() && !throwawayReleaseCheck) {
                 storeFile file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
@@ -80,13 +129,25 @@ android {
         debug {
             // One app: the debug build used on the phone talks to the pilot when it is configured.
             buildConfigField "String", "API_BASE_URL", groovy.json.JsonOutput.toJson(pilotApiBaseUrl ?: localApiBaseUrl)
+            // Debug/validation only: on-phone Qwen. Release keeps it off until gate L7 passes.
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "true"
+        }
+        // Validation build: isolated app ID and loopback-only test traffic; no online origin or AI relay.
+        validation {
+            initWith debug
+            matchingFallbacks = ['debug']
+            applicationIdSuffix '.validation'
+            buildConfigField "String", "API_BASE_URL", '""'
+            buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         }
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             buildConfigField "String", "API_BASE_URL", groovy.json.JsonOutput.toJson(pilotApiBaseUrl)
-            if (keystorePropertiesFile.exists()) {
+            if (throwawayReleaseCheck) {
+                signingConfig signingConfigs.debug
+            } else if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
         }
@@ -156,15 +217,48 @@ tasks.configureEach { task ->
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'androidx.room:room-runtime:2.6.1'
+    implementation 'androidx.room:room-runtime:2.8.5'
     implementation 'net.zetetic:sqlcipher-android:4.16.0@aar'
     implementation 'androidx.sqlite:sqlite:2.6.2'
     implementation 'androidx.work:work-runtime:2.9.1'
-    annotationProcessor 'androidx.room:room-compiler:2.6.1'
+    annotationProcessor 'androidx.room:room-compiler:2.8.5'
     testImplementation 'junit:junit:4.13.2'
-    testImplementation 'com.google.zxing:core:3.5.3'
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'com.google.zxing:core:3.5.4'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
+    testImplementation 'androidx.work:work-testing:2.9.1'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
-    androidTestImplementation 'androidx.room:room-testing:2.6.1'
+    androidTestImplementation 'androidx.room:room-testing:2.8.5'
     androidTestImplementation 'androidx.work:work-testing:2.9.1'
+}
+
+// Fail any validation build whose assets carry the synthetic test knowledge package (SYNTHETIC_TEST, the
+// "lighthouse" fixture). Validation sideloads must bundle only the approved library, never test fixtures.
+tasks.register('assertNoSyntheticKnowledgeInValidation') {
+    group = 'verification'
+    description = 'Fail if validation assets contain the SYNTHETIC_TEST knowledge package'
+    doLast {
+        def markers = ['SYNTHETIC_TEST', 'synthetic-device-package', 'synthetic-control-key', 'synthetic-device-key']
+        def roots = [file('src/main/assets'), file('src/validation/assets')]
+        def hits = []
+        roots.each { root ->
+            if (root.exists()) {
+                fileTree(root).matching { include '**/*.json'; include '**/*.txt' }.files.each { f ->
+                    def text = f.getText('UTF-8')
+                    markers.each { m -> if (text.contains(m)) hits << "${f.path} contains ${m}" }
+                }
+            }
+        }
+        if (hits) {
+            throw new GradleException('Synthetic knowledge package found in app assets: ' + hits.join('; '))
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'mergeValidationAssets') {
+        task.dependsOn 'assertNoSyntheticKnowledgeInValidation'
+    }
 }
