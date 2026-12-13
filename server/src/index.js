@@ -115,7 +115,12 @@ async function startServer() {
   }
   return new Promise((resolve, reject) => {
     const bindAddress = process.env.NODE_ENV === 'test' ? '127.0.0.1' : '0.0.0.0';
-    const server = app.listen(PORT, bindAddress, () => {
+    // Express 5 passes listen errors (such as a port already in use) to this callback.
+    const server = app.listen(PORT, bindAddress, (err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
       console.log(`🚀 Perazim Church Server listening on port ${PORT}`);
       resolve(server);
     });
