@@ -18,7 +18,7 @@ async function issueSession(user, now = Date.now()) {
   return { token, refresh_token: refreshToken };
 }
 const { checkLoginRateLimit, recordFailedLogin, clearFailedLogins } = require('../middleware/rateLimiter');
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const AGE_POLICY_VERSION = '18-plus-2026-11';
 // Used to keep login timing the same when the phone number is unknown.
@@ -26,7 +26,7 @@ const TIMING_DUMMY_HASH = bcrypt.hashSync('timing-only-not-a-pin', 12);
 
 const registerIpLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Too many attempts. Please try again later.' } });
 const registerPhoneLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `phone:${String(req.body && req.body.phone || '')}`, message: { error: 'Too many attempts. Please try again later.' } });
-const changePinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `user:${req.user ? req.user.id : req.ip}`, message: { error: 'Too many attempts. Please try again later.' } });
+const changePinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: req => `user:${req.user ? req.user.id : ipKeyGenerator(req.ip)}`, message: { error: 'Too many attempts. Please try again later.' } });
 const { phaseBDatabaseAllowed, phaseBTransaction, newId } = require('../phase-b/security');
 const { getCurrentNotice, recordAcknowledgement } = require('../phase-b/privacyNotice');
 
