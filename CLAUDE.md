@@ -1,5 +1,7 @@
 # Perazim Android
 
+Read AGENTS.md and SECURITY_MASTER_PROMPT.txt in full at the start of every session, and follow them. Where they differ, the stricter rule wins.
+
 Read [SECURITY_REDTEAM.md](SECURITY_REDTEAM.md) before any build work.
 Use `/home/murugu/Android/app` for the app checkout. Read
 [AGENTS.md](AGENTS.md) for repository instructions and the

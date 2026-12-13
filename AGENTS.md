@@ -1,5 +1,7 @@
 # Perazim app: agent instructions
 
+**Read first:** at the start of every session, read `SECURITY_MASTER_PROMPT.txt` in full. Where it and this file differ, the stricter rule wins.
+
 ## Current authorization (2026-11-17)
 
 The owner's Portfolio-Grade Remediation & Launch Plan is the current authority. It supersedes the older "no deployment / no Phase C / validation-only" limits that used to be here. The dated instructions are in `docs/internal/agents-history.md`. The plan's summary and status are in `docs/internal/remediation-plan.md`.
