@@ -93,6 +93,8 @@ async function main() {
     if (server) await new Promise(resolve => server.close(resolve));
     try {
       await query('DELETE FROM prayers WHERE id = ANY($1::text[])', [prayerIds]);
+      // The server's startup seed may have created default groups owned by this synthetic admin.
+      await query('DELETE FROM community_groups WHERE created_by = ANY($1::text[])', [[userA, userB, admin]]);
       await query('DELETE FROM users WHERE id = ANY($1::text[])', [[userA, userB, admin]]);
     } finally {
       await closeDb();
