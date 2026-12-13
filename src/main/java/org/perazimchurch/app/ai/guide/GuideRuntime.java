@@ -73,6 +73,7 @@ public final class GuideRuntime {
         answerCache(context).clear();
         GuideMemory m = memory(context);
         if (m != null) m.forgetAll();
+        org.perazimchurch.app.ai.gaps.GapLog.clear(context);
     }
 
     /** The visible assistant transcript, stored encrypted on this device and bounded to the latest 100 messages. */

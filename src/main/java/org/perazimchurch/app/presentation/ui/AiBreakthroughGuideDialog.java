@@ -48,6 +48,7 @@ import org.perazimchurch.app.ai.remote.ConversationHistory;
 import org.perazimchurch.app.ai.local.OfflineKnowledgeStore;
 import org.perazimchurch.app.ai.local.OfflineScriptureLookup;
 import org.perazimchurch.app.ai.local.OnDeviceAi;
+import org.perazimchurch.app.ai.gaps.GapLog;
 import org.perazimchurch.app.ai.local.GuideTurnRouter;
 import org.perazimchurch.app.ai.local.ReplyProvenance;
 import org.perazimchurch.app.BuildConfig;
@@ -510,6 +511,8 @@ public class AiBreakthroughGuideDialog extends Dialog {
         final int reportIndex = choices.size();
         choices.add("Report preview (nothing is sent)");
         choices.add("Clear this conversation");
+        final int gapIndex = choices.size();
+        choices.add("Questions the guide could not answer");
         final int appActivityIndex = choices.size();
         choices.add(AppContextReader.isEnabled(activity)
                 ? "App activity for answers: on (tap to turn off)"
@@ -528,6 +531,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
                     else if (which == selectedMemoryIndex) GuideMemoryDialog.show(activity);
                     else if (which == notesIndex) GuideNotesDialogs.showNotes(activity);
                     else if (which == reportIndex) GuideNotesDialogs.showReportPreview(activity);
+                    else if (which == gapIndex) GapLogDialog.show(activity);
                     else if (which == appActivityIndex) toggleAppActivity();
                     else {
                         conversationStore.clearConversation();
@@ -900,6 +904,7 @@ public class AiBreakthroughGuideDialog extends Dialog {
         btnSend.setEnabled(false);
         org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> {
             GuideTurnRouter.Turn turn = GuideTurnRouter.respond(activity, aiEngine, query, conversationStore.modelTurns());
+            GapLog.observeRouted(activity, query, turn.status);
             activity.runOnUiThread(() -> {
                 removeTypingIndicator(routing);
                 finishInFlight();
@@ -967,11 +972,13 @@ public class AiBreakthroughGuideDialog extends Dialog {
                     } else {
                         conversationStore.addModelExchange(query, result);
                     }
+                    org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> GapLog.observeModelAnswer(activity, query, result));
                     displayAiMessage(AiResponse.plainText(result, null), provenance);
                     GuideFeedbackRow.attach(activity, messagesContainer, query, result);
                 }
                 public void onError(String error) {
                     removeTypingIndicator(indicator); localRequest = false; finishInFlight(); updateSubtitle();
+                    org.perazimchurch.app.core.concurrency.BoundedExecutors.io().execute(() -> GapLog.observeModelError(activity, query, error));
                     if (isShowing()) displayAiMessage(AiResponse.plainText(error, null), "On-phone model notice");
                 }
             };
