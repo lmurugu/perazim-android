@@ -18,6 +18,14 @@ This is the shared handoff for anyone working in Android, Fedora, GitHub, Codex,
 - Before closing a meaningful change, append to [the app changelog](APP_CHANGELOG.md) in the same source branch when practical. Include date, approved scope, exact source/artifact evidence, each variant’s state, and the next blocker. Keep local handoffs and web-facing files aligned through a reviewed PR; never present documentation sync as application-code sync.
 - Recheck the authorized rollout independently: upload the intended signed artifact, verify a full download and an authorized install, and only then update the website when requested. Do not replace a working download with an unsigned or unverified build.
 
+## Release and visual review gates
+
+- Keep the existing release version during design and defect-fix iterations. Use an isolated QA artifact identified by source commit and APK SHA-256, not by incrementing the app version. Advance version code and name once for the accepted release package, immediately before final packaging. Never downgrade or repeatedly replace the owner's installed app to demonstrate unfinished work.
+- A reviewer other than the implementer must compare the actual build against the approved references. Capture the accessible screens and nested dialogs, including back/close and empty/error states, in both themes. Compare both appearance and behavior: buttons that should be icon-only, the one-word selected navigation label, card layout and spacing, readable controls, no unapproved glow, and the action each tap actually opens.
+- Compare Main and Guest independently. Document screens gated by real permissions; verify the locked entry and Keep browsing instead of inventing unlocked Guest screens. Separate OS-provided dialogs from app-owned dialogs.
+- Each review row must name the reference, edition, appearance, entry path, exact APK, screenshot or recording, and an observation plus pass/fail. A missing capture or unresolved mismatch stays open. Shared styles, code compilation, a screenshot mockup and an installation success cannot substitute for a real screen check.
+- Do not call a redesign complete, push Android source as an accepted build, replace a user install, promote a version, or publish an installer while an applicable review row is open or rejected. Fix the design in the existing candidate and rerun the affected routes before approval. Only delete superseded generated captures after replacement evidence is verified.
+
 ## Changelog entry template
 
 `Date | change | source SHA/ref | Main | Guest | device evidence | distribution | blocker`
