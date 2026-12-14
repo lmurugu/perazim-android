@@ -4,6 +4,8 @@ A church companion app for Perazim Mission Church (Embu, Kenya): scripture, serm
 
 > **Status:** pilot in development. Not yet released to the public. See [Status](#status).
 
+Project handoff: [App change protocol](docs/APP_CHANGE_PROTOCOL.md) · [App changelog](docs/APP_CHANGELOG.md).
+
 ## Architecture
 
 ```mermaid
