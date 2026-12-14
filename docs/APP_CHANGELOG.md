@@ -10,3 +10,9 @@ This log separates approvals, source changes, build output, installation, device
 - **Download:** the existing website delivery remains Guest build 84, not Main 88 or Guest 88. Build 84 does not include the approved Members Only artwork. Do not confuse the source reference with the current downloadable app.
 - **Design evidence:** approved mockups exist separately from application screenshots. The reviewed native shell and shared alert changes do not establish pixel parity or every modal route. Remaining checks include screen-level dark/light comparisons, protected routes, and the intended Guest experience.
 - **Source:** local candidate work is not reconciled to GitHub main. Remote main observed at `de8dcf04137d48febc233900dff43fbb22060065` during documentation preflight. This is the remote baseline for review, not the source claim for Main 88. Record exact release artifact hashes and source commits in the next entry once verified.
+
+### Device finding and follow-up
+
+- **Main 88 music:** the pilot phone opened a third-party chooser instead of a local file picker. This is a failed device test, not a fixed feature. The follow-up routes unsupported devices to an in-app list of indexed audio and tests user selection, first-track playback, and the next track.
+- **Guest 88:** the exact offline package was built and signed with the certificate that matches the previous Guest download. Its contents were verified unchanged by signing. Do not publish this candidate: the approved Members Only illustration is bypassed and the phone-specific local picking issue needs the follow-up.
+- **Build 89 scope:** preserve the earlier approved Member-only artwork and blur in offline Guest with a working Keep browsing action and no offline sign-in button. Fix on-device audio selection; offer explicit file sharing to Guest without adding broad storage or network access. Rebuild, test actual handset routes, and verify Guest separately.
