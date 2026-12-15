@@ -1,0 +1,352 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
+@@ -1001,101 +1001,135 @@
+         loadSermonIntoPlayer(sermon, true);
+     }
+ 
+-    /** Plays a YouTube video in an in-app player so the member stays in the app. */
++    /** Compact video detail with an optional embedded player and a recovery link. */
+     private void showInAppVideo(String watchUrl, String title) {
+-        String videoId = android.net.Uri.parse(watchUrl).getQueryParameter("v");
+-        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{6,20}")) {
+-            Toast.makeText(activity, "This video cannot be played in the app", Toast.LENGTH_SHORT).show();
+-            return;
+-        }
+-        final String embedPrefix = "https://www.youtube-nocookie.com/embed/";
+-
+-        android.webkit.WebView player = new android.webkit.WebView(activity);
+-        android.webkit.WebSettings settings = player.getSettings();
+-        settings.setJavaScriptEnabled(true);
+-        settings.setDomStorageEnabled(true);
+-        settings.setMediaPlaybackRequiresUserGesture(false);
+-        settings.setAllowFileAccess(false);
+-        settings.setAllowContentAccess(false);
+-        player.setWebChromeClient(new android.webkit.WebChromeClient());
+-        player.setWebViewClient(new android.webkit.WebViewClient() {
+-            @Override
+-            public boolean shouldOverrideUrlLoading(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+-                // Only the embedded player may load; anything else stays out of the app.
+-                return !request.getUrl().toString().startsWith(embedPrefix);
+-            }
+-        });
+-
+-        // Full-screen dark "Now Playing" screen (no stock dialog frame or footer).
+-        android.widget.LinearLayout root = new android.widget.LinearLayout(activity);
+-        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+-        root.setBackground(PerazimTheme.createBackgroundGradient());
+-
+-        android.widget.LinearLayout topBar = new android.widget.LinearLayout(activity);
+-        topBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+-        topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+-        topBar.setPadding(dp(8), dp(12), dp(8), dp(8));
+-
+-        android.widget.Button closeBtn = new android.widget.Button(activity);
+-        closeBtn.setText("\u2304");
+-        closeBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22);
+-        closeBtn.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        closeBtn.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+-        closeBtn.setContentDescription("Close player");
+-        topBar.addView(closeBtn, new android.widget.LinearLayout.LayoutParams(dp(56), dp(48)));
+-
+-        android.widget.TextView topTitle = new android.widget.TextView(activity);
+-        topTitle.setText("Now Playing");
+-        topTitle.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        topTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+-        topTitle.setTypeface(Typeface.DEFAULT_BOLD);
+-        topTitle.setGravity(android.view.Gravity.CENTER);
+-        topBar.addView(topTitle, new android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+-
+-        View topSpacer = new View(activity);
+-        topBar.addView(topSpacer, new android.widget.LinearLayout.LayoutParams(dp(56), dp(48)));
+-        root.addView(topBar);
+-
+-        root.addView(player, new android.widget.LinearLayout.LayoutParams(
+-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+-
+-        android.app.Dialog dialog = new android.app.Dialog(activity, org.perazimchurch.app.R.style.PerazimPlayerDialog);
+-        dialog.setContentView(root);
+-        if (dialog.getWindow() != null) {
+-            // Full-screen player: hide the status bar so no activity background shows above the controls.
+-            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+-            dialog.getWindow().setStatusBarColor(PerazimTheme.COLOR_BG_DEEP);
+-            dialog.getWindow().setNavigationBarColor(PerazimTheme.COLOR_BG_DEEP);
+-            dialog.getWindow().setBackgroundDrawable(PerazimTheme.createBackgroundGradient());
+-        }
+-        final int previousStatusColor = activity.getWindow().getStatusBarColor();
+-        activity.getWindow().setStatusBarColor(PerazimTheme.COLOR_BG_DEEP);
++        Uri source = Uri.parse(watchUrl);
++        String host = source.getHost();
++        String id = null;
++        if ("youtube.com".equalsIgnoreCase(host) || "www.youtube.com".equalsIgnoreCase(host)
++                || "m.youtube.com".equalsIgnoreCase(host)) {
++            if ("/watch".equals(source.getPath())) id = source.getQueryParameter("v");
++        } else if ("youtu.be".equalsIgnoreCase(host) && source.getPathSegments().size() == 1) {
++            id = source.getLastPathSegment();
++        }
++        final String videoId = id != null && id.matches("[A-Za-z0-9_-]{11}") ? id : null;
++        final String name = title == null || title.trim().isEmpty() ? "Church video" : title;
++
++        LinearLayout panel = new LinearLayout(activity);
++        panel.setOrientation(LinearLayout.VERTICAL);
++        panel.setPadding(dp(16), dp(8), dp(16), dp(12));
++        LinearLayout header = new LinearLayout(activity);
++        header.setGravity(Gravity.CENTER_VERTICAL);
++        ImageView back = videoAction(org.perazimchurch.app.R.drawable.gl_back, "Back");
++        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        TextView label = GlassKit.text(activity, "Sermon video", 15, true, GlassKit.text());
++        label.setPadding(dp(8), 0, 0, 0);
++        header.addView(label);
++        panel.addView(header);
++
++        TextView heading = GlassKit.text(activity, name, 21, true, GlassKit.text());
++        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
++        panel.addView(heading);
++        TextView status = GlassKit.text(activity, videoId == null ? "Open the video in your browser."
++                : "Perazim Mission Church · Internet required", 13, false, GlassKit.muted());
++        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
++        status.setPadding(0, dp(5), 0, dp(5));
++        panel.addView(status);
++        ScrollView scroll = new ScrollView(activity);
++        scroll.addView(panel);
++        AlertDialog dialog = AppDialogs.builder(activity).setView(scroll)
++                .setPositiveButton(videoId == null ? "Open video" : "Open on YouTube", null).create();
++        back.setOnClickListener(v -> dialog.dismiss());
++
++        final android.webkit.WebView[] activePlayer = new android.webkit.WebView[1];
++        if (videoId != null) {
++            ImageView play = videoAction(org.perazimchurch.app.R.drawable.gl_play, "Load in-app video player");
++            panel.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
++            play.setOnClickListener(v -> {
++                String html;
++                try (InputStream in = activity.getAssets().open("player/church_video_player.html")) {
++                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
++                    byte[] chunk = new byte[4096];
++                    int n;
++                    while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
++                    html = buf.toString("UTF-8").replace("__VIDEO_ID__", videoId)
++                            .replace("__THEME__", GlassKit.light() ? "light" : "dark")
++                            .replace("__TITLE__", android.text.TextUtils.htmlEncode(name));
++                } catch (java.io.IOException e) {
++                    status.setText("The in-app player could not load. Open on YouTube instead.");
++                    return;
++                }
++
++                android.webkit.WebView player = new android.webkit.WebView(activity);
++                activePlayer[0] = player;
++                player.setBackgroundColor(Color.TRANSPARENT);
++                player.setContentDescription("YouTube player");
++                android.webkit.WebSettings settings = player.getSettings();
++                settings.setJavaScriptEnabled(true);
++                settings.setDomStorageEnabled(true);
++                settings.setMediaPlaybackRequiresUserGesture(true);
++                settings.setAllowFileAccess(false);
++                settings.setAllowContentAccess(false);
++                final String embed = "https://www.youtube-nocookie.com/embed/" + videoId;
++                player.setWebChromeClient(new android.webkit.WebChromeClient());
++                player.setWebViewClient(new android.webkit.WebViewClient() {
++                    @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,
++                            android.webkit.WebResourceRequest request) {
++                        Uri next = request.getUrl();
++                        return request.isForMainFrame() || !"https".equals(next.getScheme())
++                                || !"www.youtube-nocookie.com".equals(next.getHost())
++                                || !next.getPathSegments().equals(Uri.parse(embed).getPathSegments());
++                    }
++                });
++                play.setVisibility(View.GONE);
++                int height = Math.min(Math.round(panel.getWidth() * 9f / 16f),
++                        activity.getResources().getDisplayMetrics().heightPixels / 2);
++                panel.addView(player, new LinearLayout.LayoutParams(-1, Math.max(dp(110), height)));
++                player.loadDataWithBaseURL("https://" + activity.getPackageName() + "/", html, "text/html", "UTF-8", null);
++            });
++        }
+         dialog.setOnDismissListener(d -> {
+-            activity.getWindow().setStatusBarColor(previousStatusColor);
++            android.webkit.WebView player = activePlayer[0];
++            if (player == null) return;
++            activePlayer[0] = null;
++            panel.removeView(player);
+             player.stopLoading();
+-            player.loadUrl("about:blank");
+             player.destroy();
+         });
+-        closeBtn.setOnClickListener(v -> dialog.dismiss());
++        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
++            Uri destination = videoId != null ? Uri.parse("https://www.youtube.com/watch?v=" + videoId) : source;
++            try {
++                activity.startActivity(new Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE));
++                dialog.dismiss();
++            } catch (android.content.ActivityNotFoundException | SecurityException e) {
++                AppDialogs.builder(activity).setTitle("No browser or YouTube app")
++                        .setMessage("Copy the link and open it on another device.")
++                        .setPositiveButton("Copy link", (fallback, which) -> {
++                            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
++                                    activity.getSystemService(Context.CLIPBOARD_SERVICE);
++                            if (clipboard != null) clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
++                                    "Sermon video", destination.toString()));
++                        }).setNegativeButton("Back", null).show();
++            }
++        }));
+         dialog.show();
+-        // Church player page (own controls around YouTube's embed). The page origin is the
+-        // church domain because YouTube refuses embeds with no referring site (error 153).
+-        String html;
+-        try (java.io.InputStream in = activity.getAssets().open("player/church_video_player.html")) {
+-            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+-            byte[] chunk = new byte[4096];
+-            int n;
+-            while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
+-            html = buf.toString("UTF-8")
+-                    .replace("__VIDEO_ID__", videoId)
+-                    .replace("__THEME__", GlassKit.light() ? "light" : "dark")
+-                    .replace("__TITLE__", android.text.TextUtils.htmlEncode(title == null ? "Church video" : title));
+-        } catch (java.io.IOException e) {
+-            Toast.makeText(activity, "Player could not be loaded", Toast.LENGTH_SHORT).show();
+-            dialog.dismiss();
+-            return;
+-        }
+-        player.loadDataWithBaseURL("https://" + activity.getPackageName() + "/", html, "text/html", "UTF-8", null);
++    }
++
++    private ImageView videoAction(int icon, String description) {
++        ImageView view = new ImageView(activity);
++        view.setImageResource(icon);
++        view.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
++        view.setPadding(dp(12), dp(12), dp(12), dp(12));
++        view.setContentDescription(description);
++        view.setFocusable(true);
++        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
++            @Override public void onInitializeAccessibilityNodeInfo(View v,
++                    android.view.accessibility.AccessibilityNodeInfo info) {
++                super.onInitializeAccessibilityNodeInfo(v, info);
++                info.setClassName("android.widget.Button");
++            }
++        });
++        return view;
+     }
+ 
+     /**
+--- a/src/main/assets/player/church_video_player.html
++++ b/src/main/assets/player/church_video_player.html
+@@ -1,97 +1,43 @@
+ <!doctype html>
+-<html>
++<html lang="en">
+ <head>
+ <meta charset="utf-8">
+-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>__TITLE__</title>
+ <style>
+-  :root { --brand:#7B3FA0; --brand2:#E07B2F; --text:#F5F0F7; --muted:#B9A8C4; --card:#2A0F33; }
+-  html, body { margin:0; height:100%; background:#1a0a20; color:var(--text); font-family: sans-serif; }
+-  .wrap { padding:10px; box-sizing:border-box; }
+-  .frame { position:relative; width:100%; aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden; }
+-  .frame iframe, .frame #player { position:absolute; inset:0; width:100%; height:100%; border:0; }
+-  .title { margin:12px 2px 2px; font-size:16px; font-weight:700; line-height:1.3; }
+-  .sub { margin:0 2px 10px; font-size:12px; color:var(--muted); }
+-  .seek { width:100%; -webkit-appearance:none; appearance:none; height:4px; border-radius:4px; background:#4b2a57; outline:none; }
+-  .seek::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:#fff; }
+-  .times { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px; }
+-  .controls { display:flex; align-items:center; justify-content:center; gap:26px; margin-top:12px; }
+-  .btn { background:none; border:0; color:var(--text); font-size:22px; width:48px; height:48px; border-radius:24px; }
+-  .btn.small { font-size:14px; color:var(--muted); }
+-  .play { width:68px; height:68px; border-radius:34px; background:linear-gradient(135deg,var(--brand),var(--brand2)); font-size:26px; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.4); }
+-  .note { margin-top:14px; font-size:11px; color:var(--muted); text-align:center; }
+-  body.light { background:#f2e8f7; color:#2a0f33; --muted:#594361; }
+-  #loading { margin:8px 2px; color:var(--muted); min-height:1.2em; }
+-  #status { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; }
++  html, body { margin:0; height:100%; }
++  body { background:#2a0f33; color:#f5f0f7; font:14px sans-serif; border-radius:12px; overflow:hidden; }
++  body.light { background:#f5f0f7; color:#2a0f33; }
++  #player { position:absolute; inset:0; width:100%; height:100%; border:0; }
++  #status { position:absolute; inset:0; box-sizing:border-box; margin:0; text-align:center;
++    padding:16px; display:grid; place-items:center; background:inherit; pointer-events:none; }
++  [hidden] { display:none !important; }
+ </style>
+ </head>
+ <body class="__THEME__">
+-<div class="wrap">
+-  <div class="frame">
+-    <div id="player"></div>
+-
+-  </div>
+-  <p id="loading" role="status">Loading video…</p>
+-  <div class="title" id="title">__TITLE__</div>
+-  <div class="sub">Perazim Mission Church</div>
+-  <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+-  <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+-  <div class="controls">
+-    <button class="btn small" id="back" aria-label="Back 15 seconds">−15s</button>
+-    <button class="btn play" id="toggle" aria-label="Play or pause">▶</button>
+-    <button class="btn small" id="fwd" aria-label="Forward 30 seconds">+30s</button>
+-  </div>
+-  <div class="note">Video is streamed from YouTube. Playback stops when you leave this screen.</div>
+-</div>
+-<script src="https://www.youtube.com/iframe_api"></script>
++<div id="player"></div>
++<p id="status" role="status">Loading YouTube player…</p>
+ <script>
+-  var VIDEO_ID = "__VIDEO_ID__";
+-  var player = null, timer = null, dragging = false, ready = false;
+-  var $ = function (id) { return document.getElementById(id); };
+-  var timeout = setTimeout(function () {
+-    if (!ready) $('loading').textContent = 'This video did not load. Check your connection, then close and try again.';
+-  }, 14000);
+-  function fmt(s) {
+-    s = Math.max(0, Math.floor(s || 0));
+-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+-    var mm = h ? String(m).padStart(2, '0') : String(m);
+-    return (h ? h + ':' : '') + mm + ':' + String(x).padStart(2, '0');
++  var statusText = document.getElementById('status');
++  function fail() {
++    document.getElementById('player').hidden = true;
++    statusText.textContent = 'Video unavailable here. Use Open on YouTube below.';
++    statusText.hidden = false;
+   }
++  var timeout = setTimeout(fail, 12000);
+   function onYouTubeIframeAPIReady() {
+-    player = new YT.Player('player', {
+-      videoId: VIDEO_ID,
++    if (statusText.textContent.indexOf('unavailable') !== -1) return;
++    new YT.Player('player', {
++      host: 'https://www.youtube-nocookie.com',
++      videoId: '__VIDEO_ID__',
+       playerVars: { controls: 1, playsinline: 1, rel: 0, autoplay: 0, origin: location.origin },
+       events: {
+-        onReady: function () { ready = true; clearTimeout(timeout); $('loading').textContent = ''; startTimer(); },
+-        onStateChange: function (e) { $('toggle').textContent = (e.data === YT.PlayerState.PLAYING) ? '❚❚' : '▶'; },
+-        onError: function () { ready = false; clearTimeout(timeout); $('loading').textContent = 'This video cannot be played inside Perazim.'; }
++        onReady: function () { clearTimeout(timeout); statusText.hidden = true; },
++        onError: function () { clearTimeout(timeout); fail(); }
+       }
+     });
+   }
+-  function startTimer() {
+-    timer = setInterval(function () {
+-      if (!player || !player.getDuration || dragging) return;
+-      var d = player.getDuration() || 0, c = player.getCurrentTime() || 0;
+-      $('dur').textContent = fmt(d);
+-      $('cur').textContent = fmt(c);
+-      if (d > 0) $('seek').value = Math.round((c / d) * 1000);
+-    }, 500);
+-  }
+-  function togglePlay() {
+-    if (!ready || !player || !player.getPlayerState) return;
+-    var st = player.getPlayerState();
+-    if (st === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+-  }
+-  $('toggle').addEventListener('click', togglePlay);
+-  // Covers YouTube's own overlay (including its 'Watch on YouTube' link) so taps stay in the app.
+-  $('back').addEventListener('click', function () { if (ready && player && player.seekTo) player.seekTo(Math.max(0, player.getCurrentTime() - 15), true); });
+-  $('fwd').addEventListener('click', function () { if (ready && player && player.seekTo) player.seekTo(player.getCurrentTime() + 30, true); });
+-  $('seek').addEventListener('input', function () { dragging = true; });
+-  $('seek').addEventListener('change', function () {
+-    if (ready && player && player.getDuration) {
+-      player.seekTo((this.value / 1000) * player.getDuration(), true);
+-    }
+-    dragging = false;
+-  });
+ </script>
++<script src="https://www.youtube.com/iframe_api"></script>
+ </body>
+ </html>

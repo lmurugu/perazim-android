@@ -1,0 +1,205 @@
+--- a/src/gameCheckpoint/assets/gamehub/index.html
++++ b/src/gameCheckpoint/assets/gamehub/index.html
+@@ -10,6 +10,7 @@
+ <section class="overview-catalog" aria-labelledby="catalog-title"><h2 class="overview-section" id="catalog-title">Choose a game</h2>
+ <section class="hub-tools" aria-label="Find games"><label for="game-filter">Find a game</label><input id="game-filter" type="search" placeholder="Try “verse” or “memory”" autocomplete="off"><label for="game-category">Category</label><select id="game-category"><option value="">All categories</option><option>Adventure</option><option>Board &amp; logic</option><option>Scripture</option><option>Story &amp; order</option><option>Word puzzles</option></select></section>
+ <p id="shown" class="catalog-count" aria-live="polite">14 games</p><ul class="games"><li class="game-card" data-kind="Adventure" data-search="Road to Jerusalem Adventure Race through a carved trail to the city."><a href="play/road.html"><img class="thumb" width="100" height="84" src="assets/art/kate-road.webp" alt=""><div><small>Adventure</small><h3>Road to Jerusalem</h3><p>Race through a carved trail to the city.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Adventure" data-search="Ladder of Faith Adventure Climb one rung at a time with Scripture."><a href="play/ladder.html"><img class="thumb" width="100" height="84" src="assets/art/game_ladder.webp" alt=""><div><small>Adventure</small><h3>Ladder of Faith</h3><p>Climb one rung at a time with Scripture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Bible Quiz Scripture Answer, learn why, and build a streak."><a href="play/quiz.html"><img class="thumb" width="100" height="84" src="assets/cast/aaron.webp" alt=""><div><small>Scripture</small><h3>Bible Quiz</h3><p>Answer, learn why, and build a streak.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Word Search Word puzzles Trace hidden Bible words across the board."><a href="play/word-search.html"><img class="thumb" width="100" height="84" src="assets/art/kate-search.webp" alt=""><div><small>Word puzzles</small><h3>Word Search</h3><p>Trace hidden Bible words across the board.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Memory Match Board &amp; logic Flip matching cards and reveal Scripture connections."><a href="play/memory-match.html"><img class="thumb" width="100" height="84" src="assets/art/../css/tactile-art-memory.webp" alt=""><div><small>Board &amp; logic</small><h3>Memory Match</h3><p>Flip matching cards and reveal Scripture connections.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Timeline Story &amp; order Place Bible events in the right order."><a href="play/story-timeline.html"><img class="thumb" width="100" height="84" src="assets/art/kate-timeline.webp" alt=""><div><small>Story &amp; order</small><h3>Story Timeline</h3><p>Place Bible events in the right order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Old or New? Scripture Sort each book into its testament."><a href="play/old-or-new.html"><img class="thumb" width="100" height="84" src="assets/art/kate-old-or-new.svg" alt=""><div><small>Scripture</small><h3>Old or New?</h3><p>Sort each book into its testament.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Said It? Scripture Identify the speaker behind each quotation."><a href="play/who-said-it.html"><img class="thumb" width="100" height="84" src="assets/art/cast-speakers.webp" alt=""><div><small>Scripture</small><h3>Who Said It?</h3><p>Identify the speaker behind each quotation.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Am I? Scripture Uncover a Bible character one clue at a time."><a href="play/who-am-i.html"><img class="thumb" width="100" height="84" src="assets/cast/esther.webp" alt=""><div><small>Scripture</small><h3>Who Am I?</h3><p>Uncover a Bible character one clue at a time.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Vine Words Word puzzles Grow words across a crossing grid."><a href="play/vine-words.html"><img class="thumb" width="100" height="84" src="assets/art/kate-vine.webp" alt=""><div><small>Word puzzles</small><h3>Vine Words</h3><p>Grow words across a crossing grid.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Verse Builder Word puzzles Put Scripture word tiles back in order."><a href="play/verse-builder.html"><img class="thumb" width="100" height="84" src="assets/art/kate-builder.webp" alt=""><div><small>Word puzzles</small><h3>Verse Builder</h3><p>Put Scripture word tiles back in order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Fill the Gap Word puzzles Complete a verse or try Today&#x27;s Verse."><a href="play/fill-the-gap.html"><img class="thumb" width="100" height="84" src="assets/art/kate-gap.webp" alt=""><div><small>Word puzzles</small><h3>Fill the Gap</h3><p>Complete a verse or try Today&#x27;s Verse.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Lamp Slide Board &amp; logic Slide the tiles to restore the picture."><a href="play/lamp-slide.html"><img class="thumb" width="100" height="84" src="assets/art/lamp_scene.webp" alt=""><div><small>Board &amp; logic</small><h3>Lamp Slide</h3><p>Slide the tiles to restore the picture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Mosaic Story &amp; order Reassemble an illustrated Bible scene."><a href="play/story-mosaic.html"><img class="thumb" width="100" height="84" src="assets/art/story_scene.webp" alt=""><div><small>Story &amp; order</small><h3>Story Mosaic</h3><p>Reassemble an illustrated Bible scene.</p></div><span class="launch" aria-hidden="true">›</span></a></li></ul><p id="no-games" hidden>No games match. Try a different word or category.</p><a class="overview-archive" href="previous-scores" aria-label="Game scores"><svg class="overview-tech" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v7a4 4 0 0 1-8 0zm0 2H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 4v4m-4 1h8"/></svg></a></section>
++<footer class="games-footer"><img src="assets/brand/perazim-logo.png" alt="" width="28" height="28"><span>Perazim Games</span><a class="games-leaderboard" href="church-leaderboard" aria-label="Church leaderboard"><svg class="overview-tech" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v7a4 4 0 0 1-8 0zm0 2H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 4v4m-4 1h8"/></svg></a></footer>
+ </main><script>
+ function updateLampOverview(){
+   document.querySelector('#lamp-kicker').textContent='FEATURED GAME';
+--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
++++ b/src/gameCheckpoint/assets/gamehub/assets/hub.css
+@@ -61,3 +61,10 @@
+ .overview-catalog .games{gap:8px}
+ .overview-catalog .game-card[hidden]{display:none}
+ .hub-wrap.overview-native-sound .topbar .game-fx-open{display:none}
++
++.games-footer{display:flex;align-items:center;gap:10px;margin-top:16px;min-height:48px;padding:8px 0;border-top:1px solid var(--overview-border);color:var(--overview-muted);font-size:13px}
++.games-footer img{object-fit:contain}
++.games-leaderboard{display:none;min-width:48px;min-height:48px;margin-left:auto;place-items:center;color:var(--overview-ink)}
++html[data-games-member="true"] .games-leaderboard{display:grid}
++.games-leaderboard:is(:hover,:focus-visible,:active){color:#ff8a2b}
++.games-leaderboard:focus-visible{outline:2px solid #ff8a2b;outline-offset:-2px}
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java
+@@ -143,6 +143,12 @@
+                     }
+                     return true;
+                 }
++                if (req.isForMainFrame() && (root + "church-leaderboard").equals(uri.toString())) {
++                    if (ownerId.equals(SessionManager.getInstance(owner).getActiveUserId())) {
++                        GamesHubDialog.showChurchLeaderboard(owner);
++                    }
++                    return true;
++                }
+                 if (req.isForMainFrame() && (root + "previous-scores").equals(uri.toString())) {
+                     if (!BuildConfig.REVIEWED_GUEST_GAMES) GamesHubDialog.showScoreArchive(owner);
+                     return true;
+@@ -214,7 +220,8 @@
+ 
+     static String themeScript(Activity owner, boolean embedded) {
+         return "document.documentElement.dataset.gamesTheme='" + (useLightGameTheme(owner) ? "light" : "dark")
+-                + "';" + (embedded ? "document.documentElement.dataset.gamesEmbedded='true';" : "");
++                + "';" + (embedded ? "document.documentElement.dataset.gamesEmbedded='true';" : "")
++                + "document.documentElement.dataset.gamesMember='" + GamesHubDialog.canOpenChurchLeaderboard(owner) + "';";
+     }
+ 
+     static String route(String id) {
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
+@@ -118,6 +118,7 @@
+     /** Set before showing when a single game should open straight away, for example from Home. */
+     private String pendingGame;
+     private boolean scoresOnly;
++    private boolean leaderboardOnly;
+ 
+     /** Opens the Games tab directly on one game. Unknown ids open the hub. */
+     public static void open(Activity activity, String gameId) {
+@@ -159,6 +160,23 @@
+         }
+     }
+ 
++    static boolean canOpenChurchLeaderboard(Activity activity) {
++        if (activity.isFinishing() || activity.isDestroyed()
++                || org.perazimchurch.app.BuildConfig.REVIEWED_GUEST_GAMES) return false;
++        SessionManager session = SessionManager.getInstance(activity);
++        return !session.isGuest() && !android.text.TextUtils.isEmpty(session.getAuthToken());
++    }
++
++    /** The existing server-backed board, opened only for a signed-in account. */
++    static void showChurchLeaderboard(Activity activity) {
++        if (!canOpenChurchLeaderboard(activity)) return;
++        GamesHubDialog dialog = new GamesHubDialog(activity);
++        dialog.leaderboardOnly = true;
++        dialog.show();
++        Window window = dialog.getWindow();
++        if (window != null) window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++    }
++
+     /** Access native scores and church leaderboard without opening the legacy game catalogue. */
+     static void showScoreArchive(Activity activity) {
+         if (activity.isFinishing() || activity.isDestroyed() || org.perazimchurch.app.BuildConfig.REVIEWED_GUEST_GAMES) return;
+@@ -321,6 +339,7 @@
+ 
+     private void hub() {
+         if (!activeOwner()) return;
++        if (leaderboardOnly) { leaderboard(false); return; }
+         if (scoresOnly) {
+             screen("Game scores", "Scores from the classic games on this phone.", false);
+             statsBar();
+@@ -811,8 +830,9 @@
+ 
+     private void leaderboard(boolean allTime) {
+         if (!activeOwner()) return;
++        if (leaderboardOnly && !canOpenChurchLeaderboard(activity)) { dismiss(); return; }
+         flushStars();
+-        screen("Leaderboard", allTime ? "All-time stars from the whole church" : "Stars earned this week across the church", true);
++        screen("Leaderboard", allTime ? "All-time stars from the whole church" : "Stars earned this week across the church", !leaderboardOnly);
+         LinearLayout tabs = new LinearLayout(activity);
+         tabs.setOrientation(LinearLayout.HORIZONTAL);
+         page.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java
+@@ -62,17 +62,21 @@
+         label.setText("Quick mixes");
+         label.setPadding(0, dp(context, 12), 0, dp(context, 3));
+         box.addView(label);
+-        action(box, "Voice only", () -> mix(music, voice, effects, true, false));
+-        action(box, "Effects only", () -> mix(music, voice, effects, false, true));
+-        action(box, "Voice + effects", () -> mix(music, voice, effects, true, true));
++        LinearLayout mixes = iconRow(box);
++        TextView mixLabel = hint(box);
++        iconAction(mixes, mixLabel, org.perazimchurch.app.R.drawable.gl_mic, "Voice only", () -> mix(music, voice, effects, true, false));
++        iconAction(mixes, mixLabel, org.perazimchurch.app.R.drawable.gl_music, "Effects only", () -> mix(music, voice, effects, false, true));
++        iconAction(mixes, mixLabel, org.perazimchurch.app.R.drawable.gl_headphones, "Voice and effects", () -> mix(music, voice, effects, true, true));
+ 
+         addVolume(box, "Music volume", audio.musicVolume(), audio::setMusicVolume);
+         addVolume(box, "Voice volume", audio.voiceVolume(), audio::setVoiceVolume);
+         addVolume(box, "Effects volume", audio.sfxVolume(), audio::setSfxVolume);
+-        action(box, "Preview round start", audio::previewStart);
++        LinearLayout previews = iconRow(box);
++        TextView previewLabel = hint(box);
++        iconAction(previews, previewLabel, org.perazimchurch.app.R.drawable.gl_play, "Preview round start", audio::previewStart);
+         action(box, "Preview correct answer", () -> audio.previewAnswer(true));
+         action(box, "Preview incorrect answer", () -> audio.previewAnswer(false));
+-        action(box, "Preview mix", audio::previewMix);
++        iconAction(previews, previewLabel, org.perazimchurch.app.R.drawable.gl_headphones, "Preview mix", audio::previewMix);
+ 
+         ScrollView scroller = new ScrollView(context);
+         scroller.addView(box);
+@@ -102,6 +106,51 @@
+         return control;
+     }
+ 
++    private static LinearLayout iconRow(LinearLayout box) {
++        LinearLayout row = new LinearLayout(box.getContext());
++        box.addView(row, new LinearLayout.LayoutParams(-1, -2));
++        return row;
++    }
++
++    private static TextView hint(LinearLayout box) {
++        TextView text = new TextView(box.getContext());
++        text.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
++        text.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
++        text.setMinHeight(dp(box.getContext(), 22));
++        box.addView(text);
++        return text;
++    }
++
++    private static void iconAction(LinearLayout row, TextView hint, int icon, String label, Runnable action) {
++        Context context = row.getContext();
++        android.widget.ImageButton button = new android.widget.ImageButton(context);
++        button.setBackgroundColor(android.graphics.Color.TRANSPARENT);
++        button.setImageResource(icon);
++        button.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
++        button.setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 12));
++        button.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
++        button.setContentDescription(label);
++        button.setFocusable(true);
++        button.setSoundEffectsEnabled(false);
++        button.setOnFocusChangeListener((v, focused) -> {
++            button.setColorFilter(focused ? 0xFFFF8A2B : PerazimTheme.COLOR_TEXT_PRIMARY);
++            if (focused) hint.setText(label);
++            else if (label.contentEquals(hint.getText())) hint.setText("");
++        });
++        button.setOnClickListener(v -> {
++            hint.setText(label);
++            button.setColorFilter(0xFFFF8A2B);
++            action.run();
++            button.postDelayed(() -> {
++                if (!button.hasFocus()) {
++                    button.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
++                    if (label.contentEquals(hint.getText())) hint.setText("");
++                }
++            }, 1500L);
++        });
++        row.addView(button, new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)));
++    }
++
+     private static void action(LinearLayout box, String label, Runnable action) {
+         Button button = new Button(box.getContext());
+         button.setText(label);
+--- /dev/null
++++ b/scripts/games/footer-sound-leaderboard.test.cjs
+@@ -0,0 +1,20 @@
++const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
++const get=f=>fs.readFileSync(path.resolve(__dirname,'../..',f),'utf8');
++const hub='src/gameCheckpoint/assets/gamehub/', j='src/main/java/org/perazimchurch/app/presentation/ui/games/';
++test('actual packaged logo and authenticated native leaderboard link',()=>{
++ const html=get(hub+'index.html'), css=get(hub+'assets/hub.css'), host=get(j+'IllustratedGameCheckpointActivity.java'), dialog=get(j+'GamesHubDialog.java');
++ assert.match(html,/<footer class="games-footer"><img src="assets\/brand\/perazim-logo\.png"/);
++ assert.equal(get(hub+'assets/brand/perazim-logo.png').slice(1,4),'PNG');
++ assert.match(css,/html\[data-games-member="true"\][^{]+{display:grid}/);
++ assert.match(host,/req\.isForMainFrame\(\) && \(root \+ "church-leaderboard"\)\.equals\(uri\.toString\(\)\)[\s\S]*?ownerId\.equals\(SessionManager\.getInstance\(owner\)\.getActiveUserId\(\)\)[\s\S]*?GamesHubDialog\.showChurchLeaderboard\(owner\)/);
++ assert.match(host,/settings\.setBlockNetworkLoads\(true\)/);
++ assert.match(dialog,/canOpenChurchLeaderboard\(Activity activity\)[\s\S]*?BuildConfig\.REVIEWED_GUEST_GAMES[\s\S]*?!session\.isGuest\(\)/);
++ assert.match(dialog,/GamesLeaderboardRemoteSource\.leaderboard\(activity, token, allTime/);
++});
++test('bare sound buttons announce names and retain all native callbacks',()=>{
++ const s=get(j+'common/GameAudioSettings.java');
++ assert.match(s,/setBackgroundColor\(android\.graphics\.Color\.TRANSPARENT\)/);
++ assert.match(s,/setContentDescription\(label\)/);
++ assert.match(s,/setOnFocusChangeListener/);
++ for(const x of ['setMusicOn','setAnnouncerOn','setSfxOn','setMusicVolume','setVoiceVolume','setSfxVolume','previewStart','previewMix','previewAnswer(true)','previewAnswer(false)','if (user) apply.accept(progress)']) assert.ok(s.includes(x),x);
++});
