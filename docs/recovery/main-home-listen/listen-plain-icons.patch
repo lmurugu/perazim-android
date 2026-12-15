@@ -1,0 +1,84 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -2267,9 +2267,9 @@
+                 13, false, GlassKit.muted()));
+         LinearLayout sections = new LinearLayout(this);
+         sections.setPadding(0, dp(10), 0, dp(12));
+-        addListenChip(sections, "Sermons", sermonsSelected, () -> switchTab(1));
+-        addListenChip(sections, "Worship", !sermonsSelected, () -> switchTab(2));
+-        addListenChip(sections, "My Audio", false, () -> openListenAudio(null));
++        addListenChip(sections, R.drawable.gl_mic, "Sermons", sermonsSelected, () -> switchTab(1));
++        addListenChip(sections, R.drawable.gl_music, "Worship", !sermonsSelected, () -> switchTab(2));
++        addListenChip(sections, R.drawable.gl_headphones, "My Audio", false, () -> openListenAudio(null));
+         content.addView(sections);
+ 
+         Runnable showArchive = () -> showListenArchive(archive, sermonsSelected ? "Sermon library" : "Hymnal & chords");
+@@ -2285,8 +2285,11 @@
+         featured.addView(title);
+         TextView meta = GlassKit.text(this, sermonsSelected ? "Recorded seminar · 2025" : "Hymns, lyrics and chord charts", 12, false, 0xFFF3DDEC);
+         featured.addView(meta);
+-        TextView featureAction = GlassKit.orangeButton(this, sermonsSelected ? "▶  Play" : "Open hymnal  ›", 12);
+-        LinearLayout.LayoutParams featureParams = new LinearLayout.LayoutParams(-2, dp(42));
++        ImageView featureAction = listenGlyph(sermonsSelected ? R.drawable.gl_play : R.drawable.gl_book,
++                0xFFFFCA99);
++        featureAction.setContentDescription(sermonsSelected ? "Play" : "Hymnal");
++        featureAction.setFocusable(true);
++        LinearLayout.LayoutParams featureParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+         featureParams.topMargin = dp(7);
+         featureAction.setOnClickListener(v -> {
+             if (!sermonsSelected) {
+@@ -2525,7 +2528,7 @@
+         row.setOrientation(LinearLayout.HORIZONTAL);
+         row.setGravity(Gravity.CENTER_VERTICAL);
+         row.setMinimumHeight(dp(55));
+-        row.addView(GlassKit.iconBadge(this, icon, GlassKit.iconSquare(this, 10), 36, 18),
++        row.addView(listenGlyph(icon, GlassKit.accent()),
+                 new LinearLayout.LayoutParams(dp(36), dp(36)));
+         LinearLayout text = new LinearLayout(this);
+         text.setOrientation(LinearLayout.VERTICAL);
+@@ -2577,19 +2580,34 @@
+                 (int) (getResources().getDisplayMetrics().heightPixels * .86f));
+     }
+ 
+-    private void addListenChip(LinearLayout row, String label, boolean selected, Runnable onClick) {
+-        TextView chip = GlassKit.chip(this, label, selected);
++    private ImageView listenGlyph(int icon, int tint) {
++        ImageView view = new ImageView(this);
++        view.setImageResource(icon);
++        view.setColorFilter(tint);
++        view.setScaleType(ImageView.ScaleType.CENTER);
++        return view;
++    }
++
++    private void addListenChip(LinearLayout row, int icon, String label, boolean selected, Runnable onClick) {
++        LinearLayout action = new LinearLayout(this);
++        action.setGravity(Gravity.CENTER);
++        action.setOrientation(LinearLayout.HORIZONTAL);
++        action.setMinimumHeight(dp(48));
++        action.setSelected(selected);
++        action.setContentDescription(label);
++        action.setFocusable(true);
++        ImageView symbol = listenGlyph(icon, selected ? GlassKit.accent() : GlassKit.text());
++        symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        action.addView(symbol, new LinearLayout.LayoutParams(dp(28), dp(28)));
+         if (selected) {
+-            chip.setBackground(GlassKit.orange(this, 24));
+-            chip.setTextColor(0xFF231122);
++            TextView name = GlassKit.text(this, label, 12, true, GlassKit.text());
++            name.setSingleLine(true);
++            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
++            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            action.addView(name, new LinearLayout.LayoutParams(-2, -2));
+         }
+-        chip.setGravity(Gravity.CENTER);
+-        chip.setMinHeight(dp(44));
+-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, label.equals("Praise & Worship") ? 1.5f : 1f);
+-        lp.setMargins(0, 0, dp(4), 0);
+-        chip.setSelected(selected);
+-        chip.setOnClickListener(v -> onClick.run());
+-        row.addView(chip, lp);
++        action.setOnClickListener(v -> onClick.run());
++        row.addView(action, new LinearLayout.LayoutParams(0, -2, selected ? 1.6f : 1f));
+     }
+ 
+     private ScrollView buildSermonsScreen() {

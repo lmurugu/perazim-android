@@ -1,0 +1,62 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -149,7 +149,7 @@
+     private TextView tvRoutineStepContent;
+     private TextView btnRoutineNext;
+     private LinearLayout routineInlineContainer;
+-    private TextView btnBeginRoutine;
++    private ImageView btnBeginRoutine;
+     private TextView tvGreeting;
+     private TextView tvContinueStep;
+ 
+@@ -462,14 +462,14 @@
+         frame.addView(art, new FrameLayout.LayoutParams(-1, -1));
+         View shade = new View(context);
+         shade.setBackground(new android.graphics.drawable.GradientDrawable(
+-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+-                new int[]{0xFF28122F, 0xB8291739, 0x191A132F}));
++                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
++                new int[]{0xF427122F, 0xCF291739, 0x261A132F}));
+         frame.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+         LinearLayout card = new LinearLayout(context);
+         card.setOrientation(LinearLayout.VERTICAL);
+-        card.setGravity(Gravity.CENTER_VERTICAL);
+-        card.setPadding(dp(15), dp(12), dp(15), dp(12));
+-        card.setMinimumHeight(dp(145));
++        card.setGravity(Gravity.BOTTOM | Gravity.START);
++        card.setPadding(dp(15), dp(14), dp(15), dp(8));
++        card.setMinimumHeight(dp(158));
+         frame.addView(card, new FrameLayout.LayoutParams(-1, -2));
+         TextView label = GlassKit.text(context, "DAILY SCRIPTURE", 10, true, 0xFFFFCA99);
+         label.setLetterSpacing(.12f);
+@@ -479,12 +479,14 @@
+         card.addView(tvCornerstoneHeader, GlassKit.matchWrap(context, 4));
+         tvContinueStep = GlassKit.text(context, "", 12, false, 0xFFF4E8F6);
+         card.addView(tvContinueStep, GlassKit.matchWrap(context, 4));
+-        btnBeginRoutine = GlassKit.orangeButton(context, "Start  ›", 13);
++        btnBeginRoutine = new ImageView(context);
++        btnBeginRoutine.setImageResource(R.drawable.gl_play);
++        btnBeginRoutine.setScaleType(ImageView.ScaleType.CENTER);
++        btnBeginRoutine.setColorFilter(0xFFFFCA99);
++        btnBeginRoutine.setFocusable(true);
+         btnBeginRoutine.setOnClickListener(v -> toggleOrAdvanceRoutine());
+-        btnBeginRoutine.setMinHeight(dp(48));
+-        btnBeginRoutine.setPadding(dp(14), 0, dp(14), 0);
+-        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-2, -2);
+-        button.topMargin = dp(8);
++        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(dp(48), dp(48));
++        button.topMargin = dp(3);
+         card.addView(btnBeginRoutine, button);
+         loadReading();
+         updateBeginRoutineButtonText();
+@@ -952,8 +954,8 @@
+         if (tvContinueStep != null) tvContinueStep.setText(status);
+         if (tvCornerstoneHeader != null && selectedReading != null)
+             tvCornerstoneHeader.setText(selectedReading.reference);
+-        if (btnBeginRoutine != null) btnBeginRoutine.setText(step >= 4 ? "Read again  ›"
+-                : step == 1 ? "Start  ›" : "Resume  ›");
++        if (btnBeginRoutine != null) btnBeginRoutine.setContentDescription(step >= 4 ? "Reread"
++                : step == 1 ? "Start" : "Resume");
+         for (int i = 0; i < journeyPathStates.length; i++) {
+             if (journeyPathStates[i] == null || journeyPathDots[i] == null) continue;
+             int nr = i + 1;
