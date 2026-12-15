@@ -8,3 +8,6 @@ The recovery Android build succeeded after the Fedora session returned. Test APK
 
 ### In-place Infinix installation
 Dec 15, exact Main APK above confirmed installed over Wi-Fi, with version 89, UID and first-install time unchanged. Six numbered recovery patches reverse and replay byte-identically across 18 touched source files. Tablet stayed untouched. These are package/installation facts, not release, overall visual parity, or feature verification.
+
+### Verified physical UI scope
+The exact installed Main APK on the Infinix rendered docked Games, Bible icon controls and the My Audio screen in light and dark. Confirmed that the Bible Search glyph opened the search panel and the Listen headphone route opened My Audio; Play is present and labeled. No search results, local/cloud audio playback, scores or all game actions were verified. Phone was left on Home in dark appearance; Android rotation preferences were restored. Community, Giving, Profile and remaining dialogs still need parity checks. Guest was not changed or tested.
