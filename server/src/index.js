@@ -65,6 +65,7 @@ app.use('/api/privacy', privacyRoutes);
 app.use('/api/prayers', prayerRoutes);
 app.use('/api/campuses', campusRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/community/spaces', require('./routes/communitySpaces'));
 app.use('/api/community', communityRoutes);
 app.use('/api/media', require('./routes/mediaFeed').createMediaFeedRouter());
 app.use('/api/games', require('./routes/games'));

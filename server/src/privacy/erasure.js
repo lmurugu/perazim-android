@@ -52,6 +52,10 @@ const ERASURE_POLICY = {
   'user_permissions.user_id': 'delete',
   'pilot_bootstrap.user_id': 'delete',
   'refresh_tokens.user_id': 'delete',
+  'space_memberships.user_id': 'delete',
+  'space_posts.author_id': 'delete',
+  'space_messages.sender_id': 'delete',
+  'post_receipts.user_id': 'delete',
   'community_reports.reporter_id': 'delete',
   'user_blocks.blocker_id': 'delete',
   'user_blocks.blocked_id': 'delete',
@@ -81,6 +85,7 @@ const ERASURE_POLICY = {
   'disposal_events.confirmed_by': 'keep: append-only disposal record',
   'retention_reviews.reviewed_by': 'keep: append-only retention record',
   'community_groups.created_by': 'keep: creator link to the anonymised account',
+  'space_posts.approved_by': 'keep: records who approved another member\'s broadcast',
   'community_classes.created_by': 'keep: creator link to the anonymised account',
   'group_audit_log.actor_id': 'keep: group change record, actor link to the anonymised account',
   'community_reports.resolved_by': 'keep: moderator decision record',
@@ -136,6 +141,12 @@ async function eraseMemberData(client, userId, now = Date.now()) {
   await client.query('DELETE FROM game_leaderboard_profiles WHERE user_id = $1', [userId]);
   await client.query('DELETE FROM community_media WHERE owner_id = $1', [userId]);
   await client.query('DELETE FROM membership_account_identities WHERE user_id = $1', [userId]);
+
+  // Community spaces: the member's posts (and receipts on them), chat messages, receipts and memberships.
+  await client.query('DELETE FROM space_posts WHERE author_id = $1', [userId]);
+  await client.query('DELETE FROM space_messages WHERE sender_id = $1', [userId]);
+  await client.query('DELETE FROM post_receipts WHERE user_id = $1', [userId]);
+  await client.query('DELETE FROM space_memberships WHERE user_id = $1', [userId]);
 
   // Membership claims: keep the decision, remove identifying fields.
   await client.query(
