@@ -1,0 +1,165 @@
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/navigation/CommunityEntryDispatcher.java
+@@ -0,0 +1,94 @@
++package org.perazimchurch.app.navigation;
++
++/**
++ * A one-shot seam for Community entry. All methods and prompt callbacks run on the host UI
++ * thread. This class handles navigation only: server membership and cache/render gates live
++ * outside this seam. An OS success authorizes only the original in-memory request.
++ */
++public final class CommunityEntryDispatcher {
++    public enum Route { TAB, HEADER_NOTIFICATIONS, QR, DEEP_LINK, DEVOTIONAL_DISCUSSION }
++    public enum Gate { ALLOW, SIGN_IN, DEVICE_LOCK, OFFLINE, DENY }
++    public enum EntryProof { ALREADY_ALLOWED, FRESH_DEVICE_AUTHENTICATION }
++    public interface Entry { void enter(EntryProof proof); }
++    public enum Reply { AUTHENTICATED, NOT_AUTHENTICATED }
++    public interface Completion { void complete(Reply reply); }
++    public interface Prompt { void start(Completion complete); void cancel(); }
++    // epoch changes on auth/account/origin/privacy/lifecycle/route/lock preference invalidation.
++    public interface Observer { Snapshot read(Route route); }
++    public interface Feedback { void blocked(Route route, Gate reason); }
++
++    public static final class Snapshot {
++        final long epoch;
++        final Gate gate;
++        public Snapshot(long epoch, Gate gate) { this.epoch = epoch; this.gate = gate; }
++    }
++
++    private static final class Pending {
++        final Route route;
++        final long epoch;
++        final Entry enter;
++        Pending(Route route, long epoch, Entry enter) {
++            this.route = route; this.epoch = epoch; this.enter = enter;
++        }
++    }
++    private final Observer observer;
++    private final Prompt prompt;
++    private final Feedback feedback;
++    private Pending active;
++
++    public CommunityEntryDispatcher(Observer observer, Prompt prompt, Feedback feedback) {
++        if (observer == null || prompt == null || feedback == null) throw new IllegalArgumentException();
++        this.observer = observer;
++        this.prompt = prompt;
++        this.feedback = feedback;
++    }
++
++    /** False means the route did not execute synchronously; an accepted prompt may be pending. */
++    public boolean request(Route route, Entry enter) {
++        if (route == null || enter == null || active != null) return false;
++        Snapshot s = read(route);
++        if (s != null && s.gate == Gate.ALLOW) {
++            enter.enter(EntryProof.ALREADY_ALLOWED);
++            return true;
++        }
++        if (s == null || s.gate != Gate.DEVICE_LOCK) {
++            feedback.blocked(route, s == null || s.gate == null ? Gate.DENY : s.gate);
++            return false;
++        }
++        Pending request = new Pending(route, s.epoch, enter);
++        active = request;
++        try {
++            prompt.start(reply -> finish(request, reply));
++        } catch (RuntimeException e) {
++            if (active == request) invalidate();
++            else throw e;
++            feedback.blocked(route, Gate.DENY);
++        }
++        return false;
++    }
++
++    public void invalidate() {
++        if (active == null) return;
++        active = null; // OS callbacks after this line cannot navigate.
++        try { prompt.cancel(); } catch (RuntimeException ignored) { }
++    }
++
++    private void finish(Pending request, Reply reply) {
++        if (active != request) return;
++        active = null; // one-shot; a duplicate result is stale.
++        Snapshot latest = read(request.route);
++        if (reply == Reply.AUTHENTICATED && latest != null
++                && latest.epoch == request.epoch && latest.gate == Gate.DEVICE_LOCK) {
++            request.enter.enter(EntryProof.FRESH_DEVICE_AUTHENTICATION);
++        } else {
++            Gate reason = latest == null || latest.gate == null || latest.gate == Gate.ALLOW
++                    || latest.epoch != request.epoch ? Gate.DENY : latest.gate;
++            feedback.blocked(request.route, reason);
++        }
++    }
++
++    private Snapshot read(Route route) {
++        try { return observer.read(route); }
++        catch (RuntimeException unavailable) { return null; }
++    }
++}
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/navigation/CommunityDispatcherCases.java
+@@ -0,0 +1,65 @@
++package org.perazimchurch.app.navigation;
++
++import static org.perazimchurch.app.navigation.CommunityEntryDispatcher.*;
++
++public final class CommunityDispatcherCases {
++    private static final class Fixture {
++        Snapshot snapshot;
++        Completion reply;
++        int entered, prompts, blocked;
++        EntryProof proof;
++        boolean observerFailure;
++        final CommunityEntryDispatcher gate = new CommunityEntryDispatcher(
++          route -> { if (observerFailure) throw new IllegalStateException(); return snapshot; },
++          new Prompt() {
++            public void start(Completion complete) { prompts++; reply = complete; }
++            // Deliberately model a queued stale success during replacement/cancel.
++            public void cancel() { reply.complete(Reply.AUTHENTICATED); }
++          }, (route, reason) -> blocked++);
++        void request(Route r) { gate.request(r, value -> { proof = value; entered++; }); }
++    }
++    static void check(boolean ok) { if (!ok) throw new AssertionError(); }
++
++    public static void main(String[] args) {
++        int cases = 0;
++        for (Route route : Route.values()) {
++            for (Gate status : Gate.values()) {
++                Fixture f = new Fixture();
++                f.snapshot = new Snapshot(1, status);
++                f.request(route);
++                check(f.entered == (status == Gate.ALLOW ? 1 : 0));
++                if (status == Gate.ALLOW) check(f.proof == EntryProof.ALREADY_ALLOWED);
++                check(f.prompts == (status == Gate.DEVICE_LOCK ? 1 : 0));
++                if (f.reply != null) {
++                    f.reply.complete(Reply.AUTHENTICATED);
++                    f.reply.complete(Reply.AUTHENTICATED);
++                    check(f.entered == 1 && f.proof == EntryProof.FRESH_DEVICE_AUTHENTICATION);
++                }
++                cases++;
++            }
++            for (Gate next : Gate.values()) {
++                Fixture f = new Fixture();
++                f.snapshot = new Snapshot(1, Gate.DEVICE_LOCK);
++                f.request(route);
++                f.snapshot = new Snapshot(2, next);
++                f.reply.complete(Reply.AUTHENTICATED);
++                check(f.entered == 0); cases++;
++            }
++            Fixture f = new Fixture();
++            f.snapshot = new Snapshot(1, Gate.DEVICE_LOCK);
++            f.request(route);
++            f.request(Route.QR);
++            check(f.prompts == 1);
++            f.gate.invalidate();
++            check(f.entered == 0); cases++;
++            f.request(route);
++            f.reply.complete(Reply.NOT_AUTHENTICATED);
++            check(f.entered == 0); cases++;
++            f.request(route);
++            f.observerFailure = true;
++            f.reply.complete(Reply.AUTHENTICATED);
++            check(f.entered == 0); cases++;
++        }
++        System.out.println(cases + " Community entry dispatcher cases pass");
++    }
++}

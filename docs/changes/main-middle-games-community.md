@@ -5,3 +5,5 @@ Verification: Compare only the real installed app with the approved source and c
 
 ### Combined build evidence (still not a release)
 Main compiled after replacing one stale Community refresh callback. The 21 Games checks passed. Exact test APK SHA-256: 09847b957290ba62a334136c20aeab630874d6d3a7c46ee18189dfc12a30b848. The same Android package, installed Main signer and version 89 / 2.2.11 passed. Manifest and widget/notification reference semantics are unchanged even though generated resource IDs moved. APK is staged for the Infinix; the idle guard held installation while a non-Perazim app was foreground. Do not count staging as installed or tested. Tablet is paired only and has not been touched beyond pairing/identity read.
+
+At 11:39 EAT, the exact Main candidate was installed and verified in place on the Infinix over Wi-Fi. App UID, initial install time, and build 89 remained unchanged. Runtime smoke evidence is separate. Guest was not installed or modified. The connected Guest Community dispatcher is staged separately inside this draft and passed its 65 Java fixtures; no production mounting, cache or login behavior is claimed.
