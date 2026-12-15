@@ -1,0 +1,19 @@
+# Perazim build 89 physical-device QA
+
+December 15, 2026. This is a verification record and handoff, not a release notice. Keep build 89 / 2.2.11 frozen during correction and review.
+
+| Item | Evidence | Status |
+|---|---|---|
+| Main on Infinix | Fedora identified the separate Infinix HOT 10T Android 11 Wi-Fi target. Its currently installed Perazim is version 89 / 2.2.11. | Existing build; no new feature result. |
+| Guest on tablet | Fedora still sees the separate Android tablet over Wi-Fi. Previous Guest 89 is the visual and functional baseline, not proof for the updated binary. | Wait for an exclusive tablet window from the other operator. |
+| Updated Guest 89 | Exact private test APK SHA-256 `b067bb7c8f3c830475c592b952c7bb6f45dc9f278c2f2067dc40e7b53133168f`; passed offline package inspection. | Simulator signer only. Do not overwrite the installed Guest with it. |
+| Shared audio controls | Source changes add plain playback controls, five-second seeking in both directions, and 1.1×, 1.2× and 1.3× choices. Seven isolated episode tests passed. | Updated Android playback, sound, and screenshots pending. |
+| Local reminders | Source rejects an obsolete scheduled reminder when its saved minute no longer matches the current preference. Four isolated reminder tests passed. | Updated Android delivery, resume route, and completed-task suppression pending. |
+| Independent review | Claude was asked to coordinate exclusive tablet time and review non-destructive installation and isolated chat verification. | Response and review pending. |
+
+## Acceptance
+
+- For a physical update, verify package, signer, intended edition, exact artifact hash, and target identity before any install. Preserve existing data. Never uninstall an app or clear its data to work around a signing mismatch.
+- On both editions, record exact APK and hardware, visible dark/light states and dialogs, and expected versus observed behavior. Test the accepted design without using a build number alone as evidence.
+- Guest remains deliberately offline; Community and member messaging must stay unavailable. Verify the access restriction. For two-way messaging, use an isolated Main test instance on each device and two synthetic member accounts on an isolated test server. Verify send, receive, reply, offline queue, reconnection, and no duplicate messages. Never use live congregation data as test material.
+- For each significant approved change, update this record or the [change log](APP_CHANGELOG.md) beside the implementation and sync the review branch to GitHub. Clearly label source-only, artifact-only, installed, device-verified, and released evidence. Keep unpublished builds and test signers out of GitHub.

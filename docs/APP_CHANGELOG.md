@@ -23,3 +23,7 @@ This log separates approvals, source changes, build output, installation, device
 - **Main 89:** installed in place before the design hold. The local audio list opened on the pilot phone. Auto-play and advancing tracks are still not verified. Some icons, cards and dialogs do not match the approved designs.
 - **Guest 89:** built and signed using the previous Guest certificate. Installer bytes and signature verified, but the exact Guest device upgrade and visuals are not signed off. No download was replaced.
 - **Release decision:** the owner rejected the current redesign. Freeze version numbers and installs while correcting the current candidate. Require a separate reviewer and screen-by-screen comparison in both themes, then recheck the exact accepted artifacts. No Android source release has been merged on GitHub.
+
+## December 15, 2026 | Build 89 device verification
+
+See the [build 89 physical-device QA record](BUILD_89_DEVICE_QA.md) for the signed test artifact, source fixes, device readiness, and outstanding verification. No install, release, or download promotion is recorded at this checkpoint.
