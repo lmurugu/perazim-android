@@ -31,3 +31,5 @@ This is the shared handoff for anyone working in Android, Fedora, GitHub, Codex,
 `Date | change | source SHA/ref | Main | Guest | device evidence | distribution | blocker`
 
 Use “not verified” instead of borrowing evidence from a different version, device, or variant. Store sensitive supporting material in the approved private workspace, not in GitHub.
+
+For shared branching, build provenance, hosting and consolidation rules, see the [Perazim operating model](PERAZIM_OPERATING_MODEL.md).

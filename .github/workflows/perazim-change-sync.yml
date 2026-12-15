@@ -1,0 +1,26 @@
+name: Perazim Change Sync
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Perazim change record
+    runs-on: ubuntu-latest
+    env:
+      PR_BASE: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the change-record gate
+        run: python3 -B -m unittest discover -s scripts/tests -p test_change_sync.py
+      - name: Require change evidence for affected editions
+        run: python3 scripts/check_change_sync.py "$PR_BASE" "$PR_HEAD"
