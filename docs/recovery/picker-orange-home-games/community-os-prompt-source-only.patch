@@ -1,0 +1,176 @@
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/navigation/CommunityOsPrompt.java
+@@ -0,0 +1,173 @@
++package org.perazimchurch.app.navigation;
++
++import android.app.Activity;
++import android.app.KeyguardManager;
++import android.content.Context;
++import android.content.Intent;
++import android.hardware.biometrics.BiometricManager;
++import android.hardware.biometrics.BiometricPrompt;
++import android.os.Build;
++import android.os.CancellationSignal;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemClock;
++import java.util.concurrent.atomic.AtomicInteger;
++
++/**
++ * OS credential prompt for Community. No persisted state, no credentials, no church session grants.
++ * One instance for the lifetime of the Activity. Call only on the main thread.
++ */
++public final class CommunityOsPrompt {
++    public enum Purpose { UNLOCK, ENABLE_LOCK, DISABLE_LOCK }
++    public enum Result { AUTHENTICATED, CANCELLED, REJECTED, LOCKOUT, NOT_AVAILABLE, BUSY, STALE, ERROR }
++    public interface StillEligible {
++        // Check current host/account/origin/member/route/purpose and foreground epoch.
++        boolean check(Purpose purpose);
++    }
++    public interface Completion { void complete(Result result); }
++
++    private static final int REQUEST_START = 0x6100;
++    private static final int REQUEST_LIMIT = 0x6fff;
++    private static final AtomicInteger NEXT_CODE = new AtomicInteger(REQUEST_START);
++    private static final long MAX_AGE_MS = 120_000L;
++    private final Activity activity;
++    private final Handler main = new Handler(Looper.getMainLooper());
++    private Attempt pending;
++
++    private static final class Attempt {
++        final Purpose purpose;
++        final StillEligible guard;
++        final Completion completion;
++        final long start = SystemClock.elapsedRealtime();
++        int requestCode = -1;
++        CancellationSignal signal;
++        Runnable timeout;
++        Attempt(Purpose purpose, StillEligible guard, Completion completion) {
++            this.purpose = purpose;
++            this.guard = guard;
++            this.completion = completion;
++        }
++    }
++
++    public CommunityOsPrompt(Activity activity) {
++        if (activity == null) throw new IllegalArgumentException("Activity required");
++        this.activity = activity;
++    }
++
++    public void start(Purpose purpose, StillEligible guard, Completion completion) {
++        onMainThread();
++        if (purpose == null || guard == null || completion == null)
++            throw new IllegalArgumentException("A purpose, scope guard and completion are required");
++        if (pending != null) { completion.complete(Result.BUSY); return; }
++        Attempt attempt = new Attempt(purpose, guard, completion);
++        if (!isEligible(attempt)) { completion.complete(Result.STALE); return; }
++        pending = attempt;
++        attempt.timeout = () -> finish(attempt, Result.STALE);
++        main.postDelayed(attempt.timeout, MAX_AGE_MS);
++        try {
++            if (Build.VERSION.SDK_INT >= 30) {
++                Api30.prompt(this, attempt);
++            } else {
++                KeyguardManager keyguard = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
++                if (keyguard == null || !keyguard.isDeviceSecure()) {
++                    finish(attempt, Result.NOT_AVAILABLE);
++                    return;
++                }
++                Intent confirm = keyguard.createConfirmDeviceCredentialIntent("Perazim Community",
++                        "Confirm your device PIN, pattern or password.");
++                if (confirm == null) { finish(attempt, Result.NOT_AVAILABLE); return; }
++                attempt.requestCode = NEXT_CODE.getAndUpdate(n -> n == REQUEST_LIMIT ? REQUEST_START : n + 1);
++                activity.startActivityForResult(confirm, attempt.requestCode);
++            }
++        } catch (RuntimeException e) {
++            finish(attempt, Result.ERROR);
++        }
++    }
++
++    /** Forward Activity.onActivityResult after Android has resumed the host, not during dispatch. */
++    public boolean onCredentialResult(int requestCode, int resultCode) {
++        onMainThread();
++        Attempt attempt = pending;
++        if (attempt == null || attempt.requestCode < 0 || attempt.requestCode != requestCode) return false;
++        final Result result = resultCode == Activity.RESULT_OK ? Result.AUTHENTICATED : Result.CANCELLED;
++        // Main-loop deferral lets host lifecycle state settle after legacy result dispatch.
++        main.post(() -> finish(attempt, result));
++        return true;
++    }
++
++    /** Invalidate before the OS cancellation callback can race with an authentication success. */
++    public void cancel() {
++        onMainThread();
++        if (pending != null) finish(pending, Result.CANCELLED);
++    }
++
++    private boolean isEligible(Attempt attempt) {
++        if (activity.isFinishing() || activity.isDestroyed()
++                || SystemClock.elapsedRealtime() - attempt.start > MAX_AGE_MS) return false;
++        try { return attempt.guard.check(attempt.purpose); }
++        catch (RuntimeException e) { return false; }
++    }
++
++    private void finish(Attempt attempt, Result result) {
++        onMainThread();
++        if (pending != attempt) return;
++        pending = null;
++        main.removeCallbacks(attempt.timeout);
++        if (result == Result.AUTHENTICATED && !isEligible(attempt)) result = Result.STALE;
++        if (result != Result.AUTHENTICATED && attempt.signal != null) {
++            try { attempt.signal.cancel(); }
++            catch (RuntimeException ignored) { /* No outstanding request can grant access. */ }
++        }
++        attempt.completion.complete(result);
++    }
++
++    private static void onMainThread() {
++        if (Looper.myLooper() != Looper.getMainLooper())
++            throw new IllegalStateException("Community authentication must be called on the main thread");
++    }
++
++    private static final class Api30 {
++        static void prompt(CommunityOsPrompt owner, Attempt attempt) {
++            final int allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG
++                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
++            Activity activity = owner.activity;
++            BiometricManager biometric = activity.getSystemService(BiometricManager.class);
++            if (biometric == null || biometric.canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
++                owner.finish(attempt, Result.NOT_AVAILABLE);
++                return;
++            }
++            attempt.signal = new CancellationSignal();
++            BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
++                    .setTitle("Perazim Community")
++                    .setSubtitle(attempt.purpose == Purpose.DISABLE_LOCK
++                            ? "Confirm before turning off Community protection."
++                            : "Use your fingerprint or device PIN, pattern or password.")
++                    .setAllowedAuthenticators(allowed)
++                    .build();
++            prompt.authenticate(attempt.signal, activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
++                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult unused) {
++                    owner.finish(attempt, Result.AUTHENTICATED);
++                }
++                @Override public void onAuthenticationFailed() { owner.finish(attempt, Result.REJECTED); }
++                @Override public void onAuthenticationError(int error, CharSequence unused) {
++                    Result result;
++                    switch (error) {
++                        case BiometricPrompt.BIOMETRIC_ERROR_CANCELED:
++                        case BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED:
++                            result = Result.CANCELLED; break;
++                        case BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT:
++                        case BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT:
++                            result = Result.LOCKOUT; break;
++                        case BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT:
++                        case BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE:
++                        case BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS:
++                        case BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL:
++                            result = Result.NOT_AVAILABLE; break;
++                        default: result = Result.ERROR;
++                    }
++                    owner.finish(attempt, result);
++                }
++            });
++        }
++    }
++}
