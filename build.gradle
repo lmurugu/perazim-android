@@ -37,6 +37,22 @@ def configuredApiBaseUrl = { String propertyName, boolean allowLocalHttp, boolea
 }
 def localApiBaseUrl = configuredApiBaseUrl('perazimLocalApiBaseUrl', true, false)
 def pilotApiBaseUrl = configuredApiBaseUrl('perazimPilotApiBaseUrl', false, true)
+// Offline Guest edition (-PperazimOfflineGuestEdition=true). Same package ID and
+// signing as today; it only removes network access. It fails closed: the build
+// stops if any service endpoint or the content feed is configured, and a merged
+// manifest that still requests INTERNET stops the variant (see below).
+def offlineGuestEdition = providers.gradleProperty('perazimOfflineGuestEdition').orElse('false').get().trim()
+if (!(offlineGuestEdition in ['false', 'true'])) {
+    throw new GradleException('perazimOfflineGuestEdition must be true or false')
+}
+def useOfflineGuestEdition = offlineGuestEdition == 'true'
+// Isolated QA only: -PperazimIsolatedQaVersion89=true labels the validation build
+// (its own '.validation' app ID) as 89 / 2.2.11. It never changes debug or release.
+def isolatedQaVersion89 = providers.gradleProperty('perazimIsolatedQaVersion89').orElse('false').get().trim()
+if (!(isolatedQaVersion89 in ['false', 'true'])) {
+    throw new GradleException('perazimIsolatedQaVersion89 must be true or false')
+}
+def useIsolatedQaVersion89 = isolatedQaVersion89 == 'true'
 def androidTestBuildType = providers.gradleProperty('perazimAndroidTestBuildType').orElse('debug').get()
 if (!(androidTestBuildType in ['debug', 'validation'])) {
     throw new GradleException('perazimAndroidTestBuildType must be debug or validation')
@@ -57,6 +73,22 @@ def contentFeedBaseUrl = {
     }
     return value.endsWith('/') ? value.substring(0, value.length() - 1) : value
 }()
+
+// Guest is built unsigned. It never uses the Main release key or the throwaway
+// debug key; the installed Guest signer is applied later in a separate, controlled
+// signing step after the unsigned offline APK passes inspection.
+if (useOfflineGuestEdition && (keystorePropertiesFile.exists() || throwawayReleaseCheck)) {
+    throw new GradleException('Offline Guest must be built unsigned: remove keystore.properties (Main signing) ' +
+            'and -PthrowawayReleaseCheck; sign Guest separately after inspection')
+}
+if (useOfflineGuestEdition) {
+    def endpoints = [perazimLocalApiBaseUrl: localApiBaseUrl, perazimPilotApiBaseUrl: pilotApiBaseUrl,
+                     perazimContentFeedUrl: contentFeedBaseUrl].findAll { it.value }
+    if (endpoints) {
+        throw new GradleException("Offline Guest must not have a service endpoint; clear: ${endpoints.keySet().join(', ')} " +
+                "(pass -PperazimContentFeedUrl= to disable the default feed)")
+    }
+}
 
 android {
     namespace 'org.perazimchurch.app'
@@ -108,11 +140,18 @@ android {
         buildConfigField "boolean", "OFFLINE_QWEN_ENABLED", "false"
         buildConfigField "String", "API_BASE_URL", "\"\""
         buildConfigField "String", "CONTENT_FEED_BASE_URL", groovy.json.JsonOutput.toJson(contentFeedBaseUrl)
+        buildConfigField "boolean", "OFFLINE_GUEST_EDITION", useOfflineGuestEdition.toString()
     }
     // Local debug and validation builds must upgrade the shared phone install in place.
     applicationVariants.all { variant ->
         if (variant.buildType.name == "debug" || variant.buildType.name == "validation") {
             variant.outputs.each { output -> output.versionCodeOverride = 77 }
+        }
+        if (useIsolatedQaVersion89 && variant.buildType.name == "validation") {
+            variant.outputs.each { output ->
+                output.versionCodeOverride = 89
+                output.versionNameOverride = "2.2.11"
+            }
         }
     }
     signingConfigs {
@@ -159,6 +198,11 @@ android {
             }
         }
         androidTest.assets.srcDirs += files("$projectDir/schemas")
+        if (useOfflineGuestEdition) {
+            debug.manifest.srcFile 'src/offlineGuest/AndroidManifest.xml'
+            validation.manifest.srcFile 'src/offlineGuest/AndroidManifest.xml'
+            release.manifest.srcFile 'src/offlineGuest/AndroidManifest.xml'
+        }
     }
 }
 
@@ -183,6 +227,35 @@ tasks.register('verifyReleaseApk') {
                 throw new GradleException('Release signing was configured but only an unsigned APK exists')
             }
             project.exec { commandLine 'python3', inspector, '--ci-unsigned', unsignedApk.absolutePath }
+        }
+    }
+}
+
+// Offline Guest: fail closed if any merged manifest still requests INTERNET.
+abstract class VerifyOfflineGuestManifest extends DefaultTask {
+    @InputFile abstract RegularFileProperty getMergedManifest()
+    @OutputFile abstract RegularFileProperty getReport()
+    @TaskAction void verify() {
+        def text = getMergedManifest().get().asFile.getText('UTF-8')
+        if (text =~ /uses-permission[^>]*android\.permission\.INTERNET"/) {
+            throw new GradleException("Offline Guest manifest still requests INTERNET: ${getMergedManifest().get().asFile}")
+        }
+        getReport().get().asFile.text = 'no INTERNET permission\n'
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (!useOfflineGuestEdition) return
+        def name = variant.name.capitalize()
+        def check = tasks.register("verify${name}OfflineGuestManifest", VerifyOfflineGuestManifest) {
+            mergedManifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST.INSTANCE))
+            report.set(layout.buildDirectory.file("reports/offlineGuest/${variant.name}.txt"))
+        }
+        tasks.configureEach { task ->
+            if (task.name in ["assemble${name}", "bundle${name}", "package${name}", "check"]) {
+                task.dependsOn check
+            }
         }
     }
 }
