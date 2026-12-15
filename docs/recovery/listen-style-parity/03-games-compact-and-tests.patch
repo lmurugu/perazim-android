@@ -32,7 +32,9 @@
 +const input=document.querySelector('#game-filter'),games=[...document.querySelectorAll('.game-card')];
 +function filter(){const q=input.value.trim().toLowerCase();let n=0;games.forEach(x=>{x.hidden=!x.dataset.search.toLowerCase().includes(q);if(!x.hidden)n++});document.querySelector('#shown').textContent=n+(n===1?' game':' games');document.querySelector('#no-games').hidden=!!n}
 +input.addEventListener('input',filter);
- </script></body></html>--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
+ </script></body></html>
+\ No newline at end of file
+--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
 +++ b/src/gameCheckpoint/assets/gamehub/assets/hub.css
 @@ -16,9 +16,8 @@
  .overview-hero h2{font:500 26px/1.05 Georgia,serif;margin:6px 0;color:inherit}
