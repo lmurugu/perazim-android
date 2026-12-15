@@ -1,0 +1,123 @@
+--- a/src/gameCheckpoint/assets/gamehub/index.html
++++ b/src/gameCheckpoint/assets/gamehub/index.html
+@@ -5,7 +5,7 @@
+ <img src="assets/art/overview-lamp.webp" alt="" class="overview-cover">
+ <div class="overview-copy"><div class="overview-kicker" id="lamp-kicker">FEATURED GAME</div>
+ <h2 id="lamp-title">Lamp Slide</h2><p id="lamp-status">Slide the tiles to reveal a Bible scene.</p>
+-<div class="overview-actions"><a href="play/lamp-slide.html" id="lamp-link" aria-label="Play Lamp Slide" class="overview-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></a><i class="overview-stroke" aria-hidden="true"></i></div></div>
++<div class="overview-actions"><a href="play/lamp-slide.html" id="lamp-link" aria-label="Play Lamp Slide" class="overview-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></a></div></div>
+ </section>
+ <h2 class="overview-section">Choose a game</h2>
+ <div class="overview-tiles">
+@@ -13,10 +13,8 @@
+ <a class="overview-tile" href="play/quiz.html"><img src="assets/art/overview-quiz.webp" alt=""><span>Bible Quiz <i aria-hidden="true">›</i></span></a>
+ </div>
+ <details class="overview-all"><summary><svg class="overview-tech" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10c2 0 3 1 3.5 3l1 6a2.5 2.5 0 0 1-4.2 2.2l-2-2.2H9l-2.3 2.2A2.5 2.5 0 0 1 2.5 16l1-6C4 8 5 7 7 7zm0 3v5m-2.5-2.5h5m6.5-1h.01m2 2h.01"/></svg><span><b>All games</b><small>Browse the game hub</small></span><i aria-hidden="true">›</i></summary>
+-<a href="cast.html" class="cast-nav" style="display:inline-flex;padding:12px 0;font-weight:700">Meet the illustrated cast →</a>
+-<a class="btn small ghost" href="scene-gallery.html">Browse illustrated Scripture</a>
+-<section class="hub-tools" aria-label="Find games"><label for="game-filter">Find a game</label><input id="game-filter" type="search" placeholder="Try “verse” or “memory”" autocomplete="off"><div class="hub-filters" aria-label="Game categories"><button type="button" data-filter="All games" aria-pressed="true">All games</button><button type="button" data-filter="Adventure" aria-pressed="false">Adventure</button><button type="button" data-filter="Scripture" aria-pressed="false">Scripture</button><button type="button" data-filter="Word puzzles" aria-pressed="false">Word puzzles</button><button type="button" data-filter="Board &amp; logic" aria-pressed="false">Board &amp; logic</button><button type="button" data-filter="Story &amp; order" aria-pressed="false">Story &amp; order</button></div></section>
+-<div class="hub-heading"><h2>Choose a game</h2><p id="shown" aria-live="polite">14 games</p></div><ul class="games"><li class="game-card" data-kind="Adventure" data-search="Road to Jerusalem Adventure Race through a carved trail to the city."><a href="play/road.html"><img class="thumb" width="100" height="84" src="assets/art/kate-road.webp" alt=""><div><small>Adventure</small><h3>Road to Jerusalem</h3><p>Race through a carved trail to the city.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Adventure" data-search="Ladder of Faith Adventure Climb one rung at a time with Scripture."><a href="play/ladder.html"><img class="thumb" width="100" height="84" src="assets/art/game_ladder.webp" alt=""><div><small>Adventure</small><h3>Ladder of Faith</h3><p>Climb one rung at a time with Scripture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Bible Quiz Scripture Answer, learn why, and build a streak."><a href="play/quiz.html"><img class="thumb" width="100" height="84" src="assets/cast/aaron.webp" alt=""><div><small>Scripture</small><h3>Bible Quiz</h3><p>Answer, learn why, and build a streak.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Word Search Word puzzles Trace hidden Bible words across the board."><a href="play/word-search.html"><img class="thumb" width="100" height="84" src="assets/art/kate-search.webp" alt=""><div><small>Word puzzles</small><h3>Word Search</h3><p>Trace hidden Bible words across the board.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Memory Match Board &amp; logic Flip matching cards and reveal Scripture connections."><a href="play/memory-match.html"><img class="thumb" width="100" height="84" src="assets/art/../css/tactile-art-memory.webp" alt=""><div><small>Board &amp; logic</small><h3>Memory Match</h3><p>Flip matching cards and reveal Scripture connections.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Timeline Story &amp; order Place Bible events in the right order."><a href="play/story-timeline.html"><img class="thumb" width="100" height="84" src="assets/art/kate-timeline.webp" alt=""><div><small>Story &amp; order</small><h3>Story Timeline</h3><p>Place Bible events in the right order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Old or New? Scripture Sort each book into its testament."><a href="play/old-or-new.html"><img class="thumb" width="100" height="84" src="assets/art/kate-old-or-new.svg" alt=""><div><small>Scripture</small><h3>Old or New?</h3><p>Sort each book into its testament.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Said It? Scripture Identify the speaker behind each quotation."><a href="play/who-said-it.html"><img class="thumb" width="100" height="84" src="assets/art/cast-speakers.webp" alt=""><div><small>Scripture</small><h3>Who Said It?</h3><p>Identify the speaker behind each quotation.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Am I? Scripture Uncover a Bible character one clue at a time."><a href="play/who-am-i.html"><img class="thumb" width="100" height="84" src="assets/cast/esther.webp" alt=""><div><small>Scripture</small><h3>Who Am I?</h3><p>Uncover a Bible character one clue at a time.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Vine Words Word puzzles Grow words across a crossing grid."><a href="play/vine-words.html"><img class="thumb" width="100" height="84" src="assets/art/kate-vine.webp" alt=""><div><small>Word puzzles</small><h3>Vine Words</h3><p>Grow words across a crossing grid.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Verse Builder Word puzzles Put Scripture word tiles back in order."><a href="play/verse-builder.html"><img class="thumb" width="100" height="84" src="assets/art/kate-builder.webp" alt=""><div><small>Word puzzles</small><h3>Verse Builder</h3><p>Put Scripture word tiles back in order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Fill the Gap Word puzzles Complete a verse or try Today&#x27;s Verse."><a href="play/fill-the-gap.html"><img class="thumb" width="100" height="84" src="assets/art/kate-gap.webp" alt=""><div><small>Word puzzles</small><h3>Fill the Gap</h3><p>Complete a verse or try Today&#x27;s Verse.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Lamp Slide Board &amp; logic Slide the tiles to restore the picture."><a href="play/lamp-slide.html"><img class="thumb" width="100" height="84" src="assets/art/lamp_scene.webp" alt=""><div><small>Board &amp; logic</small><h3>Lamp Slide</h3><p>Slide the tiles to restore the picture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Mosaic Story &amp; order Reassemble an illustrated Bible scene."><a href="play/story-mosaic.html"><img class="thumb" width="100" height="84" src="assets/art/story_scene.webp" alt=""><div><small>Story &amp; order</small><h3>Story Mosaic</h3><p>Reassemble an illustrated Bible scene.</p></div><span class="launch" aria-hidden="true">›</span></a></li></ul><p id="no-games" hidden>No games match. Try a different word or category.</p><a class="overview-archive" href="previous-scores">Game scores</a></details><p class="hub-foot">Perazim Games · Play offline</p>
++<section class="hub-tools" aria-label="Find games"><label for="game-filter">Find a game</label><input id="game-filter" type="search" placeholder="Try “verse” or “memory”" autocomplete="off"></section>
++<p id="shown" class="catalog-count" aria-live="polite">14 games</p><ul class="games"><li class="game-card" data-kind="Adventure" data-search="Road to Jerusalem Adventure Race through a carved trail to the city."><a href="play/road.html"><img class="thumb" width="100" height="84" src="assets/art/kate-road.webp" alt=""><div><small>Adventure</small><h3>Road to Jerusalem</h3><p>Race through a carved trail to the city.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Adventure" data-search="Ladder of Faith Adventure Climb one rung at a time with Scripture."><a href="play/ladder.html"><img class="thumb" width="100" height="84" src="assets/art/game_ladder.webp" alt=""><div><small>Adventure</small><h3>Ladder of Faith</h3><p>Climb one rung at a time with Scripture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Bible Quiz Scripture Answer, learn why, and build a streak."><a href="play/quiz.html"><img class="thumb" width="100" height="84" src="assets/cast/aaron.webp" alt=""><div><small>Scripture</small><h3>Bible Quiz</h3><p>Answer, learn why, and build a streak.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Word Search Word puzzles Trace hidden Bible words across the board."><a href="play/word-search.html"><img class="thumb" width="100" height="84" src="assets/art/kate-search.webp" alt=""><div><small>Word puzzles</small><h3>Word Search</h3><p>Trace hidden Bible words across the board.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Memory Match Board &amp; logic Flip matching cards and reveal Scripture connections."><a href="play/memory-match.html"><img class="thumb" width="100" height="84" src="assets/art/../css/tactile-art-memory.webp" alt=""><div><small>Board &amp; logic</small><h3>Memory Match</h3><p>Flip matching cards and reveal Scripture connections.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Timeline Story &amp; order Place Bible events in the right order."><a href="play/story-timeline.html"><img class="thumb" width="100" height="84" src="assets/art/kate-timeline.webp" alt=""><div><small>Story &amp; order</small><h3>Story Timeline</h3><p>Place Bible events in the right order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Old or New? Scripture Sort each book into its testament."><a href="play/old-or-new.html"><img class="thumb" width="100" height="84" src="assets/art/kate-old-or-new.svg" alt=""><div><small>Scripture</small><h3>Old or New?</h3><p>Sort each book into its testament.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Said It? Scripture Identify the speaker behind each quotation."><a href="play/who-said-it.html"><img class="thumb" width="100" height="84" src="assets/art/cast-speakers.webp" alt=""><div><small>Scripture</small><h3>Who Said It?</h3><p>Identify the speaker behind each quotation.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Am I? Scripture Uncover a Bible character one clue at a time."><a href="play/who-am-i.html"><img class="thumb" width="100" height="84" src="assets/cast/esther.webp" alt=""><div><small>Scripture</small><h3>Who Am I?</h3><p>Uncover a Bible character one clue at a time.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Vine Words Word puzzles Grow words across a crossing grid."><a href="play/vine-words.html"><img class="thumb" width="100" height="84" src="assets/art/kate-vine.webp" alt=""><div><small>Word puzzles</small><h3>Vine Words</h3><p>Grow words across a crossing grid.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Verse Builder Word puzzles Put Scripture word tiles back in order."><a href="play/verse-builder.html"><img class="thumb" width="100" height="84" src="assets/art/kate-builder.webp" alt=""><div><small>Word puzzles</small><h3>Verse Builder</h3><p>Put Scripture word tiles back in order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Fill the Gap Word puzzles Complete a verse or try Today&#x27;s Verse."><a href="play/fill-the-gap.html"><img class="thumb" width="100" height="84" src="assets/art/kate-gap.webp" alt=""><div><small>Word puzzles</small><h3>Fill the Gap</h3><p>Complete a verse or try Today&#x27;s Verse.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Lamp Slide Board &amp; logic Slide the tiles to restore the picture."><a href="play/lamp-slide.html"><img class="thumb" width="100" height="84" src="assets/art/lamp_scene.webp" alt=""><div><small>Board &amp; logic</small><h3>Lamp Slide</h3><p>Slide the tiles to restore the picture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Mosaic Story &amp; order Reassemble an illustrated Bible scene."><a href="play/story-mosaic.html"><img class="thumb" width="100" height="84" src="assets/art/story_scene.webp" alt=""><div><small>Story &amp; order</small><h3>Story Mosaic</h3><p>Reassemble an illustrated Bible scene.</p></div><span class="launch" aria-hidden="true">›</span></a></li></ul><p id="no-games" hidden>No games match. Try a different word or category.</p><a class="overview-archive" href="previous-scores" aria-label="Game scores"><svg class="overview-tech" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v7a4 4 0 0 1-8 0zm0 2H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 4v4m-4 1h8"/></svg></a></details>
+ </main><script>
+ function updateLampOverview(){
+   document.querySelector('#lamp-kicker').textContent='FEATURED GAME';
+@@ -39,7 +37,7 @@
+ }
+ updateLampOverview(); window.addEventListener('pageshow',updateLampOverview);
+ 
+-const input=document.querySelector('#game-filter'),buttons=[...document.querySelectorAll('[data-filter]')],games=[...document.querySelectorAll('.game-card')];let kind='All games';
+-function filter(){const q=input.value.trim().toLowerCase();let n=0;games.forEach(x=>{x.hidden=!((kind==='All games'||x.dataset.kind===kind)&&x.dataset.search.toLowerCase().includes(q));if(!x.hidden)n++});document.querySelector('#shown').textContent=n+(n===1?' game':' games');document.querySelector('#no-games').hidden=!!n}
+-buttons.forEach(b=>b.onclick=()=>{kind=b.dataset.filter;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));filter()});input.addEventListener('input',filter);
++const input=document.querySelector('#game-filter'),games=[...document.querySelectorAll('.game-card')];
++function filter(){const q=input.value.trim().toLowerCase();let n=0;games.forEach(x=>{x.hidden=!x.dataset.search.toLowerCase().includes(q);if(!x.hidden)n++});document.querySelector('#shown').textContent=n+(n===1?' game':' games');document.querySelector('#no-games').hidden=!!n}
++input.addEventListener('input',filter);
+ </script></body></html>
+\ No newline at end of file
+--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
++++ b/src/gameCheckpoint/assets/gamehub/assets/hub.css
+@@ -16,9 +16,8 @@
+ .overview-hero h2{font:500 26px/1.05 Georgia,serif;margin:6px 0;color:inherit}
+ .overview-hero p{font-size:12px;margin:0 0 8px;color:inherit}
+ .overview-actions{display:flex;align-items:center;gap:8px}
+-.overview-play{display:grid;place-items:center;border-radius:50%;width:48px;height:48px;background:#e17d2f;color:#2a0f33;text-decoration:none}
++.overview-play{display:grid;place-items:center;width:48px;height:48px;color:#f5f0f7;text-decoration:none}
+ .overview-play svg{width:25px;fill:currentColor}
+-.overview-stroke{display:block;width:105px;height:3px;border-radius:4px;background:linear-gradient(90deg,#e17d2f 44%,#8b5a9a 44%)}
+ .overview-section{font-size:15px;font-weight:700;margin:9px 0 7px;color:var(--overview-ink)}
+ .overview-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .overview-tile{display:block;border-radius:16px;overflow:hidden;background:var(--overview-card);color:var(--overview-ink);text-decoration:none}
+@@ -42,3 +41,7 @@
+ html[data-games-embedded="true"] .hub-wrap .perazim-brand-footer{display:none!important}
+ .overview-tech{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+ .overview-archive{display:flex;align-items:center;min-height:48px;margin-top:12px;color:var(--overview-ink)}
++
++.overview-play:is(:hover,:focus-visible,:active),.overview-archive:is(:hover,:focus-visible,:active),.overview-all[open] summary>.overview-tech{color:#e17d2f}
++.overview-archive{display:grid;place-items:center;width:48px;height:48px;text-decoration:none}
++.catalog-count{color:var(--overview-muted);font-size:.8rem;margin:8px 0}
+--- a/scripts/games/webview-capability.test.cjs
++++ b/scripts/games/webview-capability.test.cjs
+@@ -5,7 +5,7 @@
+ const path = require('node:path');
+ const vm = require('node:vm');
+ const source = fs.readFileSync(path.resolve(__dirname, '../../src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java'), 'utf8');
+-const begin = source.indexOf('private static final String GAME_WEBVIEW_CAPABILITY_PROBE');
++const begin = source.indexOf('static final String GAME_WEBVIEW_CAPABILITY_PROBE');
+ const end = source.indexOf('    // Distinct offline origin', begin);
+ assert.ok(begin >= 0 && end > begin);
+ const script = source.slice(begin, end).match(/"(?:[^"\\]|\\.)*"/g).map(s => JSON.parse(s)).join('');
+@@ -31,3 +31,9 @@
+   assert.match(source,/setBlockNetworkLoads\(true\)/);
+   assert.doesNotMatch(script, /localStorage|sessionStorage|fetch|http/);
+ });
++
++test('embedded Games tab probes capability and fails closed before loading the account-local overview', () => {
++  const tab = fs.readFileSync(path.resolve(__dirname, '../../src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java'), 'utf8');
++  assert.match(tab,/next\.evaluateJavascript\(IllustratedGameCheckpointActivity\.GAME_WEBVIEW_CAPABILITY_PROBE, result ->[\s\S]*?!Objects\.equals\(account, activeUser\(\)\)[\s\S]*?!"true"\.equals\(result\)[\s\S]*?clearBrowser\(\);[\s\S]*?return;[\s\S]*?next\.loadUrl\(IllustratedGameCheckpointActivity\.webRoot\(active\)/);
++  assert.match(source,/setBlockNetworkLoads\(true\)/);
++});
+--- /dev/null
++++ b/scripts/games/docked-overview.test.cjs
+@@ -0,0 +1,42 @@
++const {test}=require('node:test');
++const assert=require('node:assert/strict');
++const fs=require('node:fs');
++const path=require('node:path');
++const vm=require('node:vm');
++const hub=path.resolve(__dirname,'../../src/gameCheckpoint/assets/gamehub');
++const markup=fs.readFileSync(path.join(hub,'index.html'),'utf8');
++const css=fs.readFileSync(path.join(hub,'assets/hub.css'),'utf8');
++const cards=Array.from(markup.matchAll(/<li class="game-card"[^>]*data-search="([^"]+)"[^>]*><a href="([^"]+)"/g));
++test('compact overview exposes fourteen real offline game routes and one search',()=>{
++  assert.equal(cards.length,14);
++  assert.equal(new Set(cards.map(x=>x[2])).size,cards.length);
++  for(const row of cards) {
++    assert.match(row[2],/^play\/[a-z-]+\.html$/);
++    assert.ok(fs.statSync(path.join(hub,row[2])).isFile());
++  }
++  assert.equal((markup.match(/type="search"/g)||[]).length,1);
++  assert.doesNotMatch(markup,/overview-stroke|hub-filters|Browse illustrated Scripture|Meet the illustrated cast/);
++  assert.match(markup,/href="previous-scores" aria-label="Game scores"/);
++});
++test('standalone play icon has no filled backplate and engaged controls use Bible Search orange',()=>{
++  const rule=css.match(/\.overview-play\{([^}]+)\}/);
++  assert.ok(rule);
++  assert.doesNotMatch(rule[1],/background|border-radius/);
++  assert.match(css,/\.overview-play:is\(:hover,:focus-visible,:active\)[^}]+color:#e17d2f/);
++});
++test('actual overview query filters local tiles and shows a useful no-match result',()=>{
++  const start=markup.indexOf("const input=document.querySelector('#game-filter')");
++  const end=markup.indexOf("</script>",start);
++  assert.ok(start>=0&&end>start);
++  const elements={'#shown':{},'#no-games':{},'#game-filter':{value:'',addEventListener(k,cb){assert.equal(k,'input');this.dispatch=cb}}};
++  const rows=cards.map(x=>({dataset:{search:x[1]},hidden:false}));
++  vm.runInNewContext(markup.slice(start,end),{document:{querySelector:key=>elements[key],querySelectorAll:key=>rows}});
++  const input=elements['#game-filter'];
++  input.value='memory'; input.dispatch();
++  assert.equal(rows.filter(x=>!x.hidden).length,1);
++  assert.equal(elements['#shown'].textContent,'1 game');
++  input.value='nothing-match-9876'; input.dispatch();
++  assert.equal(elements['#no-games'].hidden,false);
++  input.value=''; input.dispatch();
++  assert.ok(rows.every(x=>!x.hidden));
++});

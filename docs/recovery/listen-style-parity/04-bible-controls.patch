@@ -1,0 +1,210 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleTabOverviewView.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleTabOverviewView.java
+@@ -68,10 +68,7 @@
+     private final TextView locationLine;
+     private final LinearLayout chapterContent;
+     private final TextView stateMessage;
+-    private final View searchField;
+     private final TextView chapterLabel;
+-    private final TextView readSegment;
+-    private final TextView searchSegment;
+     private final List<BibleVerse> currentVerses = new ArrayList<>();
+     private String currentBookId = DEFAULT_BOOK;
+     private String currentBookName = "2 Samuel";
+@@ -102,22 +99,17 @@
+         locationLine = GlassKit.text(context, "Loading your last reading…", 13, false, GlassKit.muted());
+         page.addView(locationLine, margin(0, 5, 0, 0));
+ 
+-        searchField = makeSearchField(context);
+-        page.addView(searchField, margin(0, 18, 0, 0));
+-
+-        LinearLayout segments = new LinearLayout(context);
+-        segments.setOrientation(LinearLayout.HORIZONTAL);
+-        segments.setPadding(dp(4), dp(4), dp(4), dp(4));
+-        segments.setBackground(GlassKit.glass(context, 24));
+-        readSegment = GlassKit.chip(context, "Read", true);
+-        searchSegment = GlassKit.chip(context, "Search", false);
+-        readSegment.setOnClickListener(v -> openReader());
+-        searchSegment.setOnClickListener(v -> this.actions.openSearch(currentBookId, currentChapter, currentEdition));
+-        segments.addView(readSegment, new LinearLayout.LayoutParams(0, dp(42), 1f));
+-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
+-        searchLp.leftMargin = dp(4);
+-        segments.addView(searchSegment, searchLp);
+-        page.addView(segments, margin(0, 12, 0, 0));
++        LinearLayout tools = new LinearLayout(context);
++        tools.setGravity(Gravity.CENTER_VERTICAL);
++        tools.addView(action(context, R.drawable.gl_book, "Read", true, v -> openReader()),
++                new LinearLayout.LayoutParams(0, dp(48), 1f));
++        tools.addView(action(context, R.drawable.gl_search, "Search the Bible by verse, word or phrase", false,
++                v -> this.actions.openSearch(currentBookId, currentChapter, currentEdition)),
++                new LinearLayout.LayoutParams(0, dp(48), 1f));
++        tools.addView(action(context, R.drawable.gl_headphones, "Listen to this chapter", false,
++                v -> this.actions.openAudio(currentBookId, currentChapter, currentEdition)),
++                new LinearLayout.LayoutParams(0, dp(48), 1f));
++        page.addView(tools, margin(0, 12, 0, 0));
+ 
+         LinearLayout bookCard = GlassKit.card(context, 20, 16);
+         bookCard.setClipChildren(false);
+@@ -128,10 +120,6 @@
+         chapterLabel = GlassKit.label(context, "CHAPTER");
+         chapterHeader.addView(chapterLabel, new LinearLayout.LayoutParams(0, -2, 1f));
+         locationLine.setContentDescription("Current Bible book, chapter and translation");
+-        TextView openChapter = GlassKit.glassButton(context, "Open reader  ›", 12);
+-        openChapter.setPadding(dp(10), dp(8), dp(10), dp(8));
+-        openChapter.setOnClickListener(v -> openReader());
+-        chapterHeader.addView(openChapter, new LinearLayout.LayoutParams(-2, dp(36)));
+         bookCard.addView(chapterHeader);
+ 
+         stateMessage = GlassKit.text(context, "Loading Scripture…", 14, false, GlassKit.muted());
+@@ -142,21 +130,6 @@
+         chapterContent.setVisibility(GONE);
+         bookCard.addView(chapterContent, margin(0, 8, 0, 0));
+ 
+-        LinearLayout actionRow = new LinearLayout(context);
+-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
+-        actionRow.setPadding(0, dp(12), 0, 0);
+-        TextView continueReading = GlassKit.orangeButton(context, "Continue reading", 13);
+-        continueReading.setContentDescription("Continue reading this Bible chapter");
+-        continueReading.setOnClickListener(v -> openReader());
+-        actionRow.addView(continueReading, new LinearLayout.LayoutParams(0, dp(44), 1f));
+-        TextView listen = GlassKit.glassButton(context, "Listen", 12);
+-        listen.setContentDescription("Listen to this chapter");
+-        listen.setOnClickListener(v -> this.actions.openAudio(currentBookId, currentChapter, currentEdition));
+-        LinearLayout.LayoutParams listenLp = new LinearLayout.LayoutParams(0, dp(44), .75f);
+-        listenLp.leftMargin = dp(8);
+-        actionRow.addView(listen, listenLp);
+-        bookCard.addView(actionRow);
+         page.addView(bookCard, margin(0, 14, 0, 0));
+ 
+         TextView studyLibrary = GlassKit.glassButton(context, "Study Library   ·   Word study and related passages   ›", 12);
+@@ -215,33 +188,40 @@
+         });
+     }
+ 
+-    private View makeSearchField(Context context) {
+-        LinearLayout row = new LinearLayout(context);
+-        row.setOrientation(LinearLayout.HORIZONTAL);
+-        row.setGravity(Gravity.CENTER_VERTICAL);
+-        row.setPadding(dp(14), 0, dp(6), 0);
+-        row.setBackground(GlassKit.glass(context, 24));
+-        ImageView icon = new ImageView(context);
+-        icon.setImageResource(R.drawable.gl_search);
+-        icon.setColorFilter(GlassKit.muted());
+-        icon.setContentDescription(null);
+-        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+-        TextView hint = GlassKit.text(context, "Find a verse, word or story", 14, false, GlassKit.muted());
+-        hint.setSingleLine(true);
+-        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+-        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(0, -2, 1f);
+-        hintLp.leftMargin = dp(10);
+-        row.addView(hint, hintLp);
+-        TextView open = GlassKit.text(context, "Search", 12, true, Color.WHITE);
+-        open.setGravity(Gravity.CENTER);
+-        open.setPadding(dp(16), 0, dp(16), 0);
+-        open.setBackground(GlassKit.orange(context, 999));
+-        row.addView(open, new LinearLayout.LayoutParams(-2, dp(38)));
+-        row.setFocusable(true);
+-        row.setClickable(true);
+-        row.setContentDescription("Search the Bible by verse, word or phrase");
+-        row.setOnClickListener(v -> actions.openSearch(currentBookId, currentChapter, currentEdition));
+-        return GlassKit.keep(row);
++    private View action(Context c, int drawable, String label, boolean selected, OnClickListener click) {
++        LinearLayout item = new LinearLayout(c);
++        item.setGravity(Gravity.CENTER);
++        item.setOrientation(LinearLayout.HORIZONTAL);
++        item.setMinimumWidth(dp(48));
++        item.setMinimumHeight(dp(48));
++        item.setSelected(selected);
++        item.setFocusable(true);
++        item.setContentDescription(label);
++        item.setOnClickListener(click);
++
++        ImageView icon = new ImageView(c);
++        icon.setImageResource(drawable);
++        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
++        icon.setImageTintList(new android.content.res.ColorStateList(
++                new int[][]{
++                    new int[]{android.R.attr.state_pressed},
++                    new int[]{android.R.attr.state_focused},
++                    new int[]{android.R.attr.state_selected},
++                    new int[]{}
++                },
++                new int[]{GlassKit.ORANGE, GlassKit.ORANGE, GlassKit.ORANGE, GlassKit.text()}));
++        icon.setDuplicateParentStateEnabled(true);
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        item.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
++
++        if (selected && "Read".equals(label)) {
++            TextView caption = GlassKit.text(c, label, 12, true, GlassKit.text());
++            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            LinearLayout.LayoutParams captionLp = new LinearLayout.LayoutParams(-2, -2);
++            captionLp.leftMargin = dp(6);
++            item.addView(caption, captionLp);
++        }
++        return item;
+     }
+ 
+     private void renderVerses() {
+@@ -260,25 +240,17 @@
+             LinearLayout tools = new LinearLayout(getContext());
+             tools.setOrientation(LinearLayout.HORIZONTAL);
+             tools.setGravity(Gravity.CENTER_VERTICAL);
+-            TextView save = GlassKit.text(getContext(), first.isFavorite() ? "★ Saved" : "☆ Save verse",
+-                    12, true, GlassKit.accent());
+-            save.setPadding(dp(4), dp(10), dp(12), dp(8));
+-            save.setFocusable(true);
+-            save.setClickable(true);
+-            save.setOnClickListener(v -> {
+-                boolean next = !first.isFavorite();
+-                bibleViewModel.toggleBookmark(first.getId(), next, () -> {
+-                    first.setFavorite(next);
+-                    renderVerses();
+-                });
+-            });
+-            TextView share = GlassKit.text(getContext(), "Share verse", 12, true, GlassKit.accent());
+-            share.setPadding(dp(12), dp(10), dp(4), dp(8));
+-            share.setFocusable(true);
+-            share.setClickable(true);
+-            share.setOnClickListener(v -> shareVerse(first));
+-            tools.addView(save);
+-            tools.addView(share);
++            View save = action(getContext(), R.drawable.gl_bookmark,
++                    first.isFavorite() ? "Remove saved verse" : "Save verse", first.isFavorite(), v -> {
++                        boolean next = !first.isFavorite();
++                        bibleViewModel.toggleBookmark(first.getId(), next, () -> {
++                            first.setFavorite(next);
++                            renderVerses();
++                        });
++                    });
++            View share = action(getContext(), R.drawable.gl_share, "Share verse", false, v -> shareVerse(first));
++            tools.addView(save, new LinearLayout.LayoutParams(dp(48), dp(48)));
++            tools.addView(share, new LinearLayout.LayoutParams(dp(48), dp(48)));
+             chapterContent.addView(tools, margin(0, 3, 0, 0));
+         }
+     }
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -847,15 +847,17 @@
+         });
+         field.addView(etSearchQuery);
+ 
+-        TextView go = BibleReaderChrome.label(getContext(), "Search", 12, true, Color.WHITE);
+-        go.setGravity(Gravity.CENTER);
+-        go.setBackground(BibleReaderChrome.panel(getContext(), 0xffbd5917, 8, Color.TRANSPARENT));
+-        go.setPadding(dp(12), 0, dp(12), 0);
++        ImageView go = new ImageView(getContext());
++        go.setImageResource(org.perazimchurch.app.R.drawable.gl_search);
++        go.setScaleType(ImageView.ScaleType.CENTER);
++        go.setImageTintList(android.content.res.ColorStateList.valueOf(GlassKit.ORANGE));
++        go.setContentDescription("Search");
++        go.setFocusable(true);
+         go.setOnClickListener(v -> {
+             performSearch(etSearchQuery.getText().toString().trim());
+             hideKeyboard(etSearchQuery);
+         });
+-        LinearLayout.LayoutParams lpGo = new LinearLayout.LayoutParams(-2, dp(34));
++        LinearLayout.LayoutParams lpGo = new LinearLayout.LayoutParams(dp(48), dp(48));
+         lpGo.leftMargin = dp(6);
+         layout.addView(go, lpGo);
+ 

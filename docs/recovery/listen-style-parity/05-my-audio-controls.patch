@@ -1,0 +1,335 @@
+--- a/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
++++ b/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
+@@ -24,6 +24,7 @@
+ import android.view.Gravity;
+ import android.view.View;
+ import android.widget.Button;
++import android.widget.ImageButton;
+ import android.widget.LinearLayout;
+ import android.widget.SeekBar;
+ import android.widget.TextView;
+@@ -155,7 +156,8 @@
+     private TextView nowPlaying;
+     private TextView timeLabel;
+     private SeekBar seekBar;
+-    private Button playPause;
++    private View playPause;
++    private static final int LISTEN_ORANGE = 0xFFE17D2F;
+     private LinearLayout list;
+     private final Runnable progressUpdate = new Runnable() {
+         @Override public void run() {
+@@ -171,7 +173,7 @@
+         if (change < AudioManager.AUDIOFOCUS_GAIN) runOnUiThread(() -> {
+             if (player != null && prepared && player.isPlaying()) {
+                 player.pause();
+-                playPause.setText("Play");
++                setPlayingControl(false);
+                 handler.removeCallbacks(progressUpdate);
+                 renderItems();
+             }
+@@ -213,10 +215,8 @@
+         if (listenMode) {
+             LinearLayout header = new LinearLayout(this);
+             header.setGravity(Gravity.CENTER_VERTICAL);
+-            TextView back = GlassKit.glassButton(this, "‹", 24);
+-            back.setContentDescription("Back to Listen");
++            ImageButton back = audioIcon(R.drawable.gl_back, "Back to Listen", false, this::finish);
+             back.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+-            back.setOnClickListener(v -> finish());
+             header.addView(back);
+             title.setPadding(dp(12), 0, 0, 0);
+             header.addView(title);
+@@ -230,9 +230,9 @@
+         root.addView(intro);
+ 
+         if (listenMode) {
+-            addSourceCard(root, "♫", "On this device", "Choose music and audio files", () -> pickListenAudio(false));
+-            if (!localOnlySession) addSourceCard(root, "☁", "Perazim Cloud", "Church audio on Google Drive", () -> pickListenAudio(true));
+-            addSourceCard(root, "↓", "Saved offline", "Show recordings stored on this phone", () -> {
++            addSourceCard(root, R.drawable.gl_music, "On this device", "Choose music and audio files", () -> pickListenAudio(false));
++            if (!localOnlySession) addSourceCard(root, R.drawable.my_audio_cloud, "Perazim Cloud", "Church audio on Google Drive", () -> pickListenAudio(true));
++            addSourceCard(root, R.drawable.my_audio_download, "Saved offline", "Show recordings stored on this phone", () -> {
+                 offlineOnly = !offlineOnly;
+                 renderItems();
+                 if (list != null) list.requestRectangleOnScreen(new android.graphics.Rect(0, 0, list.getWidth(), dp(60)), true);
+@@ -268,7 +268,7 @@
+         seekBar = new SeekBar(this);
+         seekBar.setEnabled(false);
+         if (listenMode) {
+-            android.content.res.ColorStateList orange = android.content.res.ColorStateList.valueOf(0xFFE17D2F);
++            android.content.res.ColorStateList orange = android.content.res.ColorStateList.valueOf(LISTEN_ORANGE);
+             seekBar.setProgressTintList(orange);
+             seekBar.setThumbTintList(orange);
+         }
+@@ -286,20 +286,21 @@
+ 
+         LinearLayout controls = new LinearLayout(this);
+         controls.setGravity(Gravity.CENTER_VERTICAL);
+-        playPause = new Button(this);
+-        playPause.setText("Play");
+-        playPause.setOnClickListener(v -> togglePlayback());
+-        controls.addView(playPause);
+-        Button stop = new Button(this);
+-        stop.setText("Stop");
+-        stop.setOnClickListener(v -> stopPlayback());
+-        controls.addView(stop);
+         if (listenMode) {
+-            styleListenButton(playPause, true);
+-            styleListenButton(stop, false);
+-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+-            lp.leftMargin = dp(8);
+-            stop.setLayoutParams(lp);
++            playPause = audioIcon(R.drawable.gl_play, "Play", true, this::togglePlayback);
++            controls.addView(playPause, new LinearLayout.LayoutParams(dp(48), dp(48)));
++            controls.addView(audioIcon(R.drawable.my_audio_stop, "Stop", false, this::stopPlayback),
++                    new LinearLayout.LayoutParams(dp(48), dp(48)));
++        } else {
++            Button legacyPlay = new Button(this);
++            legacyPlay.setText("Play");
++            legacyPlay.setOnClickListener(v -> togglePlayback());
++            playPause = legacyPlay;
++            controls.addView(legacyPlay);
++            Button stop = new Button(this);
++            stop.setText("Stop");
++            stop.setOnClickListener(v -> stopPlayback());
++            controls.addView(stop);
+         }
+         playerPanel.addView(controls);
+         if (listenMode) {
+@@ -307,12 +308,12 @@
+             extras.setGravity(Gravity.CENTER);
+             addControl(extras, "−15s", () -> skip(-15000));
+             addControl(extras, "+30s", () -> skip(30000));
+-            addControl(extras, "Speed", () -> AppDialogs.builder(this).setTitle("Playback speed")
++            addIconControl(extras, R.drawable.my_audio_speed, "Playback speed", () -> AppDialogs.builder(this).setTitle("Playback speed")
+                 .setItems(new String[]{"0.75×", "1×", "1.25×", "1.5×", "2×"}, (dialog, which) -> {
+                     speed = new float[]{.75f, 1f, 1.25f, 1.5f, 2f}[which];
+                     applySpeed();
+                 }).show());
+-            addControl(extras, "Sleep", () -> AppDialogs.builder(this).setTitle("Sleep timer")
++            addIconControl(extras, R.drawable.gl_moon, "Sleep timer", () -> AppDialogs.builder(this).setTitle("Sleep timer")
+                 .setItems(new String[]{"Off", "15 minutes", "30 minutes", "60 minutes"}, (dialog, which) -> {
+                     sleep.removeCallbacks(sleepStop);
+                     if (which > 0) sleep.postDelayed(sleepStop, new long[]{0, 15, 30, 60}[which] * 60000L);
+@@ -348,12 +349,16 @@
+         renderItems();
+     }
+ 
+-    private void addSourceCard(LinearLayout parent, String icon, String title, String subtitle, Runnable action) {
++    private void addSourceCard(LinearLayout parent, int icon, String title, String subtitle, Runnable action) {
+         LinearLayout card = GlassKit.card(this, 19, 11);
+         card.setOrientation(LinearLayout.HORIZONTAL);
+         card.setGravity(Gravity.CENTER_VERTICAL);
+         card.setMinimumHeight(dp(62));
+-        TextView mark = GlassKit.glassButton(this, icon, 19);
++        android.widget.ImageView mark = new android.widget.ImageView(this);
++        mark.setImageResource(icon);
++        mark.setColorFilter(GlassKit.text());
++        mark.setScaleType(android.widget.ImageView.ScaleType.CENTER);
++        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+         card.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
+         LinearLayout labels = new LinearLayout(this);
+         labels.setOrientation(LinearLayout.VERTICAL);
+@@ -368,21 +373,47 @@
+         parent.addView(card, lp);
+     }
+ 
+-    private void styleListenButton(Button button, boolean primary) {
+-        button.setAllCaps(false);
+-        button.setMinHeight(dp(48));
+-        button.setTextColor(primary ? 0xFF231122 : GlassKit.text());
+-        button.setBackground(primary ? GlassKit.orange(this, 22) : GlassKit.glassControl(this, 22));
+-        button.setPadding(dp(15), dp(4), dp(15), dp(4));
++    private ImageButton audioIcon(int icon, String label, boolean active, Runnable run) {
++        ImageButton view = new ImageButton(this);
++        android.graphics.drawable.ColorDrawable clear =
++                new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT);
++        android.graphics.drawable.ColorDrawable mask =
++                new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);
++        view.setBackground(new android.graphics.drawable.RippleDrawable(
++                android.content.res.ColorStateList.valueOf(0x33681A7D), clear, mask));
++        view.setImageResource(icon);
++        view.setColorFilter(active ? LISTEN_ORANGE : GlassKit.text());
++        view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
++        view.setContentDescription(label);
++        if (Build.VERSION.SDK_INT >= 26) view.setTooltipText(label);
++        view.setFocusable(true);
++        view.setOnClickListener(v -> run.run());
++        return view;
++    }
++
++    private void setPlayingControl(boolean playing) {
++        String label = playing ? "Pause" : "Play";
++        if (playPause instanceof ImageButton) {
++            ImageButton icon = (ImageButton) playPause;
++            icon.setImageResource(playing ? R.drawable.gl_pause : R.drawable.gl_play);
++            icon.setContentDescription(label);
++            if (Build.VERSION.SDK_INT >= 26) icon.setTooltipText(label);
++        } else if (playPause instanceof Button) {
++            ((Button) playPause).setText(label);
++        }
++    }
++
++    private void addIconControl(LinearLayout row, int icon, String label, Runnable run) {
++        row.addView(audioIcon(icon, label, false, run), new LinearLayout.LayoutParams(0, dp(48), 1f));
+     }
+ 
+     private void addControl(LinearLayout row, String label, Runnable run) {
+-        TextView button = org.perazimchurch.app.ui.theme.GlassKit.glassButton(this, label, 12);
+-        button.setMinHeight(dp(44));
+-        button.setOnClickListener(v -> run.run());
+-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+-        lp.setMargins(dp(2), dp(4), dp(2), dp(4));
+-        row.addView(button, lp);
++        TextView control = GlassKit.text(this, label, 12, true, GlassKit.text());
++        control.setGravity(Gravity.CENTER);
++        control.setContentDescription(label.startsWith("−") ? "Back 15 seconds" : "Forward 30 seconds");
++        control.setFocusable(true);
++        control.setOnClickListener(v -> run.run());
++        row.addView(control, new LinearLayout.LayoutParams(0, dp(48), 1f));
+     }
+ 
+     private void skip(int milliseconds) {
+@@ -718,20 +749,22 @@
+             label.setTextSize(15);
+             row.addView(label);
+             LinearLayout buttons = new LinearLayout(this);
+-            Button play = new Button(this);
+-            play.setText(playingUri != null && playingUri.toString().equals(item.uri) && player != null && prepared && player.isPlaying() ? "Playing" : "Play");
+-            play.setOnClickListener(v -> startFromLibrary(item));
+-            buttons.addView(play);
+-            Button remove = new Button(this);
+-            remove.setText("Remove");
+-            remove.setOnClickListener(v -> remove(item));
+-            buttons.addView(remove);
++            boolean active = playingUri != null && playingUri.toString().equals(item.uri)
++                    && player != null && prepared && player.isPlaying();
+             if (listenMode) {
+-                styleListenButton(play, true);
+-                styleListenButton(remove, false);
+-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+-                lp.leftMargin = dp(8);
+-                remove.setLayoutParams(lp);
++                buttons.addView(audioIcon(R.drawable.gl_play, active ? "Playing" : "Play " + item.name,
++                        active, () -> startFromLibrary(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
++                buttons.addView(audioIcon(R.drawable.my_audio_remove, "Remove " + item.name,
++                        false, () -> remove(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
++            } else {
++                Button play = new Button(this);
++                play.setText(active ? "Playing" : "Play");
++                play.setOnClickListener(v -> startFromLibrary(item));
++                buttons.addView(play);
++                Button remove = new Button(this);
++                remove.setText("Remove");
++                remove.setOnClickListener(v -> remove(item));
++                buttons.addView(remove);
+             }
+             row.addView(buttons);
+             list.addView(row);
+@@ -793,7 +826,7 @@
+         seekBar.setEnabled(false);
+         seekBar.setProgress(0);
+         playPause.setEnabled(false);
+-        playPause.setText("Play");
++        setPlayingControl(false);
+         try {
+             player = new MediaPlayer();
+             playingUri = Uri.parse(item.uri);
+@@ -807,7 +840,7 @@
+                 boolean started = foreground && startWithFocus();
+                 playingUri = Uri.parse(item.uri);
+                 nowPlaying.setText(item.book + " · " + item.name);
+-                playPause.setText(started ? "Pause" : "Play");
++                setPlayingControl(started);
+                 seekBar.setMax(mp.getDuration());
+                 seekBar.setEnabled(true);
+                 timeLabel.setText("0:00 / " + formatTime(mp.getDuration()));
+@@ -826,7 +859,7 @@
+                 abandonFocus();
+                 seekBar.setProgress(mp.getDuration());
+                 timeLabel.setText(formatTime(mp.getDuration()) + " / " + formatTime(mp.getDuration()));
+-                playPause.setText("Play");
++                setPlayingControl(false);
+                 handler.removeCallbacks(progressUpdate);
+                 renderItems();
+             });
+@@ -834,7 +867,7 @@
+                 if (mp != player) return true;
+                 Toast.makeText(this, "Could not play this audio file.", Toast.LENGTH_LONG).show();
+                 nowPlaying.setText("Could not play: " + item.name);
+-                playPause.setText("Play");
++                setPlayingControl(false);
+                 releasePlayer();
+                 seekBar.setEnabled(false);
+                 renderItems();
+@@ -845,7 +878,7 @@
+             Toast.makeText(this, "This audio file is unavailable.", Toast.LENGTH_LONG).show();
+             releasePlayer();
+             nowPlaying.setText("Unavailable: " + item.name);
+-            playPause.setText("Play");
++            setPlayingControl(false);
+             seekBar.setEnabled(false);
+             renderItems();
+         }
+@@ -859,11 +892,11 @@
+         if (player.isPlaying()) {
+             player.pause();
+             abandonFocus();
+-            playPause.setText("Play");
++            setPlayingControl(false);
+             handler.removeCallbacks(progressUpdate);
+         } else {
+             if (startWithFocus()) {
+-                playPause.setText("Pause");
++                setPlayingControl(true);
+                 handler.post(progressUpdate);
+             }
+         }
+@@ -877,7 +910,7 @@
+             releasePlayer();
+         }
+         nowPlaying.setText("Nothing playing");
+-        playPause.setText("Play");
++        setPlayingControl(false);
+         seekBar.setEnabled(false);
+         seekBar.setProgress(0);
+         timeLabel.setText("0:00 / 0:00");
+@@ -930,7 +963,7 @@
+         sleep.removeCallbacks(sleepStop);
+         releasePlayer();
+         if (nowPlaying != null) nowPlaying.setText(listenMode ? "Nothing playing" : "Playback stopped");
+-        if (playPause != null) playPause.setText("Play");
++        if (playPause != null) setPlayingControl(false);
+         if (seekBar != null) seekBar.setProgress(0);
+         if (timeLabel != null) timeLabel.setText("0:00 / 0:00");
+         if (seekBar != null) seekBar.setEnabled(false);
+--- /dev/null
++++ b/src/main/res/drawable/my_audio_cloud.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6,17a4,4 0,0 1,-0.4 -8a6,6 0,0 1,11.5 1a3.5,3.5 0,0 1,0.4 7z" />
++</vector>
+--- /dev/null
++++ b/src/main/res/drawable/my_audio_download.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,3v12m-4,-4l4,4l4,-4M5,17v3h14v-3" />
++</vector>
+--- /dev/null
++++ b/src/main/res/drawable/my_audio_remove.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5,7h14M9,7v-3h6v3M7,7l1,13h8l1,-13M10,10v7m4,-7v7" />
++</vector>
+--- /dev/null
++++ b/src/main/res/drawable/my_audio_speed.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4,18a8,8 0,1 1,16,0M12,16l4,-5" />
++</vector>
+--- /dev/null
++++ b/src/main/res/drawable/my_audio_stop.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFF" android:pathData="M6,6h12v12h-12z" />
++</vector>

@@ -1,0 +1,11 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -2614,7 +2614,7 @@
+         action.setSelected(selected);
+         action.setContentDescription(label);
+         action.setFocusable(true);
+-        ImageView symbol = listenGlyph(icon, selected ? GlassKit.accent() : GlassKit.text());
++        ImageView symbol = listenGlyph(icon, selected ? GlassKit.ORANGE : GlassKit.text());
+         symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+         action.addView(symbol, new LinearLayout.LayoutParams(dp(28), dp(28)));
+         if (selected) {

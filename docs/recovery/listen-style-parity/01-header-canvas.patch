@@ -1,0 +1,69 @@
+--- a/src/main/java/org/perazimchurch/app/ui/theme/PerazimTheme.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/PerazimTheme.java
+@@ -208,14 +208,11 @@
+         );
+     }
+ 
+-    /** Page background: the base gradient plus two soft glow orbs (purple top-left, orange lower-right). */
++    /** Branded page gradient with purple depth; orange is reserved for content and actions. */
+     public static android.graphics.drawable.Drawable createBackgroundGradient() {
+         return new GlowBackground(new android.graphics.drawable.Drawable[]{
+                 createBaseBackground(),
+-                // Mockup glows: purple top-left rgba(139,50,170,0.75), orange lower-right rgba(225,125,47,0.45),
+-                // on a dark #2A0F33 -> #160520 base so the bottom of the page stays deep, as drawn.
+                 createGlowOrb(0.20f, 0.13f, 0.62f, sLight ? "#66C58BDB" : "#BF8B32AA"),
+-                createGlowOrb(0.87f, 0.62f, 0.58f, sLight ? "#4DF3B37A" : "#73E17D2F"),
+                 createGlowOrb(0.15f, 0.88f, 0.85f, sLight ? "#40B070C8" : "#00000000")
+         });
+     }
+--- a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+@@ -257,6 +257,21 @@
+         return keep(f);
+     }
+ 
++    /** Plain header glyph with a 48dp target. */
++    public static FrameLayout headerIcon(Context c, int iconRes, CharSequence description) {
++        FrameLayout f = new FrameLayout(c);
++        ImageView iv = new ImageView(c);
++        iv.setImageResource(iconRes);
++        iv.setImageTintList(ColorStateList.valueOf(text()));
++        iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        f.addView(iv, new FrameLayout.LayoutParams(px(c, 20), px(c, 20), Gravity.CENTER));
++        f.setContentDescription(description);
++        f.setFocusable(true);
++        f.setClickable(true);
++        f.setLayoutParams(new LinearLayout.LayoutParams(px(c, 48), px(c, 48)));
++        return keep(f);
++    }
++
+     /** A line icon tinted white, sitting in a coloured square or circle. */
+     public static FrameLayout iconBadge(Context c, int iconRes, Drawable bg, int sizeDp, int iconDp) {
+         FrameLayout f = new FrameLayout(c);
+@@ -290,13 +305,13 @@
+         row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+ 
+         if (onTheme != null) {
+-            FrameLayout theme = circleIcon(c, light() ? R.drawable.gl_moon : R.drawable.gl_sun, 40, 18,
++            FrameLayout theme = headerIcon(c, light() ? R.drawable.gl_moon : R.drawable.gl_sun,
+                     light() ? "Switch to dark mode" : "Switch to light mode");
+             theme.setOnClickListener(onTheme);
+             ((LinearLayout.LayoutParams) theme.getLayoutParams()).rightMargin = px(c, 8);
+             row.addView(theme);
+         }
+-        FrameLayout profile = circleIcon(c, R.drawable.gl_person, 40, 18, "My profile");
++        FrameLayout profile = headerIcon(c, R.drawable.gl_person, "My profile");
+         if (onProfile != null) {
+             profile.setOnClickListener(onProfile);
+         }
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -678,7 +678,7 @@
+         LinearLayout bar = GlassKit.header(this,
+                 v -> org.perazimchurch.app.ui.components.ThemeSwitcher.choose(this, v),
+                 v -> switchTab(NavigationContract.TAB_ID_PROFILE));
+-        notificationsBell = GlassKit.circleIcon(this, R.drawable.gl_bell, 40, 18, "Notifications");
++        notificationsBell = GlassKit.headerIcon(this, R.drawable.gl_bell, "Notifications");
+         ((LinearLayout.LayoutParams) notificationsBell.getLayoutParams()).rightMargin = dp(8);
+         notificationsCount = GlassKit.text(this, "", 10, true, android.graphics.Color.WHITE);
+         notificationsCount.setGravity(Gravity.CENTER);
