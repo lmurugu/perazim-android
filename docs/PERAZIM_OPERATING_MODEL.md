@@ -58,3 +58,9 @@ A scoped comparison of Java, Gradle inputs, manifests and XML against GitHub mai
 ## Release gate
 
 Move work through **source → build → install → device validation → owner-authorized distribution**. Keep the existing build number while fixing the current candidate. Record, for each edition: source SHA, approved change IDs, APK hash, signing certificate fingerprint, package ID and version; device and Android version; dark and light screenshots; pass/fail for affected features; and rollback target. Test Main on the intended phone and in an isolated second test install for messaging. Test Guest on the tablet and at phone width, including offline operation. Preserve working data; do not claim release, deploy, increment the version, or replace the download based on a compile, a screenshot alone, or a different APK. Record the owner’s release approval and date beside the exact candidate; a PR being open or green does not supply that approval.
+
+### Automatic handoff
+
+- The `Perazim change record` PR check enforces a [change record](changes/README.md) for affected editions. Required-branch enforcement is separate: enable it only after the check exists on main, verify the effective rules, and preserve existing requirements.
+- A GitHub merge refreshes Fedora's dedicated bare source cache and verifies the fetched SHA against GitHub. The daily register check is the fallback if Fedora is offline. This is fetch-only and cannot overwrite any Claude or Codex workspace. Start a new task from the verified canonical main SHA, or explicitly pin a reviewed recovery revision until build 89 is reconciled.
+- After the edition build safeguards are available, require a paired receipt from one source revision and the same declared candidate version: two identified APKs, independent signers, Guest offline manifest, and device results. Build/test evidence and distribution remain separate.
