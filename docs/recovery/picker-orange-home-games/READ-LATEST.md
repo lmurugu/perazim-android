@@ -1,0 +1,2 @@
+# Latest integrated patch order
+Apply all numbered patches 01–13 in sequence after the prior build-89 PR #127 source. Patch 09 supersedes 08's four-panel Home structure while preserving the path progress model; latest is three choices and only one changing middle slot. Scoped backend-free Apollo: Home, Games catalogue/music settings, Community front door, Appearance/Notifications style. No production service or Guest behavior is enabled here. Games bot/multiplayer prototype is separate in draft PR #129, not in the Android package.

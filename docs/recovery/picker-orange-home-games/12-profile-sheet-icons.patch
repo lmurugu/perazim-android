@@ -1,0 +1,23 @@
+--- a/src/main/java/org/perazimchurch/app/ui/components/ProfileSettingsSheet.java
++++ b/src/main/java/org/perazimchurch/app/ui/components/ProfileSettingsSheet.java
+@@ -34,8 +34,8 @@
+         ImageButton close = new ImageButton(host);
+         close.setContentDescription("Close " + title);
+         close.setImageResource(R.drawable.ic_bar_close);
+-        close.setColorFilter(GlassKit.text());
+-        close.setBackground(GlassKit.navigationPill(host, false));
++        close.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
++        close.setBackground(null);
+         close.setPadding(dp(13), dp(13), dp(13), dp(13));
+         close.setFocusable(true);
+         heading.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+@@ -80,7 +80,8 @@
+ 
+         ImageView mark = new ImageView(host);
+         mark.setImageResource(icon);
+-        mark.setColorFilter(GlassKit.muted());
++        mark.setImageTintList(GlassKit.pickerActionTint(selected, GlassKit.muted()));
++        mark.setDuplicateParentStateEnabled(true);
+         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+         LinearLayout.LayoutParams markSize = new LinearLayout.LayoutParams(dp(18), dp(18));
+         markSize.setMarginEnd(dp(9));
