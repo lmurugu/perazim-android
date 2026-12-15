@@ -1,0 +1,2 @@
+PASS: independent PostgreSQL clients deduplicate a concurrent receipt.
+PASS: same snapshot after confirmed cluster and adapter restart, outsider and revoked membership denial, and single round advance.

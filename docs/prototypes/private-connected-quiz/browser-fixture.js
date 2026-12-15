@@ -1,0 +1,1 @@
+globalThis.quizFixture = {"catalog":"pilot-v1","seed":"pilot","questions":[{"id":"q1","prompt":"Who built the ark?","options":["Noah","Samuel"],"answer":0,"botChoice":0},{"id":"q2","prompt":"Where was Jesus born?","options":["Nazareth","Bethlehem"],"answer":1,"botChoice":1},{"id":"q3","prompt":"Who faced Goliath?","options":["David","Solomon"],"answer":0,"botChoice":1}]};
