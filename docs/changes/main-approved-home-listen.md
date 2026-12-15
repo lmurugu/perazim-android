@@ -11,3 +11,7 @@ The three patch files in docs/recovery/main-home-listen apply in order: home-her
 - Candidate included the separately staged Home and Listen changes in PR #126 so the device needed only one successful update. No tablet actions during this follow-up. Per-screen nested dialog/playback, system sensor movement and full theme parity remain separate checks.
 
 Phone captures show the Home hero uses an unboxed play action and the oversized blank Listen rows now show text and the expected shortcut cards. The header button surrounds and orange ambient glow are still present in the installed package; the proposed follow-up patch removes them and is not part of this package. Games, Community, Giving, Profile, onboard flow, other dialog families and all actual playback are not signed off by this check.
+
+### Verified scope on installed Infinix Main
+- Reviewed Home and Listen portraits in both dark and light and Listen in landscape. Home has an unboxed play action; Listen’s idle controls are glyphs and its shortcut names now render. Original theme and rotation preferences were restored.
+- The archive layout was changed in source, but archive-open/resize, audio, other dialogs, other visual tabs and Guest were not verified in this follow-up. The header still has icon surrounds and the canvas still shows an orange ambient glow. Follow-up patch is staged on Fedora, not part of the phone build.
