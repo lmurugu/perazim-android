@@ -1,0 +1,239 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -130,7 +130,16 @@
+     private final HomeUiListener listener;
+ 
+     // View References
++    private static final int JOURNEY_TODAY = 0;
++    private static final int JOURNEY_PRACTICE = 1;
++    private static final int JOURNEY_STUDY = 2;
++    private LinearLayout homeRoot;
+     private ScrollView rootScrollView;
++    private final LinearLayout[] journeyPanels = new LinearLayout[3];
++    private final LinearLayout[] journeyTabs = new LinearLayout[3];
++    private final TextView[] journeyTabLabels = new TextView[3];
++    private final int[] journeyScroll = new int[3];
++    private int journeySection = JOURNEY_TODAY;
+     private LinearLayout contentContainer;
+     private View discoveryCard;
+     private TextView journeyStreak;
+@@ -276,15 +285,15 @@
+     }
+ 
+     public View buildView() {
+-        if (rootScrollView == null) {
++        if (homeRoot == null) {
+             initUi();
+         }
+         refreshFeed();
+-        return rootScrollView;
+-    }
+-
+-    public ScrollView bind() {
+-        return (ScrollView) buildView();
++        return homeRoot;
++    }
++
++    public ViewGroup bind() {
++        return (ViewGroup) buildView();
+     }
+ 
+     public void bind(@NonNull ViewGroup container) {
+@@ -294,7 +303,7 @@
+     }
+ 
+     public View getRootView() {
+-        return rootScrollView;
++        return homeRoot;
+     }
+ 
+     // =========================================================================
+@@ -302,32 +311,100 @@
+     // =========================================================================
+ 
+     private void initUi() {
++        homeRoot = new LinearLayout(context);
++        homeRoot.setOrientation(LinearLayout.VERTICAL);
++        homeRoot.setBackground(PerazimTheme.createBackgroundGradient());
++        LinearLayout header = journeyColumn();
++        header.setPadding(dp(16), dp(6), dp(16), 0);
++        header.addView(GlassKit.text(context, "Daily Journey", 29, true, GlassKit.text()));
++        journeyHeadingDetail = GlassKit.text(context, "", 13, false, GlassKit.muted());
++        header.addView(journeyHeadingDetail, GlassKit.matchWrap(context, 3));
++        header.addView(buildJourneyTabStrip(), GlassKit.matchWrap(context, 4));
++        homeRoot.addView(header, new LinearLayout.LayoutParams(-1, -2));
++
+         rootScrollView = new ScrollView(context);
+         rootScrollView.setFillViewport(true);
+-        rootScrollView.setBackground(PerazimTheme.createBackgroundGradient());
+-
+-        contentContainer = new LinearLayout(context);
+-        contentContainer.setOrientation(LinearLayout.VERTICAL);
+-        contentContainer.setPadding(dp(16), dp(6), dp(16), dp(20));
+-
+-        contentContainer.addView(GlassKit.text(context, "Daily Journey", 29, true, GlassKit.text()));
+-        journeyHeadingDetail = GlassKit.text(context, "", 13, false, GlassKit.muted());
+-        contentContainer.addView(journeyHeadingDetail, GlassKit.matchWrap(context, 3));
+-        contentContainer.addView(createTodayCard(), GlassKit.matchWrap(context, 8));
+-        contentContainer.addView(createDailyJourneyCard(), GlassKit.matchWrap(context, 12));
++        contentContainer = journeyColumn();
++        contentContainer.setPadding(dp(16), dp(2), dp(16), dp(20));
++        for (int i = 0; i < journeyPanels.length; i++) {
++            journeyPanels[i] = journeyColumn();
++            contentContainer.addView(journeyPanels[i], new LinearLayout.LayoutParams(-1, -2));
++        }
++
++        LinearLayout today = journeyPanels[JOURNEY_TODAY];
++        today.addView(createTodayCard(), GlassKit.matchWrap(context, 8));
++        today.addView(createDailyJourneyCard(), GlassKit.matchWrap(context, 12));
+         if (!USE_PUBLIC_BIBLE) {
+             discoveryCard = createDiscoveryCard();
+-            contentContainer.addView(discoveryCard, GlassKit.matchWrap(context, 12));
++            today.addView(discoveryCard, GlassKit.matchWrap(context, 12));
+             refreshDiscoveryVisibility();
+         }
+-        contentContainer.addView(createPlayAndLearnRow(), GlassKit.matchWrap(context, 14));
+-
+-        // 5. Announcements, below the fold
+-        announcementsContainer = new LinearLayout(context);
+-        announcementsContainer.setOrientation(LinearLayout.VERTICAL);
+-        contentContainer.addView(announcementsContainer, GlassKit.matchWrap(context, 14));
+-
++        today.addView(createPlayAndLearnRow(), GlassKit.matchWrap(context, 14));
++        announcementsContainer = journeyColumn();
++        today.addView(announcementsContainer, GlassKit.matchWrap(context, 14));
++
++        buildJourneyActionPanels();
+         rootScrollView.addView(contentContainer);
++        homeRoot.addView(rootScrollView, new LinearLayout.LayoutParams(-1, 0, 1f));
++        renderJourneySection();
++        refreshJourneyProgress();
++    }
++
++    private LinearLayout journeyColumn() {
++        LinearLayout view = new LinearLayout(context);
++        view.setOrientation(LinearLayout.VERTICAL);
++        return view;
++    }
++
++    private View buildJourneyTabStrip() {
++        LinearLayout strip = new LinearLayout(context);
++        int[] icons = {R.drawable.gl_calendar, R.drawable.gl_prayer, R.drawable.gl_book};
++        String[] names = {"Today", "Daily Practice", "Study Tools"};
++        String[] shortNames = {"Today", "Practice", "Study"};
++        for (int i = 0; i < names.length; i++) {
++            final int index = i;
++            LinearLayout action = new LinearLayout(context);
++            action.setGravity(Gravity.CENTER);
++            action.setMinimumHeight(dp(48));
++            action.setContentDescription(names[i]);
++            action.setFocusable(true);
++            ImageView icon = new ImageView(context);
++            icon.setImageResource(icons[i]);
++            icon.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
++            icon.setDuplicateParentStateEnabled(true);
++            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            action.addView(icon, new LinearLayout.LayoutParams(dp(25), dp(25)));
++            TextView label = GlassKit.text(context, shortNames[i], 12, true, GlassKit.text());
++            label.setSingleLine(true);
++            label.setPadding(dp(4), 0, 0, 0);
++            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            action.addView(label);
++            action.setOnClickListener(v -> showJourneySection(index));
++            journeyTabs[i] = action;
++            journeyTabLabels[i] = label;
++            strip.addView(action, new LinearLayout.LayoutParams(0, -2, 1f));
++        }
++        return strip;
++    }
++
++    private void showJourneySection(int section) {
++        if (section < 0 || section >= journeyPanels.length || section == journeySection) return;
++        journeyScroll[journeySection] = rootScrollView.getScrollY();
++        journeySection = section;
++        renderJourneySection();
++        rootScrollView.post(() -> {
++            if (journeySection == section) rootScrollView.scrollTo(0, journeyScroll[section]);
++        });
++    }
++
++    private void renderJourneySection() {
++        for (int i = 0; i < journeyPanels.length; i++) {
++            boolean selected = i == journeySection;
++            journeyPanels[i].setVisibility(selected ? View.VISIBLE : View.GONE);
++            journeyTabs[i].setSelected(selected);
++            journeyTabLabels[i].setVisibility(selected ? View.VISIBLE : View.GONE);
++        }
++        updateBeginRoutineButtonText();
+     }
+ 
+     /** The original header: the dawn-cross photo, the church logo and name along the bottom, 14dp corners. */
+@@ -520,7 +597,12 @@
+         progress.setOnClickListener(v -> showJourneyProgress());
+         card.addView(progress);
+ 
+-        addJourneyGroupHeading(card, "Daily practice");
++        return card;
++    }
++
++    private void buildJourneyActionPanels() {
++        LinearLayout card = journeyPanels[JOURNEY_PRACTICE];
++        addJourneyGroupHeading(card, "Daily Practice");
+         addJourneyRow(card, R.drawable.gl_bookmark,
+                 "Daily reflections", "Private journal", this::openTodayReflection);
+         journeyPrayer = addJourneyRow(card, R.drawable.gl_prayer,
+@@ -534,16 +616,14 @@
+                             .putExtra(org.perazimchurch.app.LocalBibleAudioActivity.EXTRA_LISTEN_MODE, true)));
+         }
+ 
+-        addJourneyGroupHeading(card, "Study tools");
++        card = journeyPanels[JOURNEY_STUDY];
++        addJourneyGroupHeading(card, "Study Tools");
+         journeyPlans = addJourneyRow(card, R.drawable.gl_book,
+                 "Reading plans", "", this::showReadingPlans);
+         addJourneyRow(card, R.drawable.ic_hl_check,
+                 "Study check-in", "Optional questions", () -> GuidedStudySetup.checkIn(context));
+         recentReviewDetail = addJourneyRow(card, R.drawable.gl_search,
+                 "Review a recent passage", "", this::openRecentReview);
+-        updateBeginRoutineButtonText();
+-        refreshJourneyProgress();
+-        return card;
+     }
+ 
+     private void addJourneyGroupHeading(LinearLayout parent, String title) {
+@@ -969,8 +1049,12 @@
+         int step = Math.max(routineStep, 1);
+         String status = step == 1 ? "Read or listen" : step == 2 ? "A moment to reflect"
+                 : step == 3 ? "Make time to pray" : "Complete for today";
+-        if (journeyHeadingDetail != null) journeyHeadingDetail.setText("Today · "
+-                + (step == 2 ? "Continue reflection" : status));
++        if (journeyHeadingDetail != null) {
++            String detail = journeySection == JOURNEY_PRACTICE ? "Reflect, pray, or listen"
++                    : journeySection == JOURNEY_STUDY ? "Plans, check-ins, and review"
++                    : "Today · " + (step == 2 ? "Continue reflection" : status);
++            journeyHeadingDetail.setText(detail);
++        }
+         if (tvContinueStep != null) tvContinueStep.setText(status);
+         if (tvCornerstoneHeader != null && selectedReading != null)
+             tvCornerstoneHeader.setText(selectedReading.reference);
+@@ -2122,7 +2206,8 @@
+ 
+     private void scrollToRoutine() {
+         if (rootScrollView != null) {
+-            rootScrollView.post(() -> rootScrollView.smoothScrollTo(0, dp(400)));
++            showJourneySection(JOURNEY_TODAY);
++            rootScrollView.post(() -> rootScrollView.smoothScrollTo(0, dp(220)));
+         }
+     }
+ 
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -1213,7 +1213,7 @@
+         return (active == null || active.trim().isEmpty()) ? "guest" : active;
+     }
+ 
+-    private ScrollView buildHomeScreen() {
++    private ViewGroup buildHomeScreen() {
+         if (factory == null) {
+             factory = ViewModelFactory.getInstance(this);
+         }
