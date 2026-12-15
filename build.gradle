@@ -74,6 +74,13 @@ def contentFeedBaseUrl = {
     return value.endsWith('/') ? value.substring(0, value.length() - 1) : value
 }()
 
+// Guest is built unsigned. It never uses the Main release key or the throwaway
+// debug key; the installed Guest signer is applied later in a separate, controlled
+// signing step after the unsigned offline APK passes inspection.
+if (useOfflineGuestEdition && (keystorePropertiesFile.exists() || throwawayReleaseCheck)) {
+    throw new GradleException('Offline Guest must be built unsigned: remove keystore.properties (Main signing) ' +
+            'and -PthrowawayReleaseCheck; sign Guest separately after inspection')
+}
 if (useOfflineGuestEdition) {
     def endpoints = [perazimLocalApiBaseUrl: localApiBaseUrl, perazimPilotApiBaseUrl: pilotApiBaseUrl,
                      perazimContentFeedUrl: contentFeedBaseUrl].findAll { it.value }
