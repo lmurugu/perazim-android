@@ -530,6 +530,21 @@ async function runTests() {
     // Scope and retry regressions: outsiders cannot enumerate private content/media.
     const api = (method, route, token, body) => request({hostname:'127.0.0.1',port:3008,path:route,method,
       headers:token?{Authorization:`Bearer ${token}`} : {}},body);
+    const qaReply = await api('POST','/api/community/messages',memberBToken,{
+      receiverId:memberAUser.id, content:'Synthetic QA qaReply from member B to member A'
+    });
+    assert.strictEqual(qaReply.status,201);
+    const qaReplyId = qaReply.body.message.id;
+    const qaReplyThread = await api('GET',`/api/community/messages/${memberBUser.id}`,memberAToken);
+    assert.strictEqual(qaReplyThread.status,200);
+    assert(qaReplyThread.body.messages.some(m=>m.id===qaReplyId));
+    assert(qaReplyThread.body.messages.some(m=>m.id===msgId));
+    const qaReplyAck = await api('POST','/api/community/messages/ack',memberAToken,{
+      messageIds:[qaReplyId],status:'READ'
+    });
+    assert.strictEqual(qaReplyAck.status,200);
+    assert.strictEqual(qaReplyAck.body.updated,1);
+    console.log('Both synthetic members sent, received and read a direct message');
     const privateUpload = await api('POST','/api/community/media/upload',memberAToken,{base64Data:png1x1Base64});
     assert.strictEqual(privateUpload.status,201);
     const privateUrl=privateUpload.body.mediaUrl;
