@@ -1,0 +1,82 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -867,55 +867,32 @@
+ 
+     /** Home's Play & Learn row: a title, an arrow to the Games tab, then a strip of game tiles. */
+     private View createPlayAndLearnRow() {
+-        LinearLayout col = new LinearLayout(context);
+-        col.setOrientation(LinearLayout.VERTICAL);
+-
+-        LinearLayout header = new LinearLayout(context);
+-        header.setOrientation(LinearLayout.HORIZONTAL);
+-        header.setGravity(Gravity.CENTER_VERTICAL);
+-        LinearLayout titles = new LinearLayout(context);
+-        titles.setOrientation(LinearLayout.VERTICAL);
+-        titles.addView(GlassKit.text(context, "Play & Learn", 17, true, GlassKit.text()));
+-        titles.addView(GlassKit.text(context, "Bible games to enjoy", 12, false, GlassKit.muted()));
+-        header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+-
+-        // A vector chevron rather than a text arrow, so it draws the same whatever font the device uses.
+-        ImageView more = new ImageView(context);
+-        more.setImageResource(R.drawable.ic_chevron_right);
+-        more.setScaleType(ImageView.ScaleType.CENTER);
+-        more.setContentDescription("Open the Bible games");
+-        GradientDrawable circle = new GradientDrawable();
+-        circle.setShape(GradientDrawable.OVAL);
+-        circle.setColor(PerazimTheme.COLOR_ORANGE_BRAND);
+-        more.setBackground(circle);
+-        more.setOnClickListener(v -> {
+-            if (context instanceof android.app.Activity) {
+-                GamesHubDialog.show((android.app.Activity) context);
++        LinearLayout row = new LinearLayout(context);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setMinimumHeight(dp(52));
++        row.setPadding(dp(4), dp(4), dp(4), dp(4));
++        row.setContentDescription("Play & Learn: Open Bible games");
++        row.setFocusable(true);
++
++        ImageView icon = new ImageView(context);
++        icon.setImageResource(R.drawable.gl_games);
++        icon.setScaleType(ImageView.ScaleType.CENTER);
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        icon.setDuplicateParentStateEnabled(true);
++        icon.setImageTintList(new android.content.res.ColorStateList(
++                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
++                new int[] {GlassKit.PICKER_ORANGE, GlassKit.PICKER_ORANGE, GlassKit.text()}));
++        row.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
++
++        TextView title = GlassKit.text(context, "Play & Learn", 16, true, GlassKit.text());
++        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++        row.setOnClickListener(v -> {
++            if (context instanceof org.perazimchurch.app.MainActivity) {
++                ((org.perazimchurch.app.MainActivity) context).showGamesTab();
+             }
+         });
+-        header.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
+-        col.addView(GlassKit.keep(header), GlassKit.matchWrap(context, 0));
+-
+-        // Games with progress come first, then the new ones. The order is stable within each group.
+-        final SharedPreferences prefs = context.getSharedPreferences("perazim_game_scores_v1", Context.MODE_PRIVATE);
+-        final String owner = GamesHubDialog.ownerKey(SessionManager.getInstance(context).getActiveUserId());
+-        List<GameDefinition> games = new ArrayList<>(GameCatalog.all());
+-        Collections.sort(games, Comparator.comparingInt(
+-                (GameDefinition g) -> GameResults.bestStars(prefs, owner + g.id()) > 0 ? 0 : 1));
+-
+-        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
+-        scroll.setHorizontalScrollBarEnabled(false);
+-        LinearLayout strip = new LinearLayout(context);
+-        strip.setOrientation(LinearLayout.HORIZONTAL);
+-        for (GameDefinition game : games) {
+-            int best = GameResults.bestStars(prefs, owner + game.id());
+-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT);
+-            lp.rightMargin = dp(12);
+-            strip.addView(gameTile(game, best), lp);
+-        }
+-        scroll.addView(strip);
+-        col.addView(scroll, GlassKit.matchWrap(context, 10));
+-        return col;
++        return GlassKit.keep(row);
+     }
+ 
+     /** One tile: a rounded icon square with a soft shadow, the title on one line and the stars or "New". */

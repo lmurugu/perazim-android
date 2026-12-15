@@ -1,0 +1,193 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -131,14 +131,15 @@
+ 
+     // View References
+     private static final int JOURNEY_TODAY = 0;
+-    private static final int JOURNEY_PRACTICE = 1;
+-    private static final int JOURNEY_STUDY = 2;
++    private static final int JOURNEY_PATH = 1;
++    private static final int JOURNEY_PRACTICE = 2;
++    private static final int JOURNEY_STUDY = 3;
+     private LinearLayout homeRoot;
+     private ScrollView rootScrollView;
+-    private final LinearLayout[] journeyPanels = new LinearLayout[3];
+-    private final LinearLayout[] journeyTabs = new LinearLayout[3];
+-    private final TextView[] journeyTabLabels = new TextView[3];
+-    private final int[] journeyScroll = new int[3];
++    private final LinearLayout[] journeyPanels = new LinearLayout[4];
++    private final LinearLayout[] journeyTabs = new LinearLayout[4];
++    private final TextView[] journeyTabLabels = new TextView[4];
++    private final int[] journeyScroll = new int[4];
+     private int journeySection = JOURNEY_TODAY;
+     private LinearLayout contentContainer;
+     private View discoveryCard;
+@@ -333,7 +334,9 @@
+ 
+         LinearLayout today = journeyPanels[JOURNEY_TODAY];
+         today.addView(createTodayCard(), GlassKit.matchWrap(context, 8));
+-        today.addView(createDailyJourneyCard(), GlassKit.matchWrap(context, 12));
++        addJourneyRow(today, R.drawable.ic_hl_check, "Today’s Path", "Read, Reflect and Pray",
++                () -> showJourneySection(JOURNEY_PATH));
++        journeyPanels[JOURNEY_PATH].addView(createDailyJourneyCard(), GlassKit.matchWrap(context, 10));
+         if (!USE_PUBLIC_BIBLE) {
+             discoveryCard = createDiscoveryCard();
+             today.addView(discoveryCard, GlassKit.matchWrap(context, 12));
+@@ -358,9 +361,9 @@
+ 
+     private View buildJourneyTabStrip() {
+         LinearLayout strip = new LinearLayout(context);
+-        int[] icons = {R.drawable.gl_calendar, R.drawable.gl_prayer, R.drawable.gl_book};
+-        String[] names = {"Today", "Daily Practice", "Study Tools"};
+-        String[] shortNames = {"Today", "Practice", "Study"};
++        int[] icons = {R.drawable.gl_calendar, R.drawable.ic_hl_check, R.drawable.gl_prayer, R.drawable.gl_book};
++        String[] names = {"Today", "Today’s Path", "Daily Practice", "Study Tools"};
++        String[] shortNames = {"Today", "Path", "Practice", "Study"};
+         for (int i = 0; i < names.length; i++) {
+             final int index = i;
+             LinearLayout action = new LinearLayout(context);
+@@ -516,8 +519,11 @@
+     }
+ 
+     private TextView journeyHeadingDetail;
++    private static final String[] PATH_NAMES = {"Read", "Reflect", "Pray"};
+     private final TextView[] journeyPathStates = new TextView[3];
+-    private final View[] journeyPathDots = new View[3];
++    private final ImageView[] journeyPathIcons = new ImageView[3];
++    private final View[] journeyPathActions = new View[3];
++    private final android.widget.ProgressBar[] journeyPathBars = new android.widget.ProgressBar[3];
+ 
+     private View createTodayCard() {
+         FrameLayout frame = new FrameLayout(context);
+@@ -572,21 +578,49 @@
+ 
+     private View createDailyJourneyCard() {
+         LinearLayout card = GlassKit.card(context, 16, 14);
+-        card.addView(GlassKit.text(context, "Today’s path", 16, true, GlassKit.text()));
+-        String[] names = {"Read", "Reflect", "Pray"};
+-        for (int i = 0; i < names.length; i++) {
+-            LinearLayout step = new LinearLayout(context);
+-            step.setGravity(Gravity.CENTER_VERTICAL);
+-            step.setMinimumHeight(dp(37));
+-            View dot = new View(context);
+-            journeyPathDots[i] = dot;
+-            step.addView(dot, new LinearLayout.LayoutParams(dp(9), dp(9)));
+-            TextView label = GlassKit.text(context, names[i], 14, true, GlassKit.text());
+-            label.setPadding(dp(12), 0, 0, 0);
+-            step.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+-            journeyPathStates[i] = GlassKit.text(context, "", 12, false, GlassKit.muted());
+-            step.addView(journeyPathStates[i]);
+-            card.addView(step);
++        TextView title = GlassKit.text(context, "Today’s Path", 19, true, GlassKit.text());
++        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
++        card.addView(title);
++        int[] marks = {R.drawable.gl_book, R.drawable.gl_bookmark, R.drawable.gl_prayer};
++        Runnable[] destinations = {this::showDailyReading, this::openTodayReflection, this::showDailyPrayer};
++        for (int i = 0; i < PATH_NAMES.length; i++) {
++            final int index = i;
++            LinearLayout row = new LinearLayout(context);
++            row.setGravity(Gravity.CENTER_VERTICAL);
++            row.setMinimumHeight(dp(58));
++            row.setFocusable(true);
++            row.setOnClickListener(v -> destinations[index].run());
++            journeyPathActions[i] = row;
++            ImageView icon = new ImageView(context);
++            icon.setImageResource(marks[i]);
++            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            icon.setDuplicateParentStateEnabled(true);
++            row.addView(icon, new LinearLayout.LayoutParams(dp(25), dp(25)));
++            journeyPathIcons[i] = icon;
++
++            LinearLayout copy = journeyColumn();
++            copy.setPadding(dp(12), dp(5), 0, dp(5));
++            LinearLayout words = new LinearLayout(context);
++            words.setGravity(Gravity.CENTER_VERTICAL);
++            words.addView(GlassKit.text(context, PATH_NAMES[i], 14, true, GlassKit.text()),
++                    new LinearLayout.LayoutParams(0, -2, 1f));
++            TextView value = GlassKit.text(context, "0%", 13, true, GlassKit.text());
++            words.addView(value);
++            journeyPathStates[i] = value;
++            copy.addView(words);
++            android.widget.ProgressBar bar = new android.widget.ProgressBar(context, null,
++                    android.R.attr.progressBarStyleHorizontal);
++            bar.setMax(100);
++            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GlassKit.PICKER_ORANGE));
++            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(
++                    (GlassKit.text() & 0x00ffffff) | 0x30000000));
++            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, dp(8));
++            barParams.topMargin = dp(5);
++            copy.addView(bar, barParams);
++            journeyPathBars[i] = bar;
++            row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
++            card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+         }
+         journeyStreak = GlassKit.text(context, "", 12, true, GlassKit.accent());
+         card.addView(journeyStreak, GlassKit.matchWrap(context, 5));
+@@ -676,6 +710,7 @@
+         int days = Math.max(0, streakCount);
+         journeyStreak.setText(days == 0 ? "No streak yet" : days + "-day streak");
+         int prayerStep = loadPrayerStep(resolveUserId(), GamificationStore.getTodayDateNairobi());
++        renderPathProgress();
+         journeyPrayer.setText(prayerStep == 3 ? "Completed today"
+                 : prayerStep == 0 ? "Start prayer" : "Resume prayer");
+         journeyPlans.setText(readingState == null || !readingState.isPlan() ? "Choose a plan"
+@@ -1050,7 +1085,8 @@
+         String status = step == 1 ? "Read or listen" : step == 2 ? "A moment to reflect"
+                 : step == 3 ? "Make time to pray" : "Complete for today";
+         if (journeyHeadingDetail != null) {
+-            String detail = journeySection == JOURNEY_PRACTICE ? "Reflect, pray, or listen"
++            String detail = journeySection == JOURNEY_PATH ? "Read, Reflect and Pray"
++                    : journeySection == JOURNEY_PRACTICE ? "Reflect, pray, or listen"
+                     : journeySection == JOURNEY_STUDY ? "Plans, check-ins, and review"
+                     : "Today · " + (step == 2 ? "Continue reflection" : status);
+             journeyHeadingDetail.setText(detail);
+@@ -1060,15 +1096,20 @@
+             tvCornerstoneHeader.setText(selectedReading.reference);
+         if (btnBeginRoutine != null) btnBeginRoutine.setContentDescription(step >= 4 ? "Reread"
+                 : step == 1 ? "Start" : "Resume");
+-        for (int i = 0; i < journeyPathStates.length; i++) {
+-            if (journeyPathStates[i] == null || journeyPathDots[i] == null) continue;
+-            int nr = i + 1;
+-            journeyPathStates[i].setText(nr < step ? "Completed" : nr == step
+-                    ? (nr == 1 ? "Ready" : "In progress") : "Next");
+-            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+-            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+-            dot.setColor(nr == step ? GlassKit.accent() : nr < step ? GlassKit.text() : GlassKit.muted());
+-            journeyPathDots[i].setBackground(dot);
++        renderPathProgress();
++    }
++
++    private void renderPathProgress() {
++        if (journeyPathBars[0] == null) return;
++        int prayerStep = loadPrayerStep(resolveUserId(), GamificationStore.getTodayDateNairobi());
++        int[] percentages = org.perazimchurch.app.domain.reading.JourneyPathProgress
++                .percentages(routineStep, prayerStep);
++        for (int i = 0; i < percentages.length; i++) {
++            int percent = percentages[i];
++            journeyPathStates[i].setText(percent + "%");
++            journeyPathBars[i].setProgress(percent);
++            journeyPathIcons[i].setImageTintList(GlassKit.pickerActionTint(percent > 0, GlassKit.text()));
++            journeyPathActions[i].setContentDescription(PATH_NAMES[i] + ", " + percent + "% complete");
+         }
+     }
+ 
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/domain/reading/JourneyPathProgress.java
+@@ -0,0 +1,16 @@
++package org.perazimchurch.app.domain.reading;
++
++/** Converts stored journey checkpoints into honest display percentages. */
++public final class JourneyPathProgress {
++    private JourneyPathProgress() {}
++
++    public static int[] percentages(int routineStep, int prayerStep) {
++        int routine = Math.max(1, Math.min(4, routineStep));
++        int prayer = Math.max(0, Math.min(3, prayerStep));
++        return new int[]{
++                routine >= 2 ? 100 : 0,
++                routine >= 3 ? 100 : 0,
++                routine >= 4 ? 100 : Math.round(prayer * 100f / 3)
++        };
++    }
++}

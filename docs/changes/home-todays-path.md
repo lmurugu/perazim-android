@@ -1,0 +1,4 @@
+# Separate Today's Path and simplify Play & Learn
+Editions: Main first, shared Home components can be verified for Guest later.
+Change: Add a fourth Home view for Today’s Path: Read, Reflect and Pray have related icons and recorded completion bars. Read and Reflect use persisted completion checkpoints (0% or 100%); guided prayer uses completed steps (0%, 33%, 67%, 100%), or 100% when the routine is marked complete. Tapping a row opens its existing in-app activity. Today retains scripture and a compact shortcut to Path; Play & Learn is one direct row to the new docked Games hub, not duplicate game cards or the legacy launcher.
+Verification: Pure-Java progress contract passed 8 checkpoint/bounds cases. Build exact candidate and verify separate views, percentages in dark/light, existing actions, and direct Games route on the Infinix. Do not change a real user's progress just to force a different percentage.
