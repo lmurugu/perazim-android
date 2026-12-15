@@ -6,10 +6,10 @@ December 15, 2026. This is a verification record and handoff, not a release noti
 |---|---|---|
 | Main on Infinix | Fedora identified the separate Infinix HOT 10T Android 11 Wi-Fi target. Its currently installed Perazim is version 89 / 2.2.11. | Existing build; no new feature result. |
 | Guest on tablet | Fedora still sees the separate Android tablet over Wi-Fi. Previous Guest 89 is the visual and functional baseline, not proof for the updated binary. | Wait for an exclusive tablet window from the other operator. |
-| Updated Guest 89 | Exact private test APK SHA-256 `b067bb7c8f3c830475c592b952c7bb6f45dc9f278c2f2067dc40e7b53133168f`; passed offline package inspection. | Simulator signer only. Do not overwrite the installed Guest with it. |
+| Updated Guest 89 | Exact private test APK SHA-256 `b067bb7c8f3c830475c592b952c7bb6f45dc9f278c2f2067dc40e7b53133168f`; passed offline package inspection. | Simulator signer only. The tablet package below uses the same validated unsigned payload, signed with the existing Guest pilot certificate. The distinct signatures change the APK hash, not the 763 non-signature package files. Do not install the simulator-signed APK over Guest. |
 | Shared audio controls | Source changes add plain playback controls, five-second seeking in both directions, and 1.1×, 1.2× and 1.3× choices. Seven isolated episode tests passed. | Updated Android playback, sound, and screenshots pending. |
 | Local reminders | Source rejects an obsolete scheduled reminder when its saved minute no longer matches the current preference. Four isolated reminder tests passed. | Updated Android delivery, resume route, and completed-task suppression pending. |
-| Independent review | Claude was asked to coordinate exclusive tablet time and review non-destructive installation and isolated chat verification. | Response and review pending. |
+| Independent review | Claude was asked to coordinate exclusive tablet time and review non-destructive installation and isolated chat verification. | Both read-only reviews returned through the Perazim coordinator on Fedora, using separate clean worktrees. PR #120 passed its scoped backend review; PR #119 design review is blocked pending exact device screenshots in both themes. |
 
 ## Acceptance
 
