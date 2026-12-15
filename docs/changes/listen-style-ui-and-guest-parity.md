@@ -5,3 +5,6 @@ Verification: Local native-bridge and Games tests plus existing content-pack tes
 
 ### Verified Main test candidate
 The recovery Android build succeeded after the Fedora session returned. Test APK SHA-256: 296caa44b872d13b18fa6f719a7d043d00ca27d1b7fde3ba43042808ecbe830f. Exact package, existing Main signing certificate, identical manifest, and build 89 / 2.2.11 confirmed. Notification/widget XML still references the same named resources after generated IDs shifted. Changes are scoped to app code, two offline Games assets, and five My Audio vectors. No public release. Phone installation and visual runtime verification are separate checks.
+
+### In-place Infinix installation
+Dec 15, exact Main APK above confirmed installed over Wi-Fi, with version 89, UID and first-install time unchanged. Six numbered recovery patches reverse and replay byte-identically across 18 touched source files. Tablet stayed untouched. These are package/installation facts, not release, overall visual parity, or feature verification.
