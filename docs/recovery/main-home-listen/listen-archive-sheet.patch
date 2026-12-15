@@ -1,0 +1,16 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -2576,8 +2576,11 @@
+             if (archive.getParent() instanceof ViewGroup) ((ViewGroup) archive.getParent()).removeView(archive);
+         });
+         dialog.show();
+-        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,
+-                (int) (getResources().getDisplayMetrics().heightPixels * .86f));
++        if (dialog.getWindow() != null) {
++            dialog.getWindow().setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
++            int height = Math.max(dp(160), Math.round(getResources().getDisplayMetrics().heightPixels * .78f));
++            dialog.getWindow().setLayout(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels), height);
++        }
+     }
+ 
+     private ImageView listenGlyph(int icon, int tint) {
