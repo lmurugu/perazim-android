@@ -2,3 +2,6 @@
 Editions: Main first, then Guest with signed-out gating and no AI; any connected Guest is separate until verified.
 Change: Record recovered build-89 Main Games, Bible, Listen, My Audio and shared header patches and Guest membership parity constraints. The GitHub files preserve the tested source deltas; this PR does not modify the older default branch application code, published packages or live services.
 Verification: Local native-bridge and Games tests plus existing content-pack tests passed, and the inert Guest policy contract passed 32 cases. See the recovery README for the precise source prerequisites and missing runtime gates.
+
+### Verified Main test candidate
+The recovery Android build succeeded after the Fedora session returned. Test APK SHA-256: 296caa44b872d13b18fa6f719a7d043d00ca27d1b7fde3ba43042808ecbe830f. Exact package, existing Main signing certificate, identical manifest, and build 89 / 2.2.11 confirmed. Notification/widget XML still references the same named resources after generated IDs shifted. Changes are scoped to app code, two offline Games assets, and five My Audio vectors. No public release. Phone installation and visual runtime verification are separate checks.
