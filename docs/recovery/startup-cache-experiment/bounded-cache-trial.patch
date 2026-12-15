@@ -1,0 +1,44 @@
+diff --git a/src/main/java/org/perazimchurch/app/data/local/DatabaseEncryptionManager.java b/src/main/java/org/perazimchurch/app/data/local/DatabaseEncryptionManager.java
+--- a/src/main/java/org/perazimchurch/app/data/local/DatabaseEncryptionManager.java
++++ b/src/main/java/org/perazimchurch/app/data/local/DatabaseEncryptionManager.java
+@@ -54,7 +54,7 @@
+                 if (key == null) {
+                     throw new IllegalStateException("Encrypted database exists but its Android Keystore key record is missing; refusing plaintext fallback");
+                 }
+-                validateEncryptedDatabase(database, key);
++                validateEncryptedDatabase(database, key, allowStartupValidationCache(app));
+                 securelyDeletePlaintext(plaintextBackup);
+                 securelyDeleteSidecars(plaintextBackup);
+                 DatabaseOpenProgress.publish(DatabaseOpenProgress.Stage.READY_EXISTING);
+@@ -183,11 +183,31 @@
+         }
+     }
+ 
++    private static boolean allowStartupValidationCache(Context app) {
++        android.app.ActivityManager manager = app.getSystemService(android.app.ActivityManager.class);
++        return manager != null && !manager.isLowRamDevice();
++    }
++
+     private static void validateEncryptedDatabase(File database, byte[] key) {
++        validateEncryptedDatabase(database, key, false);
++    }
++
++    private static void validateEncryptedDatabase(File database, byte[] key,
++                                                  boolean existingStartupDatabase) {
+         SQLiteDatabase encrypted = null;
+         try {
+             encrypted = SQLiteDatabase.openDatabase(database.getAbsolutePath(), key, null,
+                     SQLiteDatabase.OPEN_READONLY, null);
++            if (existingStartupDatabase) {
++                // Connection-local; the verified DB is still read-only and fully checked.
++                // Avoid adding cache footprint when Android reports a low-RAM device.
++                // The handle is closed in finally, so no setting persists into Room.
++                try (Cursor cursor = encrypted.rawQuery("PRAGMA main.cache_size = -16384", null)) {
++                    cursor.moveToFirst();
++                } catch (RuntimeException unavailable) {
++                    Log.w(TAG, "Optional startup validation cache unavailable; using the default");
++                }
++            }
+             try (Cursor cursor = encrypted.rawQuery("PRAGMA integrity_check", null)) {
+                 if (!cursor.moveToFirst() || !"ok".equalsIgnoreCase(cursor.getString(0))) {
+                     throw new IllegalStateException("Encrypted database integrity check failed");
