@@ -67,7 +67,7 @@
             android:label="Perazim"
             android:theme="@style/PerazimLaunch"
             android:exported="true"
-            android:screenOrientation="portrait"
+            android:screenOrientation="fullUser"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -85,31 +85,31 @@
             android:name=".ReflectionsActivity"
             android:label="Reflections"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="fullUser" />
 
         <activity
             android:name=".SermonsActivity"
             android:label="Sermons"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="fullUser" />
 
         <activity
             android:name=".HymnsActivity"
             android:label="Hymns"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="fullUser" />
 
         <activity
             android:name=".RiddlesActivity"
             android:label="Riddles"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="fullUser" />
 
         <activity
             android:name=".JokesActivity"
             android:label="Jokes"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="fullUser" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
