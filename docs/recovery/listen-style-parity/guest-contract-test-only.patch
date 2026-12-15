@@ -1,0 +1,55 @@
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/navigation/ConnectedGuestPolicy.java
+@@ -0,0 +1,28 @@
++package org.perazimchurch.app.navigation;
++
++/** Proposed Connected Guest presentation contract only. The service always remains authoritative.
++ * An ordinary-member proof is transient, from the trusted service, and bound to the current
++ * account/origin. This class must never receive a locally stored role or an unverified token.
++ */
++final class ConnectedGuestPolicy {
++    enum Profile { OFFLINE_GUEST, CONNECTED_GUEST }
++    enum Membership { UNVERIFIED, ACTIVE_ORDINARY_MEMBER }
++    enum Route { OFFLINE_CONTENT, SIGN_IN, MEMBER_CONTENT, ASSISTANT, ADMIN }
++    enum Result { ALLOW, SHOW_SIGN_IN_GATE, SHOW_OFFLINE_NOTICE, DENY }
++
++    static Result check(Profile profile, Membership membership, Route route) {
++        if (profile == null || route == null) return Result.DENY;
++        switch (route) {
++            case OFFLINE_CONTENT: return Result.ALLOW;
++            case SIGN_IN: return profile == Profile.CONNECTED_GUEST
++                ? Result.ALLOW : Result.SHOW_OFFLINE_NOTICE;
++            case MEMBER_CONTENT:
++                if (profile == Profile.OFFLINE_GUEST) return Result.SHOW_OFFLINE_NOTICE;
++                return membership == Membership.ACTIVE_ORDINARY_MEMBER
++                    ? Result.ALLOW : Result.SHOW_SIGN_IN_GATE;
++            default: return Result.DENY;
++        }
++    }
++
++    private ConnectedGuestPolicy() {}
++}
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/navigation/PolicyCases.java
+@@ -0,0 +1,21 @@
++package org.perazimchurch.app.navigation;
++import static org.perazimchurch.app.navigation.ConnectedGuestPolicy.*;
++public final class PolicyCases {
++    public static void main(String[] args) {
++        int n=0;
++        for (Profile p : Profile.values()) for (Membership m : new Membership[]{null, Membership.UNVERIFIED, Membership.ACTIVE_ORDINARY_MEMBER}) {
++            Result[] want = {Result.ALLOW,
++                p == Profile.OFFLINE_GUEST ? Result.SHOW_OFFLINE_NOTICE : Result.ALLOW,
++                p == Profile.OFFLINE_GUEST ? Result.SHOW_OFFLINE_NOTICE :
++                    m == Membership.ACTIVE_ORDINARY_MEMBER ? Result.ALLOW : Result.SHOW_SIGN_IN_GATE,
++                Result.DENY, Result.DENY};
++            for (Route route : Route.values()) {
++                if (check(p,m,route) != want[route.ordinal()]) throw new AssertionError(p + ":" + m + ":" + route);
++                n++;
++            }
++        }
++        if (check(null,Membership.ACTIVE_ORDINARY_MEMBER,Route.MEMBER_CONTENT) != Result.DENY
++            || check(Profile.CONNECTED_GUEST,Membership.ACTIVE_ORDINARY_MEMBER,null) != Result.DENY) throw new AssertionError();
++        System.out.println((n+2)+" policy cases pass; contract only, not wired");
++    }
++}

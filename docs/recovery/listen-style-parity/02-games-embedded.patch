@@ -1,0 +1,611 @@
+diff --git a/src/gameCheckpoint/assets/gamehub/assets/hub.css b/src/gameCheckpoint/assets/gamehub/assets/hub.css
+index bc2a07f..8bbc20e 100644
+--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
++++ b/src/gameCheckpoint/assets/gamehub/assets/hub.css
+@@ -31,3 +31,14 @@ html[data-games-theme="light"] .hub-wrap{--overview-ink:#2a0f33;--overview-muted
+ .overview-all summary i,.overview-tile i{font:700 24px/1 system-ui;font-style:normal}
+ .overview-all[open] summary i{transform:rotate(90deg)}
+ .overview-tile:focus-visible,.overview-play:focus-visible,.overview-all summary:focus-visible{outline:2px solid #e17d2f;outline-offset:2px}
++
++/* When Games is the active tab, the Android chrome supplies both header and dock. */
++html[data-games-theme][data-games-embedded="true"] body{background:transparent!important}
++html[data-games-embedded="true"] .overview-title,
++html[data-games-embedded="true"] .overview-section{font-family:system-ui,sans-serif}
++html[data-games-embedded="true"] .hub-wrap{padding-top:10px;padding-bottom:16px}
++html[data-games-embedded="true"] .hub-wrap>.topbar,
++html[data-games-embedded="true"] .hub-wrap .hub-foot,
++html[data-games-embedded="true"] .hub-wrap .perazim-brand-footer{display:none!important}
++.overview-tech{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
++.overview-archive{display:flex;align-items:center;min-height:48px;margin-top:12px;color:var(--overview-ink)}
+diff --git a/src/gameCheckpoint/assets/gamehub/index.html b/src/gameCheckpoint/assets/gamehub/index.html
+index ba3d78d..7f8bbae 100644
+--- a/src/gameCheckpoint/assets/gamehub/index.html
++++ b/src/gameCheckpoint/assets/gamehub/index.html
+@@ -12,13 +12,16 @@
+ <a class="overview-tile" href="play/verse-builder.html"><img src="assets/art/overview-verse.webp" alt=""><span>Verse Builder <i aria-hidden="true">›</i></span></a>
+ <a class="overview-tile" href="play/quiz.html"><img src="assets/art/overview-quiz.webp" alt=""><span>Bible Quiz <i aria-hidden="true">›</i></span></a>
+ </div>
+-<details class="overview-all"><summary><span class="overview-tech" aria-hidden="true">♧</span><span><b>All games</b><small>Browse the game hub</small></span><i aria-hidden="true">›</i></summary>
++<details class="overview-all"><summary><svg class="overview-tech" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10c2 0 3 1 3.5 3l1 6a2.5 2.5 0 0 1-4.2 2.2l-2-2.2H9l-2.3 2.2A2.5 2.5 0 0 1 2.5 16l1-6C4 8 5 7 7 7zm0 3v5m-2.5-2.5h5m6.5-1h.01m2 2h.01"/></svg><span><b>All games</b><small>Browse the game hub</small></span><i aria-hidden="true">›</i></summary>
+ <a href="cast.html" class="cast-nav" style="display:inline-flex;padding:12px 0;font-weight:700">Meet the illustrated cast →</a>
+ <a class="btn small ghost" href="scene-gallery.html">Browse illustrated Scripture</a>
+ <section class="hub-tools" aria-label="Find games"><label for="game-filter">Find a game</label><input id="game-filter" type="search" placeholder="Try “verse” or “memory”" autocomplete="off"><div class="hub-filters" aria-label="Game categories"><button type="button" data-filter="All games" aria-pressed="true">All games</button><button type="button" data-filter="Adventure" aria-pressed="false">Adventure</button><button type="button" data-filter="Scripture" aria-pressed="false">Scripture</button><button type="button" data-filter="Word puzzles" aria-pressed="false">Word puzzles</button><button type="button" data-filter="Board &amp; logic" aria-pressed="false">Board &amp; logic</button><button type="button" data-filter="Story &amp; order" aria-pressed="false">Story &amp; order</button></div></section>
+-<div class="hub-heading"><h2>Choose a game</h2><p id="shown" aria-live="polite">14 games</p></div><ul class="games"><li class="game-card" data-kind="Adventure" data-search="Road to Jerusalem Adventure Race through a carved trail to the city."><a href="play/road.html"><img class="thumb" width="100" height="84" src="assets/art/kate-road.webp" alt=""><div><small>Adventure</small><h3>Road to Jerusalem</h3><p>Race through a carved trail to the city.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Adventure" data-search="Ladder of Faith Adventure Climb one rung at a time with Scripture."><a href="play/ladder.html"><img class="thumb" width="100" height="84" src="assets/art/game_ladder.webp" alt=""><div><small>Adventure</small><h3>Ladder of Faith</h3><p>Climb one rung at a time with Scripture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Bible Quiz Scripture Answer, learn why, and build a streak."><a href="play/quiz.html"><img class="thumb" width="100" height="84" src="assets/cast/aaron.webp" alt=""><div><small>Scripture</small><h3>Bible Quiz</h3><p>Answer, learn why, and build a streak.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Word Search Word puzzles Trace hidden Bible words across the board."><a href="play/word-search.html"><img class="thumb" width="100" height="84" src="assets/art/kate-search.webp" alt=""><div><small>Word puzzles</small><h3>Word Search</h3><p>Trace hidden Bible words across the board.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Memory Match Board &amp; logic Flip matching cards and reveal Scripture connections."><a href="play/memory-match.html"><img class="thumb" width="100" height="84" src="assets/art/../css/tactile-art-memory.webp" alt=""><div><small>Board &amp; logic</small><h3>Memory Match</h3><p>Flip matching cards and reveal Scripture connections.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Timeline Story &amp; order Place Bible events in the right order."><a href="play/story-timeline.html"><img class="thumb" width="100" height="84" src="assets/art/kate-timeline.webp" alt=""><div><small>Story &amp; order</small><h3>Story Timeline</h3><p>Place Bible events in the right order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Old or New? Scripture Sort each book into its testament."><a href="play/old-or-new.html"><img class="thumb" width="100" height="84" src="assets/art/kate-old-or-new.svg" alt=""><div><small>Scripture</small><h3>Old or New?</h3><p>Sort each book into its testament.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Said It? Scripture Identify the speaker behind each quotation."><a href="play/who-said-it.html"><img class="thumb" width="100" height="84" src="assets/art/cast-speakers.webp" alt=""><div><small>Scripture</small><h3>Who Said It?</h3><p>Identify the speaker behind each quotation.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Am I? Scripture Uncover a Bible character one clue at a time."><a href="play/who-am-i.html"><img class="thumb" width="100" height="84" src="assets/cast/esther.webp" alt=""><div><small>Scripture</small><h3>Who Am I?</h3><p>Uncover a Bible character one clue at a time.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Vine Words Word puzzles Grow words across a crossing grid."><a href="play/vine-words.html"><img class="thumb" width="100" height="84" src="assets/art/kate-vine.webp" alt=""><div><small>Word puzzles</small><h3>Vine Words</h3><p>Grow words across a crossing grid.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Verse Builder Word puzzles Put Scripture word tiles back in order."><a href="play/verse-builder.html"><img class="thumb" width="100" height="84" src="assets/art/kate-builder.webp" alt=""><div><small>Word puzzles</small><h3>Verse Builder</h3><p>Put Scripture word tiles back in order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Fill the Gap Word puzzles Complete a verse or try Today&#x27;s Verse."><a href="play/fill-the-gap.html"><img class="thumb" width="100" height="84" src="assets/art/kate-gap.webp" alt=""><div><small>Word puzzles</small><h3>Fill the Gap</h3><p>Complete a verse or try Today&#x27;s Verse.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Lamp Slide Board &amp; logic Slide the tiles to restore the picture."><a href="play/lamp-slide.html"><img class="thumb" width="100" height="84" src="assets/art/lamp_scene.webp" alt=""><div><small>Board &amp; logic</small><h3>Lamp Slide</h3><p>Slide the tiles to restore the picture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Mosaic Story &amp; order Reassemble an illustrated Bible scene."><a href="play/story-mosaic.html"><img class="thumb" width="100" height="84" src="assets/art/story_scene.webp" alt=""><div><small>Story &amp; order</small><h3>Story Mosaic</h3><p>Reassemble an illustrated Bible scene.</p></div><span class="launch" aria-hidden="true">›</span></a></li></ul><p id="no-games" hidden>No games match. Try a different word or category.</p></details><p class="hub-foot">Perazim Games · Play offline</p>
++<div class="hub-heading"><h2>Choose a game</h2><p id="shown" aria-live="polite">14 games</p></div><ul class="games"><li class="game-card" data-kind="Adventure" data-search="Road to Jerusalem Adventure Race through a carved trail to the city."><a href="play/road.html"><img class="thumb" width="100" height="84" src="assets/art/kate-road.webp" alt=""><div><small>Adventure</small><h3>Road to Jerusalem</h3><p>Race through a carved trail to the city.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Adventure" data-search="Ladder of Faith Adventure Climb one rung at a time with Scripture."><a href="play/ladder.html"><img class="thumb" width="100" height="84" src="assets/art/game_ladder.webp" alt=""><div><small>Adventure</small><h3>Ladder of Faith</h3><p>Climb one rung at a time with Scripture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Bible Quiz Scripture Answer, learn why, and build a streak."><a href="play/quiz.html"><img class="thumb" width="100" height="84" src="assets/cast/aaron.webp" alt=""><div><small>Scripture</small><h3>Bible Quiz</h3><p>Answer, learn why, and build a streak.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Word Search Word puzzles Trace hidden Bible words across the board."><a href="play/word-search.html"><img class="thumb" width="100" height="84" src="assets/art/kate-search.webp" alt=""><div><small>Word puzzles</small><h3>Word Search</h3><p>Trace hidden Bible words across the board.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Memory Match Board &amp; logic Flip matching cards and reveal Scripture connections."><a href="play/memory-match.html"><img class="thumb" width="100" height="84" src="assets/art/../css/tactile-art-memory.webp" alt=""><div><small>Board &amp; logic</small><h3>Memory Match</h3><p>Flip matching cards and reveal Scripture connections.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Timeline Story &amp; order Place Bible events in the right order."><a href="play/story-timeline.html"><img class="thumb" width="100" height="84" src="assets/art/kate-timeline.webp" alt=""><div><small>Story &amp; order</small><h3>Story Timeline</h3><p>Place Bible events in the right order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Old or New? Scripture Sort each book into its testament."><a href="play/old-or-new.html"><img class="thumb" width="100" height="84" src="assets/art/kate-old-or-new.svg" alt=""><div><small>Scripture</small><h3>Old or New?</h3><p>Sort each book into its testament.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Said It? Scripture Identify the speaker behind each quotation."><a href="play/who-said-it.html"><img class="thumb" width="100" height="84" src="assets/art/cast-speakers.webp" alt=""><div><small>Scripture</small><h3>Who Said It?</h3><p>Identify the speaker behind each quotation.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Scripture" data-search="Who Am I? Scripture Uncover a Bible character one clue at a time."><a href="play/who-am-i.html"><img class="thumb" width="100" height="84" src="assets/cast/esther.webp" alt=""><div><small>Scripture</small><h3>Who Am I?</h3><p>Uncover a Bible character one clue at a time.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Vine Words Word puzzles Grow words across a crossing grid."><a href="play/vine-words.html"><img class="thumb" width="100" height="84" src="assets/art/kate-vine.webp" alt=""><div><small>Word puzzles</small><h3>Vine Words</h3><p>Grow words across a crossing grid.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Verse Builder Word puzzles Put Scripture word tiles back in order."><a href="play/verse-builder.html"><img class="thumb" width="100" height="84" src="assets/art/kate-builder.webp" alt=""><div><small>Word puzzles</small><h3>Verse Builder</h3><p>Put Scripture word tiles back in order.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Word puzzles" data-search="Fill the Gap Word puzzles Complete a verse or try Today&#x27;s Verse."><a href="play/fill-the-gap.html"><img class="thumb" width="100" height="84" src="assets/art/kate-gap.webp" alt=""><div><small>Word puzzles</small><h3>Fill the Gap</h3><p>Complete a verse or try Today&#x27;s Verse.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Board &amp; logic" data-search="Lamp Slide Board &amp; logic Slide the tiles to restore the picture."><a href="play/lamp-slide.html"><img class="thumb" width="100" height="84" src="assets/art/lamp_scene.webp" alt=""><div><small>Board &amp; logic</small><h3>Lamp Slide</h3><p>Slide the tiles to restore the picture.</p></div><span class="launch" aria-hidden="true">›</span></a></li><li class="game-card" data-kind="Story &amp; order" data-search="Story Mosaic Story &amp; order Reassemble an illustrated Bible scene."><a href="play/story-mosaic.html"><img class="thumb" width="100" height="84" src="assets/art/story_scene.webp" alt=""><div><small>Story &amp; order</small><h3>Story Mosaic</h3><p>Reassemble an illustrated Bible scene.</p></div><span class="launch" aria-hidden="true">›</span></a></li></ul><p id="no-games" hidden>No games match. Try a different word or category.</p><a class="overview-archive" href="previous-scores">Game scores</a></details><p class="hub-foot">Perazim Games · Play offline</p>
+ </main><script>
+ function updateLampOverview(){
++  document.querySelector('#lamp-kicker').textContent='FEATURED GAME';
++  document.querySelector('#lamp-status').textContent='Slide the tiles to reveal a Bible scene.';
++  document.querySelector('#lamp-link').setAttribute('aria-label','Play Lamp Slide');
+   try {
+     // Read only the current unlocked level's snapshot in this account's existing origin.
+     // The game validates and reconstructs the board again when the player uses Resume.
+diff --git a/src/main/java/org/perazimchurch/app/MainActivity.java b/src/main/java/org/perazimchurch/app/MainActivity.java
+index 32ac9aa..a216d50 100644
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -1,6 +1,7 @@
+ package org.perazimchurch.app;
+ 
+ import org.perazimchurch.app.ui.theme.AppDialogs;
++import org.perazimchurch.app.presentation.ui.games.GamesTabView;
+ import org.perazimchurch.app.domain.model.Sermon;
+ 
+ import org.perazimchurch.app.config.ChurchConfig;
+@@ -403,8 +404,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+                 openBibleOverviewAction(book, chapter, edition, BibleReaderDialog.OverviewPanel.STUDY);
+             }
+         });
+-        tabViews[TAB_GAMES] = buildContentTab("Games", "Play & Learn with Bible games.",
+-                "Open games hub", () -> org.perazimchurch.app.presentation.ui.games.GamesHubDialog.show(this));
++        tabViews[TAB_GAMES] = new GamesTabView(this);
+         for (int i = 0; i < tabViews.length; i++) {
+             // The dock has its own measured space; no overlay clearance is needed here.
+             tabViews[i].setBackground(null);
+@@ -481,6 +481,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+             switchTab(NavigationContract.TAB_ID_HOME);
+         }
+         refreshTabStyles();
++        if (currentTabIndex == TAB_GAMES && tabViews[TAB_GAMES] instanceof GamesTabView) {
++            ((GamesTabView) tabViews[TAB_GAMES]).activate();
++        }
+         org.perazimchurch.app.alerts.PerazimAlerts.reschedule(this);
+         org.perazimchurch.app.alerts.CommunityAlerts.configure(this);
+         refreshNotificationBadge();
+@@ -514,6 +517,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+     protected void onPause() {
+         super.onPause();
+         activityResumed = false;
++        if (tabViews[TAB_GAMES] instanceof GamesTabView) ((GamesTabView) tabViews[TAB_GAMES]).deactivate();
+         if (activeGuide != null) activeGuide.pauseDictation();
+         if (sermonsUiBinder != null && sermonsUiBinder.isPlaying()) {
+             sermonsUiBinder.pausePlayback();
+@@ -539,6 +543,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+ 
+     @Override
+     protected void onDestroy() {
++        if (tabViews[TAB_GAMES] instanceof GamesTabView) ((GamesTabView) tabViews[TAB_GAMES]).release();
+         if (memberAccessPrompt != null && memberAccessPrompt.isShowing()) memberAccessPrompt.dismiss();
+         memberAccessPrompt = null;
+         listenHandler.removeCallbacksAndMessages(null);
+@@ -550,6 +555,8 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+ 
+     @Override
+     public void onBackPressed() {
++        if (currentTabIndex == TAB_GAMES && tabViews[TAB_GAMES] instanceof GamesTabView
++                && ((GamesTabView) tabViews[TAB_GAMES]).goBackInside()) return;
+         if (sermonsUiBinder != null && sermonsUiBinder.isPlaying()) {
+             sermonsUiBinder.stopPlayback();
+             return;
+@@ -1010,10 +1017,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+             caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+             tab.addView(caption, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(15)));
+ 
+-            tab.setOnClickListener(v -> {
+-                if (!switchTab(index)) return;
+-                if (index == TAB_GAMES) org.perazimchurch.app.presentation.ui.games.GamesHubDialog.show(this);
+-            });
++            tab.setOnClickListener(v -> switchTab(index));
+             tab.setOnHoverListener((v, event) -> {
+                 // Pointer users can preview a label without selecting the destination.
+                 if (!v.isSelected()) {
+@@ -1041,7 +1045,6 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+         int destination = HOME_NAV_ORDER[position];
+         if (!switchTab(destination)) return;
+         closeReader.run();
+-        if (destination == TAB_GAMES) org.perazimchurch.app.presentation.ui.games.GamesHubDialog.show(this);
+     }
+ 
+     /** Profile is the right-hand action in the Bible reader's compact header. */
+@@ -1107,7 +1110,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+                 break;
+             case TAB_GAMES:
+                 title = "Play and learn";
+-                body = "Open the games hub and choose a Bible game to begin.";
++                body = "Choose a game or open All games to explore more.";
+                 break;
+             default:
+                 title = "Start at your own pace";
+@@ -1116,6 +1119,12 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+         return new org.perazimchurch.app.presentation.ui.RockerHelpDock.Tip(title, body);
+     }
+ 
++    /** Use the same docked Games tab for Home and Community overview shortcuts. */
++    public boolean showGamesTab() {
++        if (!(tabViews[TAB_GAMES] instanceof GamesTabView)) return false;
++        return switchTab(TAB_GAMES);
++    }
++
+     private boolean switchTab(int index) {
+         if (index < 0 || index >= tabViews.length) return false;
+         if (publicGuest() && PublicGuestAccess.requiresMember(index)) {
+@@ -1123,6 +1132,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+             return false;
+         }
+         if (currentTabIndex == index) return true;
++        if (currentTabIndex == TAB_GAMES && tabViews[TAB_GAMES] instanceof GamesTabView) {
++            ((GamesTabView) tabViews[TAB_GAMES]).deactivate();
++        }
+         currentTabIndex = index;
+         if (rockerHelpDock != null) rockerHelpDock.onSectionChanged();
+ 
+@@ -1130,6 +1142,9 @@ public class MainActivity extends Activity implements View.OnClickListener, Dial
+             tabViews[i].setVisibility(i == currentTabIndex ? View.VISIBLE : View.GONE);
+         }
+         refreshTabStyles();
++        if (currentTabIndex == TAB_GAMES && tabViews[TAB_GAMES] instanceof GamesTabView) {
++            ((GamesTabView) tabViews[TAB_GAMES]).activate();
++        }
+         if (currentTabIndex == 0 && homeUiBinder != null) homeUiBinder.refreshDailyReading();
+         if (currentTabIndex == TAB_BIBLE && tabViews[TAB_BIBLE] instanceof BibleTabOverviewView) {
+             ((BibleTabOverviewView) tabViews[TAB_BIBLE]).refresh();
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
+index 1df4511..d02ef79 100644
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
+@@ -117,6 +117,7 @@ public final class GamesHubDialog extends Dialog {
+ 
+     /** Set before showing when a single game should open straight away, for example from Home. */
+     private String pendingGame;
++    private boolean scoresOnly;
+ 
+     /** Opens the Games tab directly on one game. Unknown ids open the hub. */
+     public static void open(Activity activity, String gameId) {
+@@ -138,6 +139,8 @@ public final class GamesHubDialog extends Dialog {
+     public static void show(Activity activity) {
+         if (activity.isFinishing() || activity.isDestroyed()) return;
+         if (org.perazimchurch.app.BuildConfig.ILLUSTRATED_GAME_CHECKPOINT) {
++            if (activity instanceof org.perazimchurch.app.MainActivity
++                    && ((org.perazimchurch.app.MainActivity) activity).showGamesTab()) return;
+             IllustratedGameCheckpointActivity.open(activity, null);
+             return;
+         }
+@@ -156,6 +159,16 @@ public final class GamesHubDialog extends Dialog {
+         }
+     }
+ 
++    /** Access native scores and church leaderboard without opening the legacy game catalogue. */
++    static void showScoreArchive(Activity activity) {
++        if (activity.isFinishing() || activity.isDestroyed() || org.perazimchurch.app.BuildConfig.REVIEWED_GUEST_GAMES) return;
++        GamesHubDialog dialog = new GamesHubDialog(activity);
++        dialog.scoresOnly = true;
++        dialog.show();
++        Window window = dialog.getWindow();
++        if (window != null) window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++    }
++
+     /**
+      * A plain Dialog uses the framework's light Theme.Dialog, which paints a light window frame
+      * and light default text. Pick a Material theme that matches the app's current mode instead.
+@@ -308,6 +321,17 @@ public final class GamesHubDialog extends Dialog {
+ 
+     private void hub() {
+         if (!activeOwner()) return;
++        if (scoresOnly) {
++            screen("Game scores", "Scores from the classic games on this phone.", false);
++            statsBar();
++            for (GameDefinition game : GameCatalog.all()) {
++                String record = previousRecord(game.id());
++                if (!record.isEmpty() && !record.endsWith("not played yet")) text(record, 14, false);
++            }
++            leaderboardCard();
++            button("Done", true).setOnClickListener(v -> dismiss());
++            return;
++        }
+         GameAudio.get(activity).enterGame(null);
+         refreshGameSettings();
+         campaignId = null;
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java
+new file mode 100644
+index 0000000..cb33b6b
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java
+@@ -0,0 +1,123 @@
++package org.perazimchurch.app.presentation.ui.games;
++
++import android.app.Activity;
++import android.view.Gravity;
++import android.view.View;
++import android.webkit.WebView;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import java.util.Objects;
++
++import org.perazimchurch.app.BuildConfig;
++import org.perazimchurch.app.data.local.session.SessionManager;
++import org.perazimchurch.app.ui.theme.GlassKit;
++
++/** Hosts the real offline Games overview under the same top bar and navigation as other tabs. */
++public final class GamesTabView extends FrameLayout {
++    private final Activity owner;
++    private String account;
++    private WebView browser;
++    private boolean visibleTab;
++
++    public GamesTabView(Activity owner) {
++        super(owner);
++        this.owner = owner;
++    }
++
++    public void activate() {
++        visibleTab = true;
++        if (!BuildConfig.ILLUSTRATED_GAME_CHECKPOINT) {
++            if (getChildCount() == 0) {
++                status("Bible games are available in the classic layout.", () -> GamesHubDialog.show(owner));
++            }
++            return;
++        }
++        String active = activeUser();
++        if (!Objects.equals(active, account)) clearBrowser();
++        if (browser != null) {
++            browser.onResume();
++            refreshSavedState();
++            return;
++        }
++        account = active;
++        status("Opening Bible games…", null);
++        final WebView next = IllustratedGameCheckpointActivity.createWebView(owner, active, true, false);
++        browser = next;
++        addView(next, new FrameLayout.LayoutParams(-1,-1));
++        next.setVisibility(View.INVISIBLE);
++        next.evaluateJavascript(IllustratedGameCheckpointActivity.GAME_WEBVIEW_CAPABILITY_PROBE, result -> {
++            if (next != browser || owner.isFinishing() || owner.isDestroyed()) return;
++            if (!Objects.equals(account, activeUser())) {
++                clearBrowser();
++                if (visibleTab) activate();
++                return;
++            }
++            if (!"true".equals(result)) {
++                clearBrowser();
++                status("Games need an updated Android System WebView. Your saved progress has not changed.",
++                        this::activate);
++                return;
++            }
++            if (getChildCount() > 1 && getChildAt(0) != next) removeViewAt(0);
++            next.setVisibility(View.VISIBLE);
++            next.loadUrl(IllustratedGameCheckpointActivity.webRoot(active) + "index.html");
++            if (!visibleTab) next.onPause();
++        });
++    }
++
++    public void deactivate() {
++        visibleTab = false;
++        if (browser != null) browser.onPause();
++    }
++
++    public boolean goBackInside() {
++        if (browser == null || !browser.canGoBack()) return false;
++        browser.goBack();
++        return true;
++    }
++
++    public void release() { clearBrowser(); }
++
++    private String activeUser() {
++        return SessionManager.getInstance(owner).getActiveUserId();
++    }
++
++    private void refreshSavedState() {
++        if (browser == null || browser.getUrl() == null) return;
++        if (!browser.getUrl().startsWith(IllustratedGameCheckpointActivity.webRoot(account))) return;
++        browser.evaluateJavascript(IllustratedGameCheckpointActivity.themeScript(owner, true)
++                + "window.dispatchEvent(new Event('pageshow'));", null);
++    }
++
++    private void status(String message, Runnable action) {
++        removeAllViews();
++        LinearLayout column = new LinearLayout(owner);
++        column.setOrientation(LinearLayout.VERTICAL);
++        column.setGravity(Gravity.CENTER);
++        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
++        column.setPadding(pad,pad,pad,pad);
++        TextView note = GlassKit.text(owner, message, 15, false, GlassKit.body());
++        note.setGravity(Gravity.CENTER);
++        column.addView(note, GlassKit.matchWrap(owner,10));
++        if (action != null) {
++            TextView button = GlassKit.orangeButton(owner,
++                    BuildConfig.ILLUSTRATED_GAME_CHECKPOINT ? "Check again" : "Open classic games", 14);
++            button.setOnClickListener(v -> action.run());
++            column.addView(button, GlassKit.matchHeight(owner,48,0));
++        }
++        addView(column,new FrameLayout.LayoutParams(-1,-1));
++    }
++
++    private void clearBrowser() {
++        final WebView old = browser;
++        browser = null;
++        account = null;
++        removeAllViews();
++        if (old != null) {
++            old.stopLoading();
++            old.destroy();
++        }
++    }
++}
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java b/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java
+index 4417c9f..e900f32 100644
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/IllustratedGameCheckpointActivity.java
+@@ -31,7 +31,7 @@ import org.perazimchurch.app.ui.theme.AppDialogs;
+ public final class IllustratedGameCheckpointActivity extends Activity {
+     // Run on the initial empty WebView, before navigation/restore and without touching game storage.
+     // The probe itself parses as ES5; only its quoted test expression uses recent syntax.
+-    private static final String GAME_WEBVIEW_CAPABILITY_PROBE =
++    static final String GAME_WEBVIEW_CAPABILITY_PROBE =
+             "(function(){try{return typeof BigInt==='function'"
+             + "&&typeof Element.prototype.replaceChildren==='function'"
+             + "&&typeof Array.prototype.flatMap==='function'&&typeof Object.fromEntries==='function'"
+@@ -41,26 +41,79 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+ 
+     // Distinct offline origin per current account: Web Storage never mixes guests and members.
+     private String ownerId;
+-    private String host;
+     private String root;
+     private WebView web;
++    private static final String FROM_GAMES_TAB = "fromGamesTab";
++    private static final String GAME_PAGE = "gamePage";
+ 
+     static void open(Activity owner, String gameId) {
+         owner.startActivity(new Intent(owner, IllustratedGameCheckpointActivity.class).putExtra("gameId", gameId));
+     }
+ 
++    private static void openFromTab(Activity owner, String playPage) {
++        owner.startActivity(new Intent(owner, IllustratedGameCheckpointActivity.class)
++                .putExtra(FROM_GAMES_TAB, true).putExtra(GAME_PAGE, playPage));
++    }
++
++    static String webRoot(String ownerId) {
++        return "https://" + webHost(ownerId) + "/gamehub/";
++    }
++
++    private static String webHost(String ownerId) {
++        return "p-" + GamesHubDialog.ownerKey(ownerId).substring(0, 32) + ".games.perazim.invalid";
++    }
++
+     @Override protected void onCreate(Bundle saved) {
+         super.onCreate(saved);
+         if (!BuildConfig.ILLUSTRATED_GAME_CHECKPOINT) { finish(); return; }
+         ownerId = SessionManager.getInstance(this).getActiveUserId();
++        root = webRoot(ownerId);
++        boolean fromGamesTab = getIntent().getBooleanExtra(FROM_GAMES_TAB, false);
++        web = createWebView(this, ownerId, false, fromGamesTab);
++        if (Build.VERSION.SDK_INT >= 35) {
++            getWindow().setDecorFitsSystemWindows(false);
++            FrameLayout content = new FrameLayout(this);
++            content.setBackgroundColor(gameBackground(this));
++            content.setOnApplyWindowInsetsListener((v, insets) -> {
++                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
++                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
++                return insets;
++            });
++            content.addView(web, new FrameLayout.LayoutParams(-1,-1));
++            setContentView(content);
++            content.requestApplyInsets();
++        } else {
++            setContentView(web);
++        }
++        WebView current = web;
++        current.evaluateJavascript(GAME_WEBVIEW_CAPABILITY_PROBE, result -> {
++            if (web != current || isFinishing() || isDestroyed()) return;
++            if (!"true".equals(result)) {
++                showGamesWebViewHelp();
++                return;
++            }
++            if (BuildConfig.REVIEWED_GUEST_GAMES || saved == null || current.restoreState(saved) == null) {
++                String gameId = getIntent().getStringExtra("gameId");
++                if (BuildConfig.REVIEWED_GUEST_GAMES
++                        && !org.perazimchurch.app.presentation.ui.games.common.GameCatalog.inReviewedScope(gameId)) {
++                    gameId = null;
++                }
++                String page = fromGamesTab ? getIntent().getStringExtra(GAME_PAGE) : null;
++                current.loadUrl(root + (isPlayPage(ownerId, page) ? page : route(gameId)));
++            }
++        });
++    }
++
++    /** The tab and the player share exactly the same URL allowlist, offline origin and settings. */
++    static WebView createWebView(Activity owner, String ownerId, boolean embedded, boolean finishWhenHome) {
+         String ownerKey = GamesHubDialog.ownerKey(ownerId);
+-        host = "p-" + ownerKey.substring(0, 32) + ".games.perazim.invalid";
+-        root = "https://" + host + "/gamehub/";
+-        web = new WebView(this);
+-        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
++        String host = webHost(ownerId);
++        String root = webRoot(ownerId);
++        WebView web = new WebView(owner);
++        if ((owner.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+             WebView.setWebContentsDebuggingEnabled(true);
+         }
+-        web.setBackgroundColor(gameBackground());
++        web.setBackgroundColor(embedded ? Color.TRANSPARENT : gameBackground(owner));
+         WebSettings settings = web.getSettings();
+         settings.setJavaScriptEnabled(true);
+         settings.setDomStorageEnabled(true);
+@@ -70,38 +123,45 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+         settings.setAllowUniversalAccessFromFileURLs(false);
+         settings.setBlockNetworkLoads(true);
+         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+-        GameAudio previousAudio = GameAudio.get(this);
+-        previousAudio.bindAccount(getSharedPreferences("perazim_game_scores_v1", MODE_PRIVATE), ownerKey);
+-        String seedAudio = "window.PerazimFX?.seedPreferences({music:" + previousAudio.isMusicOn()
+-                + ",voice:" + previousAudio.isAnnouncerOn() + ",sfx:" + previousAudio.isSfxOn() + "})";
+-        previousAudio.leaveGames();
++        final String seedAudio;
++        if (embedded) {
++            seedAudio = null;
++        } else {
++            GameAudio previousAudio = GameAudio.get(owner);
++            previousAudio.bindAccount(owner.getSharedPreferences("perazim_game_scores_v1", MODE_PRIVATE), ownerKey);
++            seedAudio = "window.PerazimFX?.seedPreferences({music:" + previousAudio.isMusicOn()
++                    + ",voice:" + previousAudio.isAnnouncerOn() + ",sfx:" + previousAudio.isSfxOn() + "})";
++            previousAudio.leaveGames();
++        }
+         web.setWebViewClient(new WebViewClient() {
+             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                 Uri uri = req.getUrl();
+                 if (req.isForMainFrame() && (root + "previous-scores").equals(uri.toString())) {
+-                    if (BuildConfig.REVIEWED_GUEST_GAMES) return true;
+-                    view.evaluateJavascript("window.PerazimFX?.pauseAudio()", null);
+-                    GamesHubDialog.showPreviousScores(IllustratedGameCheckpointActivity.this);
++                    if (!BuildConfig.REVIEWED_GUEST_GAMES) GamesHubDialog.showScoreArchive(owner);
++                    return true;
++                }
++                String path = assetPath(host, uri);
++                if (path == null) return true;
++                if (req.isForMainFrame() && finishWhenHome && "gamehub/index.html".equals(path)) {
++                    owner.finish();
++                    return true;
++                }
++                if (req.isForMainFrame() && embedded && path.startsWith("gamehub/play/")) {
++                    String query = "daily=1".equals(uri.getEncodedQuery()) ? "?daily=1" : "";
++                    String page = path.substring("gamehub/".length()) + query;
++                    if (isPlayPage(ownerId, page)) openFromTab(owner, page);
+                     return true;
+                 }
+-                return assetPath(uri) == null;
++                return false;
+             }
+             @Override public void onPageFinished(WebView view, String url) {
+-                if (url.startsWith(root)) view.evaluateJavascript(seedAudio, null);
+-                if (BuildConfig.REVIEWED_GUEST_GAMES || !(root + "index.html").equals(url)) return;
+-                // Keep native scores and leaderboard available without sending them to the WebView.
+-                view.evaluateJavascript("(function(){if(document.getElementById('previous-game-scores'))return;"
+-                        + "var a=document.createElement('a');a.id='previous-game-scores';"
+-                        + "a.className='btn ghost small';a.href='previous-scores';"
+-                        + "a.textContent='Previous games & scores';"
+-                        + "var f=document.querySelector('.perazim-brand-footer');"
+-                        + "if(f)f.before(a);else(document.querySelector('main')||document.body).appendChild(a)})()",null);
++                if (seedAudio != null && url.startsWith(root)) view.evaluateJavascript(seedAudio, null);
+             }
+             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+-                String path = assetPath(req.getUrl());
++                String path = assetPath(host, req.getUrl());
+                 if (path == null || !"GET".equals(req.getMethod())) return error(403,"Forbidden");
+                 if ("gamehub/assets/brand/native-mode.js".equals(path)) {
+-                    byte[] script = themeScript().getBytes(StandardCharsets.UTF_8);
++                    byte[] script = themeScript(owner, embedded).getBytes(StandardCharsets.UTF_8);
+                     return new WebResourceResponse("text/javascript", "UTF-8", 200, "OK",
+                             Collections.singletonMap("Cache-Control", "no-store"),
+                             new ByteArrayInputStream(script));
+@@ -111,43 +171,18 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+                 if (type == null) return error(403,"Forbidden");
+                 try {
+                     return new WebResourceResponse(type, type.startsWith("text/") || ext.equals("json") ? "UTF-8" : null,
+-                            getAssets().open(path));
++                            owner.getAssets().open(path));
+                 } catch (IOException missing) {
+                     return error(404,"Not Found");
+                 }
+             }
+         });
+-        if (Build.VERSION.SDK_INT >= 35) {
+-            getWindow().setDecorFitsSystemWindows(false);
+-            FrameLayout content = new FrameLayout(this);
+-            content.setBackgroundColor(gameBackground());
+-            content.setOnApplyWindowInsetsListener((v, insets) -> {
+-                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+-                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+-                return insets;
+-            });
+-            content.addView(web, new FrameLayout.LayoutParams(-1,-1));
+-            setContentView(content);
+-            content.requestApplyInsets();
+-        } else {
+-            setContentView(web);
+-        }
+-        WebView current = web;
+-        current.evaluateJavascript(GAME_WEBVIEW_CAPABILITY_PROBE, result -> {
+-            if (web != current || isFinishing() || isDestroyed()) return;
+-            if (!"true".equals(result)) {
+-                showGamesWebViewHelp();
+-                return;
+-            }
+-            if (BuildConfig.REVIEWED_GUEST_GAMES || saved == null || current.restoreState(saved) == null) {
+-                String gameId = getIntent().getStringExtra("gameId");
+-                if (BuildConfig.REVIEWED_GUEST_GAMES
+-                        && !org.perazimchurch.app.presentation.ui.games.common.GameCatalog.inReviewedScope(gameId)) {
+-                    gameId = null;
+-                }
+-                current.loadUrl(root + route(gameId));
+-            }
+-        });
++        return web;
++    }
++
++    private static boolean isPlayPage(String ownerId, String page) {
++        if (page == null || !page.matches("play/[a-z-]+[.]html([?]daily=1)?")) return false;
++        return assetPath(webHost(ownerId), Uri.parse(webRoot(ownerId) + page)) != null;
+     }
+ 
+     private void showGamesWebViewHelp() {
+@@ -159,19 +194,20 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+                 .show();
+     }
+ 
+-    private boolean useLightGameTheme() {
+-        int choice = PerazimTheme.savedChoice(this);
+-        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
++    private static boolean useLightGameTheme(Activity owner) {
++        int choice = PerazimTheme.savedChoice(owner);
++        int night = owner.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+         return choice == PerazimTheme.CHOICE_LIGHT
+                 || (choice == PerazimTheme.CHOICE_SYSTEM && night != Configuration.UI_MODE_NIGHT_YES);
+     }
+ 
+-    private int gameBackground() {
+-        return useLightGameTheme() ? Color.rgb(248, 241, 251) : Color.rgb(42, 15, 51);
++    private static int gameBackground(Activity owner) {
++        return useLightGameTheme(owner) ? Color.rgb(248, 241, 251) : Color.rgb(42, 15, 51);
+     }
+ 
+-    private String themeScript() {
+-        return "document.documentElement.dataset.gamesTheme='" + (useLightGameTheme() ? "light" : "dark") + "';";
++    static String themeScript(Activity owner, boolean embedded) {
++        return "document.documentElement.dataset.gamesTheme='" + (useLightGameTheme(owner) ? "light" : "dark")
++                + "';" + (embedded ? "document.documentElement.dataset.gamesEmbedded='true';" : "");
+     }
+ 
+     static String route(String id) {
+@@ -189,7 +225,7 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+         }
+     }
+ 
+-    private String assetPath(Uri uri) {
++    private static String assetPath(String host, Uri uri) {
+         if (!"https".equals(uri.getScheme()) || !host.equals(uri.getEncodedAuthority())) return null;
+         String p = uri.getPath();
+         if (p == null || !p.startsWith("/gamehub/") || !p.matches("/gamehub/[a-zA-Z0-9_/.-]+")) return null;
+@@ -247,9 +283,9 @@ public final class IllustratedGameCheckpointActivity extends Activity {
+             finish(); return;
+         }
+         if (web != null) {
+-            web.setBackgroundColor(gameBackground());
++            web.setBackgroundColor(gameBackground(this));
+             web.onResume();
+-            web.evaluateJavascript("if(document.documentElement.hasAttribute('data-games-theme')){" + themeScript() + "}", null);
++            web.evaluateJavascript("if(document.documentElement.hasAttribute('data-games-theme')){" + themeScript(this, false) + "}", null);
+         }
+     }
+     @Override public void onBackPressed() {
