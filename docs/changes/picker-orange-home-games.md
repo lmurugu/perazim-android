@@ -1,0 +1,4 @@
+# Match Bible picker orange and simplify Daily Journey
+Editions: Main implementation and verification first. The frozen offline Guest is unchanged.
+Change: Use the actual selected Bible picker color #FF8A2B for active Listen/Home controls in both themes. Retain neutral inactive controls, no ambient page glow, and functional titles. Daily practice and Study tools are compact rows rather than nested buttons/cards. Keep existing routes and meaningful copy.
+Verification: Pin the previous installed build-89 SHA, compare APK identity and scoped contents, verify both themes on the Infinix and use the original Bible translation picker as the color control. Tap Daily reflections, Reading plans, and Listen/My Audio; separately verify any game change. Guest Community device-auth is isolated and not assumed verified.

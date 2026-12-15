@@ -1,0 +1,116 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -511,63 +511,83 @@
+             step.addView(journeyPathStates[i]);
+             card.addView(step);
+         }
++        journeyStreak = GlassKit.text(context, "", 12, true, GlassKit.accent());
++        card.addView(journeyStreak, GlassKit.matchWrap(context, 5));
++        TextView progress = GlassKit.text(context, "View full progress  ›", 13, true, GlassKit.accent());
++        progress.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
++        progress.setMinHeight(dp(48));
++        progress.setFocusable(true);
++        progress.setOnClickListener(v -> showJourneyProgress());
++        card.addView(progress);
++
++        addJourneyGroupHeading(card, "Daily practice");
+         addJourneyRow(card, R.drawable.gl_bookmark,
+                 "Daily reflections", "Private journal", this::openTodayReflection);
+-        journeyPlans = addJourneyRow(card, R.drawable.gl_book,
+-                "Reading plans", "", this::showReadingPlans);
+-        addJourneyRow(card, R.drawable.ic_hl_check,
+-                "Study check-in", "Optional questions", () -> GuidedStudySetup.checkIn(context));
+-        journeyStreak = GlassKit.text(context, "", 12, true, GlassKit.accent());
+-        card.addView(journeyStreak, GlassKit.matchWrap(context, 9));
+-        journeyPrayer = addJourneyRow(card, R.drawable.ic_christian_praying_hands,
++        journeyPrayer = addJourneyRow(card, R.drawable.gl_prayer,
+                 "Daily Prayer", "", this::showDailyPrayer);
+         journeyListen = addJourneyRow(card, R.drawable.gl_headphones,
+                 "Daily Listen", "", () ->
+                 DailyListenDialog.show(context, this::resolveUserId, this::journeyReading, this::refreshJourneyProgress));
+-
+         if (org.perazimchurch.app.navigation.PublicGuestSession.restricted(context)) {
+             addJourneyRow(card, R.drawable.gl_music, "My audio", "Files on this device", () ->
+                     context.startActivity(new android.content.Intent(context, org.perazimchurch.app.LocalBibleAudioActivity.class)
+                             .putExtra(org.perazimchurch.app.LocalBibleAudioActivity.EXTRA_LISTEN_MODE, true)));
+         }
+ 
+-        recentReviewDetail = addJourneyRow(card, R.drawable.ic_christian_bible,
++        addJourneyGroupHeading(card, "Study tools");
++        journeyPlans = addJourneyRow(card, R.drawable.gl_book,
++                "Reading plans", "", this::showReadingPlans);
++        addJourneyRow(card, R.drawable.ic_hl_check,
++                "Study check-in", "Optional questions", () -> GuidedStudySetup.checkIn(context));
++        recentReviewDetail = addJourneyRow(card, R.drawable.gl_search,
+                 "Review a recent passage", "", this::openRecentReview);
+-
+-        TextView progress = GlassKit.text(context, "View full progress  ›", 13, true, GlassKit.accent());
+-        progress.setGravity(Gravity.CENTER);
+-        progress.setMinHeight(dp(44));
+-        progress.setOnClickListener(v -> showJourneyProgress());
+-        card.addView(progress, GlassKit.matchWrap(context, 4));
+         updateBeginRoutineButtonText();
+         refreshJourneyProgress();
+         return card;
+     }
+ 
++    private void addJourneyGroupHeading(LinearLayout parent, String title) {
++        View divider = new View(context);
++        divider.setBackgroundColor((GlassKit.text() & 0x00ffffff) | 0x24000000);
++        parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
++        TextView heading = GlassKit.text(context, title, 14, true, GlassKit.text());
++        heading.setPadding(0, dp(10), 0, dp(2));
++        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
++        parent.addView(heading);
++    }
++
+     private TextView addJourneyRow(LinearLayout card, int iconRes,
+                                    String title, String detail, Runnable open) {
+         LinearLayout row = new LinearLayout(context);
+         row.setGravity(Gravity.CENTER_VERTICAL);
+         row.setMinimumHeight(dp(52));
+-        row.setPadding(dp(8), dp(5), dp(9), dp(5));
+-        row.setBackground(GlassKit.glassControl(context, 13));
+-        row.addView(GlassKit.iconBadge(context, iconRes, GlassKit.iconSquare(context, 10), 36, 18),
+-                new LinearLayout.LayoutParams(dp(36), dp(36)));
+-        View gap = new View(context);
+-        row.addView(gap, new LinearLayout.LayoutParams(dp(9), 1));
+-        row.addView(GlassKit.text(context, title, 13, true, GlassKit.text()),
+-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+-        TextView value = GlassKit.text(context, detail, 12, false, GlassKit.body());
+-        value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+-        value.setMaxWidth(dp(138));
++        row.setPadding(0, dp(4), 0, dp(4));
++        android.util.TypedValue feedback = new android.util.TypedValue();
++        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, feedback, true)
++                && feedback.resourceId != 0) row.setBackgroundResource(feedback.resourceId);
++        android.widget.ImageView icon = new android.widget.ImageView(context);
++        icon.setImageResource(iconRes);
++        icon.setColorFilter(GlassKit.text());
++        icon.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        row.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
++
++        LinearLayout labels = new LinearLayout(context);
++        labels.setOrientation(LinearLayout.VERTICAL);
++        labels.setPadding(dp(11), 0, dp(8), 0);
++        labels.addView(GlassKit.text(context, title, 14, true, GlassKit.text()));
++        TextView value = GlassKit.text(context, detail, 12, false, GlassKit.muted());
+         value.setMaxLines(2);
+         value.setEllipsize(TextUtils.TruncateAt.END);
+-        row.addView(value);
++        labels.addView(value);
++        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
++
++        TextView hint = GlassKit.text(context, "›", 20, false, GlassKit.muted());
++        hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        row.addView(hint);
+         row.setOnClickListener(v -> open.run());
+         row.setFocusable(true);
+-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+-        params.bottomMargin = dp(6);
+-        card.addView(row, params);
++        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+         return value;
+     }
+ 
