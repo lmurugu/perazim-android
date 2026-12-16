@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' version '8.9.1' }
+plugins { id 'com.android.application' version '9.5.3' }
 
 // Release checks (for example scripts/inspect_release_apk.py) can run on the
 // throwaway Android debug keystore instead: pass -PthrowawayReleaseCheck=true.
