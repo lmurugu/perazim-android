@@ -1,0 +1,158 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -85,14 +85,101 @@
+     protected void onStart() {
+         super.onStart();
+         if (actionBarView != null) attachActionBarAnchorListener();
++        revealReaderControls();
+     }
+ 
+     @Override
+     protected void onStop() {
++        readerControlsClock.removeCallbacks(readerControlsTimeout);
++        verseGestureActive = false;
+         detachActionBarAnchorListener();
+         super.onStop();
+     }
+ 
++    @Override
++    public void onWindowFocusChanged(boolean focused) {
++        super.onWindowFocusChanged(focused);
++        if (focused) revealReaderControls();
++        else {
++            readerControlsClock.removeCallbacks(readerControlsTimeout);
++            verseGestureActive = false;
++        }
++    }
++
++    @Override
++    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
++        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
++                && event.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK && !isSearchMode) revealReaderControls();
++        return super.dispatchKeyEvent(event);
++    }
++
++    @Override
++    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
++        int kind = event.getActionMasked();
++        if (kind == android.view.MotionEvent.ACTION_DOWN && !isSearchMode) {
++            verseGestureActive = true;
++            // Hidden controls have no touch targets. Reveal the reading chrome from
++            // the verse area without intercepting its normal tap, hold or scroll.
++            if (insideVerses(event) || !readerControlsHidden) revealReaderControls();
++        }
++        boolean handled = super.dispatchTouchEvent(event);
++        if (kind == android.view.MotionEvent.ACTION_UP || kind == android.view.MotionEvent.ACTION_CANCEL) {
++            verseGestureActive = false;
++            armReaderControlsTimer();
++        }
++        return handled;
++    }
++
++    private boolean insideVerses(android.view.MotionEvent event) {
++        return versesScrollView != null && versesScrollView.getGlobalVisibleRect(readerTouchBounds)
++                && readerTouchBounds.contains((int) event.getRawX(), (int) event.getRawY());
++    }
++
++    private boolean canHideReaderControls() {
++        if (!isShowing() || readerFrame == null || !readerFrame.hasWindowFocus() || isSearchMode
++                || currentVerses.isEmpty() || verseGestureActive || readerAudioExpanded
++                || selectMode || actionBarView != null || noteEditorView != null || notesPanelView != null) return false;
++        android.view.accessibility.AccessibilityManager access =
++                (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
++        if (access != null && access.isTouchExplorationEnabled()) return false;
++        // Never remove an actively keyboard-focused action.
++        for (View part : new View[]{btnBookChapterTitle, chapterMetaBar, chapterNavBar}) {
++            if (part != null && part.hasFocus()) return false;
++        }
++        return true;
++    }
++
++    private void armReaderControlsTimer() {
++        readerControlsClock.removeCallbacks(readerControlsTimeout);
++        if (!readerControlsHidden && canHideReaderControls()) {
++            readerControlsClock.postDelayed(readerControlsTimeout, READER_CONTROLS_IDLE_MS);
++        }
++    }
++
++    private void hideIdleReaderControls() {
++        if (!canHideReaderControls()) return;
++        readerControlsHidden = true;
++        for (View part : new View[]{btnBookChapterTitle, chapterMetaBar, chapterNavBar}) {
++            if (part == null || part.getVisibility() != View.VISIBLE) continue;
++            part.animate().cancel();
++            part.animate().alpha(0f).setDuration(140).withEndAction(() -> {
++                // INVISIBLE preserves verse positions and prevents invisible focus and taps.
++                if (readerControlsHidden && !isSearchMode) part.setVisibility(View.INVISIBLE);
++            }).start();
++        }
++    }
++
++    private void revealReaderControls() {
++        readerControlsHidden = false;
++        for (View part : new View[]{btnBookChapterTitle, chapterMetaBar, chapterNavBar}) {
++            if (part == null) continue;
++            part.animate().cancel();
++            part.setAlpha(1f);
++            part.setVisibility(isSearchMode && part != btnBookChapterTitle ? View.GONE : View.VISIBLE);
++        }
++        armReaderControlsTimer();
++    }
++
+     // --- CANONICAL THEME COLORS ---
+     private static int COLOR_PRIMARY_PURPLE() { return PerazimTheme.COLOR_PRIMARY_PURPLE; } // #681A7D
+     private static int COLOR_PURPLE_DARK() { return PerazimTheme.COLOR_PURPLE_DEEP; }     // #2D0938
+@@ -180,6 +267,12 @@
+     private TextView btnPrevChapter;
+     private TextView tvChapterProgress;
+     private View chapterMetaBar;
++    private static final long READER_CONTROLS_IDLE_MS = 2_000L;
++    private final android.os.Handler readerControlsClock = new android.os.Handler(android.os.Looper.getMainLooper());
++    private final Runnable readerControlsTimeout = this::hideIdleReaderControls;
++    private boolean verseGestureActive;
++    private boolean readerControlsHidden;
++    private final android.graphics.Rect readerTouchBounds = new android.graphics.Rect();
+     private FrameLayout readerAudioPanel;
+     private View readerAudioToggle;
+     private boolean readerAudioExpanded;
+@@ -587,6 +680,12 @@
+ 
+         versesScrollView = new ScrollView(getContext());
+         versesScrollView.setFillViewport(true);
++        versesScrollView.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
++            if (!isSearchMode && y != oldY) {
++                if (readerControlsHidden) revealReaderControls();
++                else armReaderControlsTimer();
++            }
++        });
+ 
+         LinearLayout scrollColumn = new LinearLayout(getContext());
+         scrollColumn.setOrientation(LinearLayout.VERTICAL);
+@@ -1444,6 +1543,7 @@
+         updateHeaderTitle();
+ 
+         isSearchMode = false;
++        revealReaderControls();
+         if (chapterMetaBar != null) chapterMetaBar.setVisibility(View.VISIBLE);
+         if (searchBarLayout != null) {
+             searchBarLayout.setVisibility(View.GONE);
+@@ -1472,7 +1572,10 @@
+             if (verses != null && !verses.isEmpty()) {
+                 currentVerses.clear();
+                 currentVerses.addAll(verses);
+-                if (!isSearchMode) renderVerseList(currentVerses, false);
++                if (!isSearchMode) {
++                    renderVerseList(currentVerses, false);
++                    revealReaderControls();
++                }
+                 syncChapterSpeech();
+                 if (!isSearchMode && pendingVersePicker) {
+                     pendingVersePicker = false;
+@@ -1769,6 +1872,7 @@
+     private void toggleSearchMode() {
+         dismissActionBar();
+         isSearchMode = !isSearchMode;
++        revealReaderControls();
+         if (!isSearchMode) stopSearchSpeech();
+         if (isSearchMode) setReaderAudioExpanded(false);
+         syncChapterSpeech();
