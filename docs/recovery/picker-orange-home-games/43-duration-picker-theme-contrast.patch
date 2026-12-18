@@ -1,0 +1,57 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -1627,15 +1627,20 @@
+         Spinner unit = new Spinner(context);
+         unit.setContentDescription("Duration unit");
+         length.setContentDescription("Duration amount");
+-        ArrayAdapter<String> units = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
+-                available >= 7 ? new String[]{"Days", "Weeks"} : new String[]{"Days"});
+-        unit.setAdapter(units);
++        java.util.List<String> units = available >= 7
++                ? java.util.Arrays.asList("Days", "Weeks") : java.util.Collections.singletonList("Days");
++        for (Spinner picker : new Spinner[]{unit, length}) {
++            picker.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassKit.muted()));
++            picker.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
++                    GlassKit.light() ? 0xFFFFFFFF : 0xFF3D1749));
++        }
++        unit.setAdapter(planPickerAdapter(units));
+         unit.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                 List<Integer> amounts = new ArrayList<>();
+                 int limit = position == 0 ? available : available / 7;
+                 for (int i = 1; i <= limit; i++) amounts.add(i);
+-                length.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, amounts));
++                length.setAdapter(planPickerAdapter(amounts));
+                 if (position == 0) length.setSelection(Math.min(6, available - 1));
+             }
+             @Override public void onNothingSelected(AdapterView<?> parent) { }
+@@ -1680,6 +1685,29 @@
+         dialog.show();
+     }
+ 
++    private <T> ArrayAdapter<T> planPickerAdapter(java.util.List<T> values) {
++        return new ArrayAdapter<T>(context, android.R.layout.simple_spinner_item, values) {
++            @Override public View getView(int position, View recycled, ViewGroup parent) {
++                return option(position, recycled);
++            }
++
++            @Override public View getDropDownView(int position, View recycled, ViewGroup parent) {
++                return option(position, recycled);
++            }
++
++            private TextView option(int position, View recycled) {
++                TextView row = recycled instanceof TextView ? (TextView) recycled : new TextView(context);
++                row.setText(String.valueOf(getItem(position)));
++                row.setTextSize(PerazimUiScale.BODY_SP);
++                row.setTextColor(GlassKit.text());
++                row.setGravity(Gravity.CENTER_VERTICAL);
++                row.setMinHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
++                row.setPadding(dp(12), 0, dp(12), 0);
++                return row;
++            }
++        };
++    }
++
+     private void showPlanHistory(String owner) {
+         if (!owner.equals(resolveUserId())) return;
+         LinearLayout list = new LinearLayout(context);
