@@ -1,0 +1,150 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -54,6 +54,7 @@
+ import org.perazimchurch.app.presentation.viewmodel.BibleViewModel;
+ import org.perazimchurch.app.presentation.viewmodel.ViewModelFactory;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ 
+ import org.perazimchurch.app.navigation.PublicGuestAccess;
+@@ -152,7 +153,7 @@
+     private final List<BibleVerse> searchResults = new ArrayList<>();
+     private boolean showSearchPrompt;
+     private ReadingSpeechStrip searchSpeech;
+-    private final Map<String, TextView> searchListenButtons = new HashMap<>();
++    private final Map<String, android.widget.ImageButton> searchListenButtons = new HashMap<>();
+     private String searchSpeechId;
+     private String searchSpeechAction = "Listen";
+     private String searchSpeechError;
+@@ -2503,28 +2504,25 @@
+             LinearLayout actions = new LinearLayout(getContext());
+             actions.setOrientation(LinearLayout.HORIZONTAL);
+             actions.setGravity(Gravity.CENTER_VERTICAL);
+-            LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, dp(34));
++            int hit = dp(PerazimUiScale.TOUCH_TARGET_DP);
++            LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, hit);
+             actionsParams.topMargin = dp(3);
+             row.addView(actions, actionsParams);
+-            TextView topic = searchResultAction("Save to topic", "Save this verse to a topic", v -> showTopicsCard(verse));
+-            TextView note = searchResultAction("Note", "Write a note on this verse", v -> showStudyNoteEditor(verse));
+-            TextView listen = searchResultAction("Listen", "Listen to " + formatCitation(verse),
+-                    v -> playSearchVerse(verse));
++            android.widget.ImageButton topic = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_topic,
++                    "Topic", "Save this verse to a topic", v -> showTopicsCard(verse));
++            android.widget.ImageButton note = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_edit,
++                    "Note", "Write a note on this verse", v -> showStudyNoteEditor(verse));
++            String citation = formatCitation(verse);
++            android.widget.ImageButton listen = searchResultAction(org.perazimchurch.app.R.drawable.gl_headphones,
++                    "Listen", "Listen to " + citation, v -> playSearchVerse(verse));
+             String listenId = searchSpeechId(verse);
+-            listen.setTag(formatCitation(verse));
++            listen.setTag(citation);
+             searchListenButtons.put(listenId, listen);
+             if (listenId.equals(searchSpeechId)) setSearchListenAction(listen, searchSpeechAction);
+-            TextView share = searchResultAction("Share", "Share this verse", v -> shareVerse(verse, formatCitation(verse)));
+-            int[] actionIcons = {org.perazimchurch.app.R.drawable.gl_bookmark, org.perazimchurch.app.R.drawable.ic_bar_edit,
+-                    org.perazimchurch.app.R.drawable.gl_headphones, org.perazimchurch.app.R.drawable.gl_share};
+-            TextView[] buttons = {topic,note,listen,share};
+-            for (int i=0; i<buttons.length; i++) {
+-                TextView action = buttons[i];
+-                action.setBackground(null);
+-                action.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+-                action.setPadding(dp(3),0,dp(2),0);
+-                searchActionIcon(action,actionIcons[i]);
+-                actions.addView(action,new LinearLayout.LayoutParams(0,dp(34),i==0 ? 1.28f : 1f));
++            android.widget.ImageButton share = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_share,
++                    "Share", "Share this verse", v -> shareVerse(verse, citation));
++            for (View action : new View[]{topic, note, listen, share}) {
++                actions.addView(action, new LinearLayout.LayoutParams(hit, hit));
+             }
+         }
+ 
+@@ -2565,25 +2563,17 @@
+         TextView citation = BibleReaderChrome.label(getContext(), formatCitation(verse), 14, true, BibleReaderChrome.ink());
+         header.addView(citation, new LinearLayout.LayoutParams(0, -2, 1f));
+ 
+-        ImageView bookmark = barIconRes(org.perazimchurch.app.R.drawable.gl_bookmark,
+-                verse.isFavorite() ? "Remove bookmark" : "Bookmark verse", null);
+-        bookmark.setColorFilter(verse.isFavorite() ? COLOR_ACCENT_ORANGE() : GlassKit.text());
+-        bookmark.setOnClickListener(v -> toggleSearchBookmark(verse));
+-        ImageView share = barIconRes(org.perazimchurch.app.R.drawable.ic_bar_share, "Share verse", null);
+-        share.setOnClickListener(v -> shareVerse(verse, formatCitation(verse)));
+-        for (ImageView icon : new ImageView[]{bookmark, share}) {
+-            icon.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+-            icon.setPadding(dp(9), dp(9), dp(9), dp(9));
+-            icon.setBackground(null);
+-            header.addView(icon);
+-        }
++        android.widget.ImageButton bookmark = searchResultAction(org.perazimchurch.app.R.drawable.gl_bookmark,
++                "Bookmark", verse.isFavorite() ? "Remove bookmark" : "Bookmark verse", v -> toggleSearchBookmark(verse));
++        bookmark.setSelected(verse.isFavorite());
++        bookmark.setImageTintList(GlassKit.pickerActionTint(verse.isFavorite(), GlassKit.text()));
++        header.addView(bookmark);
+         return header;
+     }
+ 
+-    private TextView searchResultAction(String label, String description, View.OnClickListener onClick) {
+-        TextView action = BibleReaderChrome.label(getContext(), label, 10, false, BibleReaderChrome.quiet());
+-        action.setGravity(Gravity.CENTER);
+-        BibleReaderChrome.fitOneLine(action,8,10);
++    private android.widget.ImageButton searchResultAction(int icon, String word, String description,
++                                                               View.OnClickListener onClick) {
++        android.widget.ImageButton action = GlassKit.plainAction(getContext(), icon, word);
+         action.setContentDescription(description);
+         action.setOnClickListener(onClick);
+         return action;
+@@ -2618,7 +2608,7 @@
+     }
+ 
+     private void stopSearchSpeech() {
+-        TextView previous = searchListenButtons.get(searchSpeechId);
++        android.widget.ImageButton previous = searchListenButtons.get(searchSpeechId);
+         searchSpeechId = null;
+         searchSpeechAction = "Listen";
+         searchSpeechError = null;
+@@ -2630,7 +2620,7 @@
+         if (searchSpeechId == null) return;
+         if (!action.equals(searchSpeechAction)) {
+             searchSpeechAction = action;
+-            TextView button = searchListenButtons.get(searchSpeechId);
++            android.widget.ImageButton button = searchListenButtons.get(searchSpeechId);
+             if (button != null) setSearchListenAction(button, action);
+         }
+         if (error != null && !error.equals(searchSpeechError)) {
+@@ -2639,9 +2629,21 @@
+         searchSpeechError = error;
+     }
+ 
+-    private static void setSearchListenAction(TextView button, String action) {
++    private static void setSearchListenAction(android.widget.ImageButton button, String action) {
+         String reference = String.valueOf(button.getTag());
+-        button.setText(action);
++        int icon;
++        switch (action) {
++            case "Pause": icon = org.perazimchurch.app.R.drawable.gl_pause; break;
++            case "Cancel": icon = org.perazimchurch.app.R.drawable.ic_bar_close; break;
++            case "Resume":
++            case "Retry": icon = org.perazimchurch.app.R.drawable.gl_play; break;
++            default: icon = org.perazimchurch.app.R.drawable.gl_headphones;
++        }
++        boolean engaged = "Pause".equals(action) || "Cancel".equals(action);
++        button.setImageResource(icon);
++        button.setSelected(engaged);
++        button.setImageTintList(GlassKit.pickerActionTint(engaged, GlassKit.text()));
++        GlassKit.describeAction(button, action);
+         button.setContentDescription(action + ("Listen".equals(action) ? " to " : " ") + reference);
+     }
+ 
+@@ -2651,8 +2653,9 @@
+         row.setPadding(0, 0, 0, 0);
+         if (isSearchResult) {
+             row.setBackground(BibleReaderChrome.panel(getContext(), GlassKit.light()
+-                    ? 0xfffefbfd : 0xff2d2236, 11, BibleReaderChrome.border()));
+-            row.setPadding(dp(10), dp(4), dp(9), dp(3));
++                    ? 0xfffefbfd : 0xff2d2236, PerazimUiScale.CARD_RADIUS_DP, BibleReaderChrome.border()));
++            row.setPadding(dp(PerazimUiScale.CARD_PADDING_DP), dp(6),
++                    dp(PerazimUiScale.CARD_PADDING_DP), dp(6));
+             return;
+         }
+         if (selectMode && !isSearchResult) {

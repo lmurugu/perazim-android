@@ -1,0 +1,142 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesTabView.java
+@@ -11,6 +11,8 @@
+ import java.util.Objects;
+ 
+ import org.perazimchurch.app.BuildConfig;
++import org.perazimchurch.app.R;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.data.local.session.SessionManager;
+ import org.perazimchurch.app.ui.theme.GlassKit;
+ 
+@@ -98,14 +100,16 @@
+         column.setGravity(Gravity.CENTER);
+         int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+         column.setPadding(pad,pad,pad,pad);
+-        TextView note = GlassKit.text(owner, message, 15, false, GlassKit.body());
++        TextView note = GlassKit.text(owner, message, PerazimUiScale.BODY_SP, false, GlassKit.body());
+         note.setGravity(Gravity.CENTER);
+         column.addView(note, GlassKit.matchWrap(owner,10));
+         if (action != null) {
+-            TextView button = GlassKit.orangeButton(owner,
+-                    BuildConfig.ILLUSTRATED_GAME_CHECKPOINT ? "Check again" : "Open classic games", 14);
++            boolean retry = BuildConfig.ILLUSTRATED_GAME_CHECKPOINT;
++            android.widget.ImageButton button = GlassKit.plainAction(owner,
++                    retry ? R.drawable.ic_refresh : R.drawable.gl_games, retry ? "Retry" : "Open games");
++            button.setContentDescription(retry ? "Check for updated Android System WebView" : "Open classic games");
+             button.setOnClickListener(v -> action.run());
+-            column.addView(button, GlassKit.matchHeight(owner,48,0));
++            column.addView(button);
+         }
+         addView(column,new FrameLayout.LayoutParams(-1,-1));
+     }
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/GamesHubDialog.java
+@@ -74,6 +74,8 @@
+ import org.perazimchurch.app.presentation.ui.games.common.GameResults;
+ import org.perazimchurch.app.ui.components.FeedbackManager;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
++import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ 
+ import java.nio.charset.StandardCharsets;
+ import java.security.MessageDigest;
+@@ -291,38 +293,31 @@
+         page.setPadding(dp(14), dp(16), dp(14), dp(28));
+         scroll.addView(page, new ScrollView.LayoutParams(-1, -2));
+         setContentView(scroll);
+-        // Small round glass back button, matching the mockups (not a full-width button).
+-        ImageView back = new ImageView(activity);
+-        back.setImageResource(org.perazimchurch.app.R.drawable.ic_back_round);
+-        back.setColorFilter(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        back.setPadding(dp(10), dp(10), dp(10), dp(10));
+-        back.setScaleType(ImageView.ScaleType.FIT_CENTER);
+-        back.setClickable(true);
++        boolean returnToHub = playing || campaignId != null;
++        android.widget.ImageButton back = GlassKit.plainAction(activity,
++                returnToHub ? org.perazimchurch.app.R.drawable.gl_back
++                        : org.perazimchurch.app.R.drawable.ic_bar_close,
++                returnToHub ? "Back" : "Close");
++        back.setContentDescription(returnToHub ? "Back to games" : "Close games");
+         back.setSoundEffectsEnabled(false);
+-        back.setContentDescription(playing ? "Back to games" : "Close games");
+-        GradientDrawable glass = new GradientDrawable();
+-        glass.setShape(GradientDrawable.OVAL);
+-        glass.setColor(PerazimTheme.COLOR_SURFACE_2);
+-        glass.setStroke(dp(1), PerazimTheme.COLOR_STROKE);
+-        back.setBackground(glass);
+         back.setOnClickListener(v -> {
+             hideKeyboard();
+             if (playing || campaignId != null) hub(); else dismiss();
+         });
+         LinearLayout header = new LinearLayout(activity);
+         header.setGravity(Gravity.CENTER_VERTICAL);
+-        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        header.addView(back);
+         TextView heading = new TextView(activity);
+         heading.setText(title);
+-        heading.setTextSize(24);
++        heading.setTextSize(PerazimUiScale.SHEET_TITLE_SP);
+         heading.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        heading.setTypeface(Typeface.create("serif", Typeface.BOLD));
++        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+         heading.setPadding(dp(10), 0, dp(2), 0);
+         androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
+         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+         if (playing || campaignId != null) header.addView(GameAudioSettings.button(activity));
+         page.addView(header, wrapParams(5));
+-        if (!subtitle.isEmpty()) text(subtitle, 13, false);
++        if (!subtitle.isEmpty()) text(subtitle, PerazimUiScale.SUPPORT_SP, false);
+         gap(16);
+     }
+ 
+@@ -348,7 +343,6 @@
+                 if (!record.isEmpty() && !record.endsWith("not played yet")) text(record, 14, false);
+             }
+             leaderboardCard();
+-            button("Done", true).setOnClickListener(v -> dismiss());
+             return;
+         }
+         GameAudio.get(activity).enterGame(null);
+@@ -361,7 +355,12 @@
+         gamesGallery();
+         statsBar();
+         todayCard();
+-        button("Game sound", false).setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
++        android.widget.ImageButton sound = GlassKit.plainAction(activity,
++                org.perazimchurch.app.R.drawable.gl_music, "Sound");
++        sound.setContentDescription("Game sound settings");
++        sound.setSoundEffectsEnabled(false);
++        sound.setOnClickListener(v -> GameAudioSettings.show(activity, scores, scorePrefix));
++        page.addView(sound);
+         leaderboardCard();
+         flushStars();
+         text("Stars stay on this phone. They go to the church leaderboard only for signed-in adult members, and your name shows only if you turn it on. Games do not change XP, streaks or Grace points.", 12, false);
+@@ -386,10 +385,9 @@
+         LinearLayout feature = new LinearLayout(activity);
+         feature.setOrientation(LinearLayout.HORIZONTAL);
+         feature.setGravity(Gravity.CENTER_VERTICAL);
+-        feature.setPadding(dp(12), dp(12), dp(12), dp(12));
+-        GradientDrawable featureFill = shape(PerazimTheme.COLOR_SURFACE_SOLID);
+-        featureFill.setStroke(dp(1), PerazimTheme.isLight() ? Color.parseColor("#E7D5EC") : Color.parseColor("#4A3554"));
+-        feature.setBackground(featureFill);
++        int inset = dp(PerazimUiScale.CARD_PADDING_DP);
++        feature.setPadding(inset, inset, inset, inset);
++        feature.setBackground(GlassKit.glass(activity, PerazimUiScale.CARD_RADIUS_DP));
+         LinearLayout.LayoutParams featureParams = new LinearLayout.LayoutParams(-1, -2);
+         featureParams.bottomMargin = dp(12);
+         page.addView(feature, featureParams);
+@@ -421,8 +419,12 @@
+             if (record.endsWith("not played yet")) record = "Progress saved on this phone";
+             else record = record.replace("Your best: ", "Best: ");
+             copy.addView(pickerText(record, 11, false, PerazimTheme.COLOR_TEXT_SECONDARY));
+-            Button resume = ui.button(copy, "Continue playing", true);
++            android.widget.ImageButton resume = GlassKit.plainAction(activity,
++                    org.perazimchurch.app.R.drawable.gl_play, "Resume");
++            resume.setContentDescription("Continue playing " + game(target.gameId).title());
++            resume.setSoundEffectsEnabled(false);
+             resume.setOnClickListener(v -> playLevel(target.gameId, target.level));
++            feature.addView(resume);
+         }
+     }
+ 

@@ -1,0 +1,28 @@
+--- a/src/gameCheckpoint/assets/gamehub/assets/brand/perazim-brand.js
++++ b/src/gameCheckpoint/assets/gamehub/assets/brand/perazim-brand.js
+@@ -16,7 +16,7 @@
+   }
+   function label(node) {
+     if (!node || node.nodeType !== 1 || node.classList.contains("perazim-brand-label")) return;
+-    if (!brand.test(node.textContent)) return;
++    if (node.classList.contains("games-footer") || !brand.test(node.textContent)) return;
+     node.classList.add("perazim-brand-label");
+     const old = node.querySelector(":scope > .seal");
+     if (old) old.replaceWith(mark());
+@@ -48,10 +48,12 @@
+       const footer = existingFooter || document.createElement("footer");
+       if (!existingFooter) wrap.append(footer);
+       // Stable label also prevents the generic branding observer inserting a duplicate.
+-      footer.classList.add("perazim-brand-footer", "perazim-brand-label");
+-      const wording = document.createElement("span");
+-      wording.textContent = "Perazim Games · Play offline";
+-      footer.replaceChildren(mark(), wording);
++      if (!footer.classList.contains("games-footer")) {
++        footer.classList.add("perazim-brand-footer", "perazim-brand-label");
++        const wording = document.createElement("span");
++        wording.textContent = "Perazim Games · Play offline";
++        footer.replaceChildren(mark(), wording);
++      }
+     }
+     new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(clean)))
+       .observe(document.body, {childList:true,subtree:true});

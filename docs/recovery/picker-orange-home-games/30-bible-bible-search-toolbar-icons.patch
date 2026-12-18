@@ -1,0 +1,161 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -804,27 +804,23 @@
+         panel.setLayoutParams(panelParams);
+         GlassKit.keep(panel);
+ 
+-        // Compact search field, matching the reference's single-line query + orange action.
++        // Match the Reading Plans search field and use one unboxed search action.
+         LinearLayout layout = new LinearLayout(getContext());
+         layout.setOrientation(LinearLayout.HORIZONTAL);
+         layout.setGravity(Gravity.CENTER_VERTICAL);
+-        panel.addView(layout, new LinearLayout.LayoutParams(-1, dp(43)));
++        int searchHit = dp(PerazimUiScale.TOUCH_TARGET_DP);
++        panel.addView(layout, new LinearLayout.LayoutParams(-1, searchHit));
+         GlassKit.keep(layout);
+         LinearLayout field = new LinearLayout(getContext());
+         field.setGravity(Gravity.CENTER_VERTICAL);
+         field.setBackground(BibleReaderChrome.panel(getContext(), BibleReaderChrome.paper(), 9, BibleReaderChrome.border()));
+-        ImageView queryIcon = new ImageView(getContext());
+-        queryIcon.setImageResource(org.perazimchurch.app.R.drawable.gl_search);
+-        queryIcon.setColorFilter(BibleReaderChrome.quiet());
+-        queryIcon.setPadding(dp(8), dp(8), dp(4), dp(8));
+-        queryIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-        field.addView(queryIcon, new LinearLayout.LayoutParams(dp(32), dp(37)));
+-        layout.addView(GlassKit.keep(field), new LinearLayout.LayoutParams(0, dp(40), 1f));
++        field.setPaddingRelative(dp(12), 0, 0, 0);
++        layout.addView(GlassKit.keep(field), new LinearLayout.LayoutParams(0, searchHit, 1f));
+ 
+         etSearchQuery = new EditText(getContext());
+         etSearchQuery.setHint("Find a verse or phrase");
+-        etSearchQuery.setHintTextColor(GlassKit.muted());
+-        etSearchQuery.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
++        etSearchQuery.setHintTextColor(GlassKit.body());
++        etSearchQuery.setTextSize(TypedValue.COMPLEX_UNIT_SP, PerazimUiScale.BODY_SP);
+         etSearchQuery.setTextColor(GlassKit.text());
+         etSearchQuery.setBackground(null);
+         etSearchQuery.setSingleLine(true);
+@@ -848,26 +844,17 @@
+         });
+         field.addView(etSearchQuery);
+ 
+-        ImageView go = new ImageView(getContext());
+-        go.setImageResource(org.perazimchurch.app.R.drawable.gl_search);
+-        go.setScaleType(ImageView.ScaleType.CENTER);
+-        go.setImageTintList(android.content.res.ColorStateList.valueOf(GlassKit.ORANGE));
+-        go.setContentDescription("Search");
+-        go.setFocusable(true);
++        android.widget.ImageButton go = GlassKit.plainAction(getContext(),
++                org.perazimchurch.app.R.drawable.gl_search, "Search");
+         go.setOnClickListener(v -> {
+             performSearch(etSearchQuery.getText().toString().trim());
+             hideKeyboard(etSearchQuery);
+         });
+-        LinearLayout.LayoutParams lpGo = new LinearLayout.LayoutParams(dp(48), dp(48));
+-        lpGo.leftMargin = dp(6);
+-        layout.addView(go, lpGo);
+-
+-        TextView clear = GlassKit.text(getContext(), "×", 22, false, GlassKit.muted());
+-        clear.setGravity(Gravity.CENTER);
++        layout.addView(go);
++
++        android.widget.ImageButton clear = GlassKit.plainAction(getContext(),
++                org.perazimchurch.app.R.drawable.ic_bar_close, "Clear");
+         clear.setContentDescription("Clear search");
+-        clear.setMinWidth(dp(34));
+-        clear.setMinHeight(dp(40));
+-        clear.setClickable(true);
+         clear.setOnClickListener(v -> {
+             if (!TextUtils.isEmpty(etSearchQuery.getText())) {
+                 stopSearchSpeech();
+@@ -891,25 +878,20 @@
+         LinearLayout tools = new LinearLayout(getContext());
+         tools.setOrientation(LinearLayout.HORIZONTAL);
+         tools.setGravity(Gravity.CENTER_VERTICAL);
+-        LinearLayout.LayoutParams toolsParams = new LinearLayout.LayoutParams(-1, dp(38));
++        LinearLayout.LayoutParams toolsParams = new LinearLayout.LayoutParams(-1, searchHit);
+         toolsParams.topMargin = dp(5);
+         panel.addView(tools, toolsParams);
+ 
+-        TextView notesButton = searchToolChip("Notes", "Open saved notes", v -> showNotesDialog());
+-        TextView topics = searchToolChip("Topics", "Open saved topics", v -> showTopicsCard(null));
+-        searchMatchButton = searchToolChip("Filter", "Choose search filters", v -> showSearchFilterOptions());
+-        TextView close = searchToolChip("Close", "Close Bible search", v -> toggleSearchMode());
+-        int[] icons = { org.perazimchurch.app.R.drawable.ic_bar_notes, org.perazimchurch.app.R.drawable.ic_bar_topic,
+-                org.perazimchurch.app.R.drawable.ic_bar_study };
+-        TextView[] chips = {notesButton, topics, searchMatchButton};
+-        for (int i=0; i<chips.length; i++) {
+-            searchActionIcon(chips[i],icons[i]);
+-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
+-            lp.rightMargin=dp(4);
+-            tools.addView(chips[i],lp);
+-        }
++        tools.addView(searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_notes,
++                "Notes", "Open saved notes", v -> showNotesDialog()));
++        tools.addView(searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_topic,
++                "Topics", "Open saved topics", v -> showTopicsCard(null)));
++        searchMatchButton = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_study,
++                "Filter", "Choose search filters", v -> showSearchFilterOptions());
++        tools.addView(searchMatchButton);
+         if (publicBiblePayload() && publicGuestBible() && GuestStudyCatalog.isPackaged(getContext())) {
+-            TextView library = searchToolChip("Study", "Open offline Bible Study Library", v -> {
++            android.widget.ImageButton library = searchResultAction(org.perazimchurch.app.R.drawable.gl_book,
++                    "Study", "Open offline Bible Study Library", v -> {
+                 final String search = etSearchQuery.getText().toString();
+                 GuestStudySheet.show(getContext(), search, new GuestStudySheet.Passage() {
+                     @Override public String label(int book, int chapter, int verse) {
+@@ -919,12 +901,11 @@
+                     }
+                 });
+             });
+-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(32));
+-            params.rightMargin = dp(4);
+-            tools.addView(library, params);
+-        }
+-        tools.addView(new View(getContext()),new LinearLayout.LayoutParams(0,1,1));
+-        tools.addView(close,new LinearLayout.LayoutParams(-2,dp(32)));
++            tools.addView(library);
++        }
++        tools.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
++        tools.addView(searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_close,
++                "Close", "Close Bible search", v -> toggleSearchMode()));
+ 
+         searchFilterSummary = GlassKit.text(getContext(), "", 11, true, GlassKit.muted());
+         searchFilterSummary.setGravity(Gravity.CENTER_VERTICAL);
+@@ -1801,7 +1782,7 @@
+     private static final String[] MATCH_MODES = {"Exact phrase", "Any term", "All terms", "At least N terms", "Research and meanings"};
+     private int searchMatchMode = 0;
+     private int searchMinimumTerms = 2;
+-    private TextView searchMatchButton;
++    private android.widget.ImageButton searchMatchButton;
+     private ReaderSearchFilter activeSearchFilter;
+     private boolean activeResearchSearch;
+     private String lastQuery = "";
+@@ -2546,16 +2527,6 @@
+         return row;
+     }
+ 
+-    private void searchActionIcon(TextView target, int res) {
+-        android.graphics.drawable.Drawable icon = getContext().getDrawable(res);
+-        if (icon == null) return;
+-        icon = icon.mutate();
+-        icon.setTint(BibleReaderChrome.quiet());
+-        icon.setBounds(0,0,dp(12),dp(12));
+-        target.setCompoundDrawablesRelative(icon,null,null,null);
+-        target.setCompoundDrawablePadding(dp(3));
+-    }
+-
+     private LinearLayout createSearchVerseHeader(final BibleVerse verse) {
+         LinearLayout header = new LinearLayout(getContext());
+         header.setOrientation(LinearLayout.HORIZONTAL);
+@@ -2635,8 +2606,8 @@
+         switch (action) {
+             case "Pause": icon = org.perazimchurch.app.R.drawable.gl_pause; break;
+             case "Cancel": icon = org.perazimchurch.app.R.drawable.ic_bar_close; break;
+-            case "Resume":
+-            case "Retry": icon = org.perazimchurch.app.R.drawable.gl_play; break;
++            case "Resume": icon = org.perazimchurch.app.R.drawable.gl_play; break;
++            case "Retry": icon = org.perazimchurch.app.R.drawable.ic_refresh; break;
+             default: icon = org.perazimchurch.app.R.drawable.gl_headphones;
+         }
+         boolean engaged = "Pause".equals(action) || "Cancel".equals(action);

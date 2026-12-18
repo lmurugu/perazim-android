@@ -1,0 +1,135 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -2414,24 +2414,31 @@
+         scroll.setBackground(PerazimTheme.createBackgroundGradient());
+         LinearLayout panel = new LinearLayout(this);
+         panel.setOrientation(LinearLayout.VERTICAL);
+-        panel.setPadding(dp(18), dp(12), dp(18), dp(20));
++        panel.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(12),
++                dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(20));
+         scroll.addView(panel);
+-        TextView collapse = GlassKit.glassButton(this, "⌄    Now playing", 15);
+-        collapse.setContentDescription("Collapse Now Playing");
++        LinearLayout heading = new LinearLayout(this);
++        heading.setGravity(Gravity.CENTER_VERTICAL);
++        TextView title = GlassKit.text(this, "Now playing", PerazimUiScale.SHEET_TITLE_SP, true, GlassKit.text());
++        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
++        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
++        android.widget.ImageButton collapse = GlassKit.plainAction(this, R.drawable.gl_back, "Collapse player");
++        collapse.setRotation(-90f);
+         collapse.setOnClickListener(v -> dialog.dismiss());
+-        panel.addView(collapse, new LinearLayout.LayoutParams(-1, dp(48)));
++        heading.addView(collapse);
++        panel.addView(heading);
+         ImageView artwork = new ImageView(this);
+         artwork.setImageBitmap(loadAssetBitmap("backgrounds/bg_sermons_lamp_portrait.png", 850));
+         artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+-        artwork.setBackground(GlassKit.glass(this, 22));
++        artwork.setBackground(GlassKit.glass(this, PerazimUiScale.HERO_RADIUS_DP));
+         artwork.setClipToOutline(true);
+         LinearLayout.LayoutParams artworkParams = new LinearLayout.LayoutParams(-1, dp(244));
+         artworkParams.setMargins(0, dp(13), 0, dp(14));
+         panel.addView(artwork, artworkParams);
+         panel.addView(GlassKit.text(this, current.getTitle(), 24, true, GlassKit.text()));
+-        panel.addView(GlassKit.text(this, current.getPreacher(), 13, false, GlassKit.muted()));
++        panel.addView(GlassKit.text(this, current.getPreacher(), PerazimUiScale.SUPPORT_SP, false, GlassKit.muted()));
+         android.widget.SeekBar seek = new android.widget.SeekBar(this);
+-        android.content.res.ColorStateList orange = android.content.res.ColorStateList.valueOf(COLOR_ACCENT_ORANGE);
++        android.content.res.ColorStateList orange = android.content.res.ColorStateList.valueOf(GlassKit.PICKER_ORANGE);
+         seek.setProgressTintList(orange);
+         seek.setThumbTintList(orange);
+         panel.addView(seek);
+@@ -2439,23 +2446,23 @@
+         panel.addView(time);
+         LinearLayout controls = new LinearLayout(this);
+         controls.setGravity(Gravity.CENTER);
+-        TextView play = GlassKit.orangeButton(this, "▶", 23);
+-        addListenPlayerControl(controls, "−15s", () -> sermonsUiBinder.seekPlayback(sermonsUiBinder.playbackPosition() - 15));
+-        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(68), dp(58));
+-        playParams.setMargins(dp(6), dp(7), dp(6), dp(7));
+-        controls.addView(play, playParams);
+-        play.setOnClickListener(v -> { sermonsUiBinder.togglePlayPause(); refreshListenMini(); });
+-        addListenPlayerControl(controls, "+30s", () -> sermonsUiBinder.seekPlayback(sermonsUiBinder.playbackPosition() + 30));
++        addListenPlayerControl(controls, R.drawable.listen_rewind, "Back 15 seconds",
++                () -> sermonsUiBinder.seekPlayback(sermonsUiBinder.playbackPosition() - 15));
++        android.widget.ImageButton play = addListenPlayerControl(controls, R.drawable.gl_play, "Play",
++                () -> { sermonsUiBinder.togglePlayPause(); refreshListenMini(); });
++        addListenPlayerControl(controls, R.drawable.listen_forward, "Forward 30 seconds",
++                () -> sermonsUiBinder.seekPlayback(sermonsUiBinder.playbackPosition() + 30));
+         panel.addView(controls);
+         LinearLayout extras = new LinearLayout(this);
+         extras.setGravity(Gravity.CENTER);
+-        addListenPlayerControl(extras, "Speed", () -> sermonsUiBinder.cycleSpeed());
+-        addListenPlayerControl(extras, "Sleep timer", () -> AppDialogs.builder(this).setTitle("Sleep timer")
++        android.widget.ImageButton speed = addListenPlayerControl(
++                extras, R.drawable.my_audio_speed, "Speed", () -> sermonsUiBinder.cycleSpeed());
++        addListenPlayerControl(extras, R.drawable.gl_moon, "Sleep timer", () -> AppDialogs.builder(this).setTitle("Sleep timer")
+                 .setItems(new String[]{"Off", "15 minutes", "30 minutes", "60 minutes"}, (d, choice) -> {
+                     listenHandler.removeCallbacks(listenSleep);
+                     if (choice > 0) listenHandler.postDelayed(listenSleep, new long[]{0, 15, 30, 60}[choice] * 60000);
+                 }).show());
+-        addListenPlayerControl(extras, "Stop", () -> {
++        addListenPlayerControl(extras, R.drawable.my_audio_stop, "Stop", () -> {
+             listenHandler.removeCallbacks(listenSleep);
+             sermonsUiBinder.stopPlayback();
+             refreshListenMini();
+@@ -2483,8 +2490,19 @@
+                     seek.setProgress(sermonsUiBinder.playbackPosition());
+                     time.setText(listenTime(sermonsUiBinder.playbackPosition()) + " / " + listenTime(sermonsUiBinder.playbackDuration()));
+                 }
+-                play.setText(sermonsUiBinder.isPlaying() ? "Ⅱ" : "▶");
+-                play.setContentDescription(sermonsUiBinder.isPlaying() ? "Pause" : "Play");
++                boolean playing = sermonsUiBinder.isPlaying();
++                String action = playing ? "Pause" : "Play";
++                if (!action.contentEquals(play.getContentDescription()) || !play.isSelected() && playing) {
++                    play.setImageResource(playing ? R.drawable.gl_pause : R.drawable.gl_play);
++                    play.setSelected(playing);
++                    GlassKit.describeAction(play, action);
++                }
++                float rate = sermonsUiBinder.getPlaybackSpeed();
++                String speedDescription = "Speed, " + rate + "×";
++                if (!speedDescription.contentEquals(speed.getContentDescription())) {
++                    GlassKit.describeAction(speed, speedDescription);
++                    speed.setSelected(rate != 1f);
++                }
+                 refreshListenMini();
+                 listenHandler.postDelayed(this, 250);
+             }
+@@ -2495,13 +2513,15 @@
+         listenHandler.post(update);
+     }
+ 
+-    private void addListenPlayerControl(LinearLayout row, String title, Runnable action) {
+-        TextView button = GlassKit.glassButton(this, title, 12);
++    private android.widget.ImageButton addListenPlayerControl(
++            LinearLayout row, int icon, String title, Runnable action) {
++        android.widget.ImageButton button = GlassKit.plainAction(this, icon, title);
+         button.setOnClickListener(v -> action.run());
+-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(48));
++        int touch = dp(PerazimUiScale.TOUCH_TARGET_DP);
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(touch, touch);
+         lp.setMargins(dp(3), dp(5), dp(3), 0);
+-        button.setPadding(dp(9), 0, dp(9), 0);
+         row.addView(button, lp);
++        return button;
+     }
+ 
+     private String listenTime(int seconds) {
+--- /dev/null
++++ b/src/main/res/drawable/listen_rewind.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="24" android:viewportHeight="24">
++    <path android:pathData="M4,11 L9,6 M4,11 L9,16 M4,11 H14 C17.3,11 20,13.7 20,17" android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
++</vector>
+--- /dev/null
++++ b/src/main/res/drawable/listen_forward.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="24" android:viewportHeight="24">
++    <path android:pathData="M20,11 L15,6 M20,11 L15,16 M20,11 H10 C6.7,11 4,13.7 4,17" android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
++</vector>

@@ -1,0 +1,152 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -3203,13 +3203,13 @@
+         scroll.setBackground(PerazimTheme.createBackgroundGradient());
+         LinearLayout col = new LinearLayout(this);
+         col.setOrientation(LinearLayout.VERTICAL);
+-        col.setPadding(dp(16), dp(12), dp(16), dp(18));
+-        col.addView(GlassKit.text(this, "Give", 26, true, GlassKit.text()));
+-        col.addView(GlassKit.text(this, "Support the work of the church", 13, false,
++        col.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(12), dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(18));
++        col.addView(GlassKit.text(this, "Give", PerazimUiScale.SCREEN_TITLE_SP, true, GlassKit.text()));
++        col.addView(GlassKit.text(this, "Support the work of the church", PerazimUiScale.SUPPORT_SP, false,
+                 GlassKit.muted()), GlassKit.matchWrap(this, 4));
+ 
+         FrameLayout hero = new FrameLayout(this);
+-        hero.setBackground(GlassKit.glass(this, 22));
++        hero.setBackground(GlassKit.glass(this, PerazimUiScale.HERO_RADIUS_DP));
+         hero.setClipToOutline(true);
+         ImageView artwork = new ImageView(this);
+         artwork.setImageResource(R.drawable.approved_giving_harvest);
+@@ -3231,7 +3231,7 @@
+         hero.addView(story, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+         col.addView(hero, GlassKit.matchHeight(this, 158, 14));
+ 
+-        LinearLayout payment = GlassKit.card(this, 18, 13);
++        LinearLayout payment = GlassKit.card(this, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         payment.setOrientation(LinearLayout.HORIZONTAL);
+         payment.setGravity(Gravity.CENTER_VERTICAL);
+         LinearLayout details = new LinearLayout(this);
+@@ -3241,13 +3241,8 @@
+         number.setLetterSpacing(.04f);
+         details.addView(number, GlassKit.matchWrap(this, 4));
+         payment.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
+-        ImageView copy = new ImageView(this);
+-        copy.setImageResource(R.drawable.gl_copy);
+-        copy.setColorFilter(GlassKit.text(), PorterDuff.Mode.SRC_IN);
+-        copy.setPadding(dp(13), dp(13), dp(13), dp(13));
+-        copy.setBackground(GlassKit.glassControl(this, 16));
++        ImageView copy = GlassKit.plainAction(this, R.drawable.gl_copy, "Copy");
+         copy.setContentDescription("Copy Paybill number");
+-        copy.setFocusable(true);
+         copy.setOnClickListener(v -> {
+             android.content.ClipboardManager cm =
+                     (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+@@ -3256,31 +3251,29 @@
+                 Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+             }
+         });
+-        if (Build.VERSION.SDK_INT >= 26) copy.setTooltipText("Copy");
+-        payment.addView(copy, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        payment.addView(copy);
+         col.addView(payment, GlassKit.matchWrap(this, 12));
+ 
+-        LinearLayout instructions = GlassKit.card(this, 18, 13);
++        LinearLayout instructions = GlassKit.card(this, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         instructions.setOrientation(LinearLayout.HORIZONTAL);
+         instructions.setGravity(Gravity.CENTER_VERTICAL);
+         instructions.setMinimumHeight(dp(64));
+         LinearLayout body = new LinearLayout(this);
+         body.setOrientation(LinearLayout.VERTICAL);
+-        body.addView(GlassKit.text(this, "Giving instructions", 15, true, GlassKit.text()));
+-        body.addView(GlassKit.text(this, "Pay in M-Pesa", 12, false, GlassKit.muted()),
++        body.addView(GlassKit.text(this, "Giving instructions", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text()));
++        body.addView(GlassKit.text(this, "Pay in M-Pesa", PerazimUiScale.SUPPORT_SP, false, GlassKit.muted()),
+                 GlassKit.matchWrap(this, 3));
+         instructions.addView(body, new LinearLayout.LayoutParams(0, -2, 1f));
+         TextView chevron = GlassKit.text(this, "›", 25, false, GlassKit.text());
+         chevron.setGravity(Gravity.CENTER);
+         chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-        chevron.setBackground(GlassKit.glassControl(this, 16));
+         instructions.addView(chevron, new LinearLayout.LayoutParams(dp(48), dp(48)));
+         instructions.setFocusable(true);
+         instructions.setContentDescription("Giving instructions");
+         instructions.setOnClickListener(v -> showGivingDialog());
+         col.addView(instructions, GlassKit.matchWrap(this, 10));
+ 
+-        TextView note = GlassKit.text(this, "Perazim does not store payment details.", 12, false, GlassKit.muted());
++        TextView note = GlassKit.text(this, "Perazim does not store payment details.", PerazimUiScale.SUPPORT_SP, false, GlassKit.muted());
+         note.setLineSpacing(0f, 1.3f);
+         col.addView(note, GlassKit.matchWrap(this, 12));
+         scroll.addView(col);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/GivingDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/GivingDialog.java
+@@ -35,6 +35,7 @@
+ 
+ import org.perazimchurch.app.navigation.ChurchIntentManager;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ 
+ import java.util.ArrayList;
+@@ -70,19 +71,18 @@
+ 
+         LinearLayout container = new LinearLayout(context);
+         container.setOrientation(LinearLayout.VERTICAL);
+-        container.setPadding(dp(context, 16), dp(context, 4), dp(context, 16), dp(context, 16));
++        container.setPadding(dp(context, PerazimUiScale.CONTENT_GUTTER_DP), dp(context, 4),
++                dp(context, PerazimUiScale.CONTENT_GUTTER_DP), dp(context, 16));
+         TextView explanation = GlassKit.text(context,
+                 "Open M-Pesa, select Paybill, and enter " + ChurchConfig.MPESA_PAYBILL + ".",
+-                14, false, GlassKit.muted());
++                PerazimUiScale.BODY_SP, false, GlassKit.body());
+         container.addView(explanation);
+-        TextView privacy = GlassKit.text(context, "Copy only; no payment is sent.", 12, false, GlassKit.muted());
++        TextView privacy = GlassKit.text(context, "Copy only; no payment is sent.", PerazimUiScale.SUPPORT_SP, false, GlassKit.muted());
+         container.addView(privacy, GlassKit.matchWrap(context, 4));
+ 
+         // 2. Paybill Details Box on Surface 2 Gradient
+-        LinearLayout paybillBox = new LinearLayout(context);
+-        paybillBox.setOrientation(LinearLayout.VERTICAL);
+-        paybillBox.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14));
+-        paybillBox.setBackground(GlassKit.glass(context, 18));
++        LinearLayout paybillBox = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP,
++                PerazimUiScale.CARD_PADDING_DP);
+ 
+         TextView tvPaybillLabel = new TextView(context);
+         tvPaybillLabel.setText("SAFARICOM M-PESA PAYBILL");
+@@ -105,13 +105,9 @@
+         tvPaybillNum.setLayoutParams(lpPbNum);
+         pbRow.addView(tvPaybillNum);
+ 
+-        Button btnCopyPaybill = new Button(context);
+-        btnCopyPaybill.setText("Copy Paybill");
+-        btnCopyPaybill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+-        btnCopyPaybill.setTypeface(Typeface.DEFAULT_BOLD);
+-        btnCopyPaybill.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        btnCopyPaybill.setBackground(GlassKit.glassControl(context, 14));
+-        btnCopyPaybill.setPadding(dp(context, 12), dp(context, 6), dp(context, 12), dp(context, 6));
++        android.widget.ImageButton btnCopyPaybill = GlassKit.plainAction(context,
++                org.perazimchurch.app.R.drawable.gl_copy, "Copy");
++        btnCopyPaybill.setContentDescription("Copy Paybill number");
+         pbRow.addView(btnCopyPaybill);
+         paybillBox.addView(pbRow);
+ 
+@@ -198,7 +194,7 @@
+ 
+         final EditText etAmount = new EditText(context);
+         etAmount.setHint("Enter amount in KES (e.g. 1000)");
+-        etAmount.setHintTextColor(PerazimTheme.COLOR_TEXT_DISABLED);
++        etAmount.setHintTextColor(GlassKit.body());
+         etAmount.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+         etAmount.setInputType(InputType.TYPE_CLASS_NUMBER);
+         etAmount.setText("1000");
+@@ -278,7 +274,7 @@
+         // 7. Mandatory Trust Note
+         TextView tvTrust = new TextView(context);
+         tvTrust.setText("Giving is processed directly by Safaricom M-Pesa. Perazim app never asks for or stores your M-Pesa PIN.");
+-        tvTrust.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
++        tvTrust.setTextSize(TypedValue.COMPLEX_UNIT_SP, PerazimUiScale.SUPPORT_SP);
+         tvTrust.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
+         tvTrust.setGravity(Gravity.CENTER);
+         tvTrust.setPadding(0, dp(context, 10), 0, dp(context, 4));
