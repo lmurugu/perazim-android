@@ -1,0 +1,884 @@
+--- a/src/main/java/org/perazimchurch/app/bible/ReaderSearchFilter.java
++++ b/src/main/java/org/perazimchurch/app/bible/ReaderSearchFilter.java
+@@ -12,15 +12,22 @@
+ /** Whole words and adjacent phrases within a single verse. Compatibility-normalizes search glyphs;
+  * all match offsets still refer to the original, unmodified verse string. */
+ public final class ReaderSearchFilter {
+-    public enum Mode { EXACT, ANY, ALL, AT_LEAST }
++    public enum Mode { EXACT, ANY, ALL, AT_LEAST, FORGIVING }
+ 
+     private static final Pattern WORD = Pattern.compile(
+             "[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*(?:['’][\\p{L}\\p{N}\\p{M}]+)*");
+     private static final Pattern TERM = Pattern.compile("\"([^\"]*)\"|([^\\s,\"]+)");
+     private final List<List<String>> terms;
+     private final int required;
++    private final ForgivingBibleSearch forgiving;
+ 
+     public ReaderSearchFilter(String query, Mode mode, int minimum) {
++        this(query, mode, minimum, "", false);
++    }
++
++    public ReaderSearchFilter(String query, Mode mode, int minimum, String mustInclude, boolean once) {
++        forgiving = mode == Mode.FORGIVING ? new ForgivingBibleSearch(query == null ? "" : query,
++                mustInclude == null ? "" : mustInclude, once) : null;
+         String input = query == null ? "" : query.replace('“', '"').replace('”', '"');
+         Set<List<String>> unique = new LinkedHashSet<>();
+         if (mode == Mode.EXACT) {
+@@ -34,10 +41,16 @@
+     }
+ 
+     public boolean isValid() {
++        if (forgiving != null) return forgiving.isValid();
+         return required > 0 && required <= terms.size();
+     }
+ 
+-    public int termCount() { return terms.size(); }
++    public int termCount() { return forgiving == null ? terms.size() : forgiving.termCount(); }
++
++    public boolean isForgiving() { return forgiving != null; }
++
++    /** A negative value is a nonmatch; higher values are better wording matches. */
++    public int score(String verse) { return forgiving != null ? forgiving.score(verse) : (matches(verse) ? 0 : -1); }
+ 
+     /**
+      * A verse that matches any term must contain at least one selected anchor if its
+@@ -45,6 +58,7 @@
+      * be retained: SQLite lower() does not implement NFKC or Unicode case folding.
+      */
+     public List<String> asciiCandidateAnchors() {
++        if (forgiving != null) return forgiving.anchors();
+         Set<String> anchors = new LinkedHashSet<>();
+         if (terms.size() > 12) return new ArrayList<>();
+         for (List<String> term : terms) {
+@@ -68,6 +82,7 @@
+     }
+ 
+     public boolean matches(String verse) {
++        if (forgiving != null) return forgiving.score(verse) >= 0;
+         if (!isValid() || verse == null) return false;
+         List<Token> tokens = tokenize(verse);
+         int count = 0;
+@@ -84,6 +99,7 @@
+     }
+ 
+     public List<int[]> highlights(String verse) {
++        if (forgiving != null) return forgiving.highlights(verse);
+         List<int[]> spans = new ArrayList<>();
+         if (!isValid() || verse == null) return spans;
+         List<Token> tokens = tokenize(verse);
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/bible/ForgivingBibleSearch.java
+@@ -0,0 +1,181 @@
++package org.perazimchurch.app.bible;
++
++import java.text.Normalizer;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** Bounded, offline wording variants. Required words stay literal, including optional occurrence counts. */
++final class ForgivingBibleSearch {
++    private static final Pattern WORD = Pattern.compile(
++            "[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*(?:['’][\\p{L}\\p{N}\\p{M}]+)*");
++    private static final Set<String> COMMON = new HashSet<>(Arrays.asList(
++            "a","an","and","as","at","be","by","for","from","had","has","have","he","her","him","his",
++            "i","in","is","it","its","my","of","on","or","our","own","so","that","the","their","them",
++            "they","this","to","unto","was","we","were","when","which","with","you","your"));
++    private static final Map<String, String[]> VARIANTS = new HashMap<>();
++    static {
++        group("purpose","purposes","will","plan","plans","counsel","counsels","intention","intentions");
++        group("serve","serves","served","serving","serveth");
++        group("generation","generations");
++        group("love","loved","loves","loveth","loving");
++        group("charity","charitable");
++        group("neighbor","neighbors","neighbour","neighbours");
++        group("honor","honors","honour","honours");
++        group("fear","fears","feared","fearful","afraid","frightened","dismayed");
++        group("strength","strengthen","strengthens","strengthened","strong");
++        group("wait","waits","waited","waiting","hope","hopes","hoped");
++        group("word","words","saying","sayings");
++        group("abide","abides","abideth","remain","remains","remained","dwells","dwell");
++        group("faith","believe","believes","believed","believeth","believing","trust","trusts","trusted");
++        group("mercy","mercies","compassion","compassionate");
++        group("steadfast","faithful","unfailing");
++        group("forgive","forgives","forgiven","forgave","forgiveness","pardon","pardoned");
++        group("peace","peaceful");
++        group("seek","seeks","seeketh","seeking","sought");
++        group("heart","hearts");
++        group("pray","prays","prayed","praying","prayer","prayers");
++    }
++    private static void group(String... words) {
++        for (String word : words) VARIANTS.put(word, words);
++    }
++
++    private final Map<String, String> clues = new LinkedHashMap<>();
++    private final Set<String> mandatory = new HashSet<>();
++    private final Map<String, Integer> clueIndex = new HashMap<>();
++    private final Map<String, Integer> weights = new HashMap<>();
++    private final String[] requiredWords;
++    private final boolean once;
++    private final boolean valid;
++
++    ForgivingBibleSearch(String query, String required, boolean once) {
++        this.once = once;
++        Matcher words = WORD.matcher(required);
++        while (words.find() && mandatory.size() <= 8) mandatory.add(normalize(words.group()));
++        requiredWords = mandatory.toArray(new String[0]);
++        words = WORD.matcher(query);
++        while (words.find() && clues.size() < 12) {
++            String word = normalize(words.group());
++            if (COMMON.contains(word) || mandatory.contains(word)) continue;
++            String[] variants = VARIANTS.get(word);
++            if (variants != null) {
++                boolean overlaps = false;
++                for (String variant : variants) if (mandatory.contains(variant)) overlaps = true;
++                if (overlaps) continue; // Required lexical evidence cannot be counted twice.
++            }
++            clues.putIfAbsent(variants == null ? word : variants[0], word);
++        }
++        int position = 0;
++        for (String original : clues.values()) {
++            String[] alternatives = VARIANTS.getOrDefault(original, new String[]{original});
++            for (String alternative : alternatives) {
++                clueIndex.put(alternative, position);
++                weights.put(alternative, alternative.equals(original) ? 8 : 4);
++            }
++            position++;
++        }
++        // Charity and love overlap in some editions, but don't collapse both user clues into one hit.
++        if (!clueIndex.containsKey("charity") && clueIndex.containsKey("love")) {
++            clueIndex.put("charity", clueIndex.get("love"));
++            weights.put("charity", 4);
++        }
++        valid = requiredWords.length <= 8 && (required.trim().isEmpty() || requiredWords.length > 0)
++                && (!mandatory.isEmpty() || !clues.isEmpty());
++    }
++
++    boolean isValid() { return valid; }
++    int termCount() { return mandatory.size() + clues.size(); }
++
++    List<String> anchors() {
++        if (!mandatory.isEmpty()) {
++            String best = "";
++            for (String word : mandatory) {
++                if (word.length() > best.length() && word.matches("[a-z0-9]+")) best = word;
++            }
++            return best.isEmpty() ? Collections.emptyList() : Collections.singletonList(best);
++        }
++        // If k distinct concepts must match, at least one of any n-k+1 groups must match.
++        // Prefer groups with fewer variants so the SQL prefilter remains a true superset.
++        List<List<String>> groups = new ArrayList<>();
++        for (int i = 0; i < clues.size(); i++) groups.add(new ArrayList<>());
++        for (Map.Entry<String, Integer> token : clueIndex.entrySet()) groups.get(token.getValue()).add(token.getKey());
++        groups.removeIf(g -> g.stream().anyMatch(word -> !word.matches("[a-z0-9]+")));
++        groups.sort(java.util.Comparator.comparingInt(List::size));
++        int need = clues.size() - minimumClues() + 1;
++        if (groups.size() < need) return Collections.emptyList();
++        List<String> anchors = new ArrayList<>();
++        for (int i = 0; i < need; i++) anchors.addAll(groups.get(i));
++        return anchors.size() <= 12 ? anchors : Collections.emptyList();
++    }
++
++    private int minimumClues() { return Math.max(1, (3 * clues.size() + 4) / 5); }
++
++    int score(String verse) {
++        if (!valid || verse == null) return -1;
++        Matcher matcher = WORD.matcher(verse);
++        long best = 0L; // Independent 4-bit weights for up to 12 clues.
++        int requiredSeen = 0;
++        int first = -1, last = -1, position = 0;
++        while (matcher.find()) {
++            String token = normalize(matcher.group());
++            Integer index = clueIndex.get(token);
++            boolean matched = index != null;
++            if (index != null) {
++                int shift = index * 4;
++                long weight = weights.get(token);
++                if (weight > ((best >>> shift) & 15L)) best = (best & ~(15L << shift)) | (weight << shift);
++            }
++            for (int i = 0; i < requiredWords.length; i++) {
++                if (!requiredWords[i].equals(token)) continue;
++                if (once && (requiredSeen & (1 << i)) != 0) return -1;
++                requiredSeen |= 1 << i;
++                matched = true;
++            }
++            if (matched) {
++                if (first < 0) first = position;
++                last = position;
++            }
++            position++;
++        }
++        if (requiredSeen != (1 << requiredWords.length) - 1) return -1;
++        int groups = 0, weight = 0;
++        for (int i = 0; i < clues.size(); i++) {
++            int w = (int) ((best >>> (i * 4)) & 15L);
++            if (w > 0) groups++;
++            weight += w;
++        }
++        if (mandatory.isEmpty() && groups < minimumClues()) return -1;
++        // Coverage dominates; verbatim wording and compact matches break ties ahead of verse order.
++        return groups * 200 + weight * 10 + Math.max(0, 20 - (last - first));
++    }
++
++    List<int[]> highlights(String verse) {
++        List<int[]> spans = new ArrayList<>();
++        if (score(verse) < 0) return spans;
++        Matcher words = WORD.matcher(verse);
++        while (words.find()) {
++            String token = normalize(words.group());
++            if (mandatory.contains(token) || clueIndex.containsKey(token)) {
++                spans.add(new int[]{words.start(), words.end()});
++            }
++        }
++        return spans;
++    }
++
++    private static String normalize(String word) {
++        boolean ascii = true;
++        for (int i = 0; i < word.length(); i++) if (word.charAt(i) > 127) { ascii = false; break; }
++        String result = (ascii ? word : Normalizer.normalize(word, Normalizer.Form.NFKC))
++                .toLowerCase(Locale.ROOT).replace('’', '\'');
++        return result.endsWith("'s") ? result.substring(0, result.length() - 2) : result;
++    }
++}
+--- a/src/main/java/org/perazimchurch/app/data/repository/RoomBibleRepository.java
++++ b/src/main/java/org/perazimchurch/app/data/repository/RoomBibleRepository.java
+@@ -216,6 +216,51 @@
+         return BibleMapper.toDomainVerseList(matches, edition);
+     }
+ 
++    @Override
++    public List<BibleVerse> rankReaderVerses(List<String> editions,
++            org.perazimchurch.app.bible.ReaderSearchFilter filter, int section) {
++        ensureAssetsReady();
++        if (!filter.isValid()) return Collections.emptyList();
++        Map<Integer, RankedReaderVerse> ranked = new HashMap<>();
++        List<String> anchors = filter.asciiCandidateAnchors();
++        for (String edition : new java.util.LinkedHashSet<>(editions)) {
++            if (edition == null || (org.perazimchurch.app.BuildConfig.PUBLIC_BIBLE_PAYLOAD
++                    && !org.perazimchurch.app.navigation.PublicGuestAccess.isPublicBibleEdition(edition))) continue;
++            Map<Integer, BibleVerseEntity> marked = new HashMap<>();
++            for (BibleVerseEntity item : bibleDao.getMarkedVerseRows(edition)) marked.put(verseKey(item), item);
++            for (BibleVerseEntity row : reader.searchCandidates(edition, anchors)) {
++                if ((section == 1 && row.getBookNumber() > 39) || (section == 2 && row.getBookNumber() < 40)) continue;
++                int score = filter.score(row.getText());
++                if (score < 0) continue;
++                int key = verseKey(row);
++                RankedReaderVerse previous = ranked.get(key);
++                if (previous != null && previous.score >= score) continue;
++                BibleVerseEntity privateRow = marked.get(key);
++                if (privateRow != null) {
++                    row.setId(privateRow.getId());
++                    row.setFavorite(privateRow.isFavorite());
++                    row.setNote(privateRow.getNote());
++                }
++                ranked.put(key, new RankedReaderVerse(score, row,
++                        BibleMapper.toDomain(row, edition, BibleMapper.getBookIdFromNumber(row.getBookNumber()))));
++            }
++        }
++        List<RankedReaderVerse> ordered = new ArrayList<>(ranked.values());
++        ordered.sort(java.util.Comparator.comparingInt((RankedReaderVerse hit) -> hit.score).reversed()
++                .thenComparingInt(hit -> hit.reference));
++        List<BibleVerse> results = new ArrayList<>(ordered.size());
++        for (RankedReaderVerse hit : ordered) results.add(hit.verse);
++        return results;
++    }
++
++    private static final class RankedReaderVerse {
++        final int score, reference;
++        final BibleVerse verse;
++        RankedReaderVerse(int score, BibleVerseEntity row, BibleVerse verse) {
++            this.score = score; this.reference = verseKey(row); this.verse = verse;
++        }
++    }
++
+     private static int verseKey(BibleVerseEntity row) {
+         return (row.getBookNumber() * 1000 + row.getChapterNumber()) * 1000 + row.getVerseNumber();
+     }
+--- a/src/main/java/org/perazimchurch/app/domain/repository/BibleRepository.java
++++ b/src/main/java/org/perazimchurch/app/domain/repository/BibleRepository.java
+@@ -25,6 +25,10 @@
+         return searchScripture(translationId, query);
+     }
+     List<BibleVerse> filterReaderVerses(String translationId, org.perazimchurch.app.bible.ReaderSearchFilter filter);
++    default List<BibleVerse> rankReaderVerses(List<String> editions,
++            org.perazimchurch.app.bible.ReaderSearchFilter filter, int section) {
++        return editions.isEmpty() ? java.util.Collections.emptyList() : filterReaderVerses(editions.get(0), filter);
++    }
+     List<BibleVerse> getBookmarkedVerses();
+     void bookmarkVerse(String verseId, boolean isFavorite);
+     void saveVerseNote(String verseId, String note);
+--- a/src/main/java/org/perazimchurch/app/presentation/viewmodel/BibleViewModel.java
++++ b/src/main/java/org/perazimchurch/app/presentation/viewmodel/BibleViewModel.java
+@@ -167,22 +167,29 @@
+      * Searches Holy Scripture for matching keywords in a specific translation.
+      */
+     public void searchScripture(@NonNull String translationId, @NonNull String query, @Nullable Consumer<List<BibleVerse>> callback) {
+-        runReaderSearch(translationId, query, null, callback);
++        runReaderSearch(translationId, query, null, null, 0, callback);
+     }
+ 
+     public void filterReaderVerses(@NonNull String translationId, @NonNull org.perazimchurch.app.bible.ReaderSearchFilter filter,
+                                    @NonNull Consumer<List<BibleVerse>> callback) {
+-        runReaderSearch(translationId, "", filter, callback);
++        runReaderSearch(translationId, "", filter, null, 0, callback);
++    }
++
++    public void rankReaderVerses(@NonNull String preferred, @NonNull List<String> editions,
++                                 @NonNull org.perazimchurch.app.bible.ReaderSearchFilter filter, int section,
++                                 @NonNull Consumer<List<BibleVerse>> callback) {
++        runReaderSearch(preferred, "", filter, new java.util.ArrayList<>(editions), section, callback);
+     }
+ 
+     private void runReaderSearch(String translationId, String query, org.perazimchurch.app.bible.ReaderSearchFilter filter,
+-                                 Consumer<List<BibleVerse>> callback) {
++                                 List<String> editions, int section, Consumer<List<BibleVerse>> callback) {
+         final long requestedAt = android.os.SystemClock.elapsedRealtime();
+         executor.execute(() -> {
+             try {
+                 String trans = (translationId != null && !translationId.trim().isEmpty()) ? translationId.trim() : "KJV";
+                 List<BibleVerse> results = filter == null ? bibleRepo.searchScriptureAll(trans, query)
+-                        : bibleRepo.filterReaderVerses(trans, filter);
++                        : editions == null ? bibleRepo.filterReaderVerses(trans, filter)
++                        : bibleRepo.rankReaderVerses(editions, filter, section);
+                 if (callback != null) {
+                     final List<BibleVerse> res = results != null ? results : Collections.emptyList();
+                     // Timing for the phone check: the normal source's own rows and elapsed time, separate from the enrichment.
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -702,11 +702,10 @@
+         btnBookChapterTitle.setMaxLines(1);
+         btnBookChapterTitle.setEllipsize(TextUtils.TruncateAt.END);
+         btnBookChapterTitle.setPadding(dp(6), 0, dp(6), 0);
+-        btnBookChapterTitle.setBackground(BibleReaderChrome.panel(c,
+-                GlassKit.light() ? 0xfffbf7fc : 0xff3c2848, 22, BibleReaderChrome.border()));
++        btnBookChapterTitle.setBackground(GlassKit.navigationPill(c, false));
+         btnBookChapterTitle.setOnClickListener(v -> showBookSelectorDialog());
+         updateHeaderTitle();
+-        LinearLayout.LayoutParams lpTitle = new LinearLayout.LayoutParams(0, dp(35), 1f);
++        LinearLayout.LayoutParams lpTitle = new LinearLayout.LayoutParams(0, dp(48), 1f);
+         lpTitle.setMargins(dp(7), 0, dp(2), 0);
+         row.addView(btnBookChapterTitle, lpTitle);
+ 
+@@ -747,7 +746,7 @@
+         tvTranslationBadge.setGravity(Gravity.CENTER);
+         tvTranslationBadge.setPadding(dp(6), 0, dp(6), 0);
+         tvTranslationBadge.setOnClickListener(v -> showTranslationSelectorDialog());
+-        tvTranslationBadge.setBackground(BibleReaderChrome.panel(c, BibleReaderChrome.paper(), 10, BibleReaderChrome.border()));
++        tvTranslationBadge.setBackground(GlassKit.navigationPill(c, false));
+         row.addView(tvTranslationBadge,new LinearLayout.LayoutParams(-2,dp(32)));
+         updateTranslationBadge();
+ 
+@@ -1040,7 +1039,9 @@
+     private void refreshSearchFilterSummary() {
+         if (searchFilterSummary == null) return;
+         String edition = readerBibleEdition(currentTranslation);
+-        String editionLabel = publicBiblePayload() && publicGuestBible() ? edition + " (guest)" : edition;
++        String editionLabel = searchMatchMode == ReaderSearchFilter.Mode.FORGIVING.ordinal()
++                && searchAcrossEditions && !publicGuestBible() ? "All available"
++                : publicBiblePayload() && publicGuestBible() ? edition + " (guest)" : edition;
+         searchFilterSummary.setText("Match: " + matchFilterLabel() + "  ·  Edition: " + editionLabel
+                 + "  ·  " + testamentFilterLabel() + "  ▾");
+         searchFilterSummary.setContentDescription("Current Bible search filters: " + matchFilterLabel()
+@@ -1075,6 +1076,9 @@
+             BibleSearchFilterSheet.Selection draft = new BibleSearchFilterSheet.Selection(match,
+                     searchTestamentFilter, Math.max(2, Math.min(terms, searchMinimumTerms)),
+                     activeEdition, searchOverviewEnabled);
++            draft.mustInclude = searchMustInclude;
++            draft.once = searchOnce;
++            draft.across = searchAcrossEditions && !guest;
+             BibleSearchFilterSheet.show(getContext(), draft, java.util.Arrays.copyOf(MATCH_MODES, allowedMatches),
+                     editions, readerBibleEdition("KJV"), terms, !overviewAllowed, picked -> {
+                         if (!isSearchMode || !isShowing() || !permittedBibleEdition(picked.edition)) return;
+@@ -1089,11 +1093,16 @@
+                         currentTranslation = picked.edition;
+                         searchMatchMode = picked.match;
+                         searchMinimumTerms = picked.minimum;
++                        searchMustInclude = picked.mustInclude.trim();
++                        searchOnce = picked.once;
++                        searchAcrossEditions = !guest && picked.across;
++                        searchAvailableEditions = new ArrayList<>(editions);
+                         searchOverviewEnabled = overviewAllowed && picked.overview;
+                         searchOverviewVisible = searchOverviewEnabled;
+                         updateTranslationBadge();
+                         refreshSearchFilterSummary();
+-                        if (!query.isEmpty()) performSearch(query);
++                        if (!query.isEmpty() || (searchMatchMode == ReaderSearchFilter.Mode.FORGIVING.ordinal()
++                                && !searchMustInclude.isEmpty())) performSearch(query);
+                     });
+         };
+         if (guest) open.accept(null);
+@@ -1329,15 +1338,18 @@
+                 row.setOrientation(LinearLayout.HORIZONTAL);
+                 row.setGravity(Gravity.CENTER_VERTICAL);
+                 row.setPadding(dp(14), dp(11), dp(14), dp(11));
+-                row.setBackground(cardTile(selected));
++                row.setBackground(GlassKit.navigationPill(getContext(), false));
++                row.setMinimumHeight(dp(48));
++                row.setSelected(selected);
++                row.setFocusable(true);
+                 row.setClickable(true);
+                 LinearLayout.LayoutParams lp = GlassKit.matchWrap(getContext(), 0);
+                 lp.bottomMargin = dp(6);
+                 row.setLayoutParams(lp);
+-                TextView code = GlassKit.text(getContext(), chosen, 14, true, selected ? 0xFF2A0F33 : notesInk());
++                TextView code = GlassKit.text(getContext(), chosen, 14, true, selected ? cardAccent() : notesInk());
+                 row.addView(code, new LinearLayout.LayoutParams(dp(56), -2));
+                 String name = t.getName() != null ? t.getName() : chosen;
+-                TextView label = GlassKit.text(getContext(), name, 13, false, selected ? Color.WHITE : notesMuted());
++                TextView label = GlassKit.text(getContext(), name, 13, false, notesMuted());
+                 row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+                 row.setOnClickListener(v -> {
+                     if (holder[0] != null) {
+@@ -1360,7 +1372,7 @@
+                 });
+                 list.addView(row);
+             }
+-            holder[0] = openCardDialog("Select translation", publicBiblePayload() ? "Available offline" : "Chagua tafsiri", list, null, null);
++            holder[0] = openCardDialog("Select translation", "Choose a Bible edition", list, null, null);
+         });
+     }
+ 
+@@ -1779,9 +1791,13 @@
+         }
+     }
+ 
+-    private static final String[] MATCH_MODES = {"Exact phrase", "Any term", "All terms", "At least N terms", "Research and meanings"};
++    private static final String[] MATCH_MODES = {"Exact phrase", "Any term", "All terms", "At least N terms", "Remembered wording", "Research and meanings"};
+     private int searchMatchMode = 0;
+     private int searchMinimumTerms = 2;
++    private String searchMustInclude = "";
++    private boolean searchOnce;
++    private boolean searchAcrossEditions = true;
++    private List<String> searchAvailableEditions = Collections.emptyList();
+     private android.widget.ImageButton searchMatchButton;
+     private ReaderSearchFilter activeSearchFilter;
+     private boolean activeResearchSearch;
+@@ -1807,7 +1823,8 @@
+     private static final long SEARCH_OVERVIEW_BUDGET_MS = 60_000L;
+ 
+     private void performSearch(String query) {
+-        if (TextUtils.isEmpty(query)) {
++        if (TextUtils.isEmpty(query) && !(searchMatchMode == ReaderSearchFilter.Mode.FORGIVING.ordinal()
++                && !searchMustInclude.isEmpty())) {
+             Toast.makeText(getContext(), "Please enter a keyword to search", Toast.LENGTH_SHORT).show();
+             return;
+         }
+@@ -1815,11 +1832,12 @@
+         ScriptureReference reference = ScriptureReference.parse(query);
+         int mode = !research && searchMatchMode >= ReaderSearchFilter.Mode.values().length ? 0 : searchMatchMode;
+         final ReaderSearchFilter filter = research ? null : new ReaderSearchFilter(
+-                query, ReaderSearchFilter.Mode.values()[mode], searchMinimumTerms);
++                query, ReaderSearchFilter.Mode.values()[mode], searchMinimumTerms, searchMustInclude, searchOnce);
+         if (reference == null && filter != null && !filter.isValid()) {
+             Toast.makeText(getContext(), mode == ReaderSearchFilter.Mode.AT_LEAST.ordinal()
+                     ? "Enter more distinct terms or lower the minimum."
+-                    : "Enter a word or phrase to search.", Toast.LENGTH_SHORT).show();
++                    : mode == ReaderSearchFilter.Mode.FORGIVING.ordinal()
++                    ? "Enter wording or up to eight required words." : "Enter a word or phrase to search.", Toast.LENGTH_SHORT).show();
+             return;
+         }
+         lastQuery = query;
+@@ -1829,7 +1847,8 @@
+         freshRender = true;
+         activeSearchFilter = filter;
+         activeResearchSearch = research;
+-        searchOverviewVisible = canShowSearchOverview() && searchOverviewEnabled;
++        searchOverviewVisible = canShowSearchOverview() && searchOverviewEnabled
++                && (filter == null || !filter.isForgiving());
+         // Invalidate replies from earlier queries, including before opening a typed verse reference.
+         progress.clear();
+         searchVisibleCount = SEARCH_PAGE;
+@@ -1871,7 +1890,18 @@
+         };
+         String edition = readerBibleEdition(currentTranslation);
+         if (research) bibleViewModel.searchScripture(edition, query, answer);
+-        else bibleViewModel.filterReaderVerses(edition, filter, answer);
++        else if (filter.isForgiving()) {
++            List<String> editions = new ArrayList<>();
++            if (permittedBibleEdition(edition)) editions.add(edition);
++            if (searchAcrossEditions && !publicGuestBible()) {
++                for (String other : searchAvailableEditions) {
++                    if (permittedBibleEdition(other) && !editions.contains(other)
++                            && !other.equals(org.perazimchurch.app.data.repository.RoomBibleRepository.GREEK_INTERLINEAR)
++                            && !other.equals(org.perazimchurch.app.data.repository.RoomBibleRepository.HEBREW_INTERLINEAR)) editions.add(other);
++                }
++            }
++            bibleViewModel.rankReaderVerses(edition, editions, filter, searchTestamentFilter, answer);
++        } else bibleViewModel.filterReaderVerses(edition, filter, answer);
+         // Queue enrichment after the actual result query so an optional dictionary/interlinear read cannot delay
+         // the search rows on the reader's single-thread executor.
+         if (searchOverviewVisible) requestSearchOverview(query);
+@@ -1931,7 +1961,7 @@
+         if (!progress.isCurrent(generation)) return;
+         searchResults.clear();
+         searchResults.addAll(filterSearchTestament(progress.rows()));
+-        searchResults.sort(java.util.Comparator
++        if (activeSearchFilter == null || !activeSearchFilter.isForgiving()) searchResults.sort(java.util.Comparator
+                 .comparingInt((BibleVerse verse) -> BibleMapper.resolveBookNumber(verse.getBookId()))
+                 .thenComparingInt(BibleVerse::getChapterNumber).thenComparingInt(BibleVerse::getVerseNumber));
+         if (isSearchMode) renderVerseList(searchResults, true);
+@@ -2129,7 +2159,8 @@
+     }
+ 
+     private void openSearchResultVerse(BibleVerse verse, ReaderSearchMatch match) {
+-        if (verse == null) return;
++        if (verse == null || !permittedBibleEdition(verse.getTranslationId())) return;
++        if (activeSearchFilter != null && activeSearchFilter.isForgiving()) currentTranslation = verse.getTranslationId();
+         transientSearchMatch = match;
+         pendingScrollVerse = verse.getVerseNumber();
+         loadChapterVerses(verse.getBookId(), verse.getChapterNumber());
+@@ -2206,6 +2237,7 @@
+         if (isSearchResult) {
+             loadingProgress.setVisibility(searchLoading ? View.VISIBLE : View.GONE);
+             related = !showSearchPrompt && relatedPassagesEnabled()
++                    && (activeSearchFilter == null || !activeSearchFilter.isForgiving())
+                     ? TopicPassageIndex.lookup(lastQuery, true) : null;
+             if (!searchLoading && !guestBible && activeResearchSearch) {
+                 View meanings = createMeaningsCard(progress.entries());
+@@ -2239,7 +2271,9 @@
+                 tvEmptyState.setVisibility(View.VISIBLE);
+             } else if (!searchLoading && progress.isEmptyResult()) {
+                 tvEmptyState.setText(related == null
+-                        ? "No verses matched those words. Try fewer words or a story name."
++                        ? activeSearchFilter != null && activeSearchFilter.isForgiving()
++                        ? "No matching verses. Try fewer required words, or search all available editions."
++                        : "No verses matched those words. Try fewer words or a story name."
+                         : "No verse text matched those words. See the related story below.");
+                 tvEmptyState.setVisibility(View.VISIBLE);
+             } else if (!searchLoading && verses.isEmpty() && !progress.rows().isEmpty()) {
+@@ -2384,7 +2418,7 @@
+         } else if (!isSearchResult) {
+             sb.append(fullVerseText);
+         }
+-        if (isSearchResult && !TextUtils.isEmpty(lastQuery)) {
++        if (isSearchResult && (resultMatch != null || !TextUtils.isEmpty(lastQuery))) {
+             highlightSearchTerms(sb, textStart, fullVerseText, lastQuery, resultMatch);
+         }
+         if (!isSearchResult && !interlinearVersion) {
+@@ -2531,7 +2565,9 @@
+         LinearLayout header = new LinearLayout(getContext());
+         header.setOrientation(LinearLayout.HORIZONTAL);
+         header.setGravity(Gravity.CENTER_VERTICAL);
+-        TextView citation = BibleReaderChrome.label(getContext(), formatCitation(verse), 14, true, BibleReaderChrome.ink());
++        String shownCitation = formatCitation(verse);
++        if (activeSearchFilter != null && activeSearchFilter.isForgiving()) shownCitation += "  ·  " + verse.getTranslationId();
++        TextView citation = BibleReaderChrome.label(getContext(), shownCitation, 14, true, BibleReaderChrome.ink());
+         header.addView(citation, new LinearLayout.LayoutParams(0, -2, 1f));
+ 
+         android.widget.ImageButton bookmark = searchResultAction(org.perazimchurch.app.R.drawable.gl_bookmark,
+@@ -5045,10 +5081,11 @@
+         for (TextView t : new TextView[]{tabOt, tabNt}) {
+             t.setGravity(Gravity.CENTER);
+             t.setClickable(true);
+-        }
+-        LinearLayout.LayoutParams lpOt = new LinearLayout.LayoutParams(0, dp(38), 1f);
++            t.setFocusable(true);
++        }
++        LinearLayout.LayoutParams lpOt = new LinearLayout.LayoutParams(0, dp(48), 1f);
+         lpOt.setMargins(0, 0, dp(4), 0);
+-        LinearLayout.LayoutParams lpNt = new LinearLayout.LayoutParams(0, dp(38), 1f);
++        LinearLayout.LayoutParams lpNt = new LinearLayout.LayoutParams(0, dp(48), 1f);
+         lpNt.setMargins(dp(4), 0, 0, 0);
+         tabs.addView(tabOt, lpOt);
+         tabs.addView(tabNt, lpNt);
+@@ -5060,17 +5097,13 @@
+ 
+         final android.app.Dialog dialog = openCardDialog("Choose a book", "66 books, all available offline", body, null, null);
+         final Runnable showOt = () -> {
+-            tabOt.setBackground(cardTile(true));
+-            tabOt.setTextColor(0xFF2A0F33);
+-            tabNt.setBackground(cardTile(false));
+-            tabNt.setTextColor(notesInk());
++            GlassKit.applyPlainFilter(tabOt, true);
++            GlassKit.applyPlainFilter(tabNt, false);
+             populateBooksInContainer(list, "OLD", dialog);
+         };
+         final Runnable showNt = () -> {
+-            tabNt.setBackground(cardTile(true));
+-            tabNt.setTextColor(0xFF2A0F33);
+-            tabOt.setBackground(cardTile(false));
+-            tabOt.setTextColor(notesInk());
++            GlassKit.applyPlainFilter(tabNt, true);
++            GlassKit.applyPlainFilter(tabOt, false);
+             populateBooksInContainer(list, "NEW", dialog);
+         };
+         tabOt.setOnClickListener(v -> showOt.run());
+@@ -5094,7 +5127,9 @@
+             itemRow.setOrientation(LinearLayout.HORIZONTAL);
+             itemRow.setGravity(Gravity.CENTER_VERTICAL);
+             itemRow.setPadding(dp(14), dp(11), dp(14), dp(11));
+-            itemRow.setBackground(cardTile(false));
++            itemRow.setBackground(GlassKit.navigationPill(getContext(), false));
++            itemRow.setMinimumHeight(dp(48));
++            itemRow.setFocusable(true);
+             itemRow.setClickable(true);
+             LinearLayout.LayoutParams lp = GlassKit.matchWrap(getContext(), 0);
+             lp.bottomMargin = dp(6);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleSearchFilterSheet.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleSearchFilterSheet.java
+@@ -23,7 +23,8 @@
+     static final class Selection {
+         int match, section, minimum;
+         String edition;
+-        boolean overview;
++        boolean overview, once, across;
++        String mustInclude = "";
+         Selection(int match, int section, int minimum, String edition, boolean overview) {
+             this.match = match; this.section = section; this.minimum = minimum;
+             this.edition = edition; this.overview = overview;
+@@ -76,10 +77,40 @@
+                 body.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
+             } else body.addView(label("Enter at least two distinct terms to use this match style.", 12, false));
+         }
++        if (draft.match == org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()) {
++            body.addView(label("Words that must appear", 13, true), new LinearLayout.LayoutParams(-1, -2));
++            android.widget.EditText required = new android.widget.EditText(context);
++            required.setSingleLine(true);
++            required.setTextSize(14);
++            required.setTextColor(BibleReaderChrome.ink());
++            required.setHintTextColor(BibleReaderChrome.quiet());
++            required.setHint("e.g. David, generation");
++            required.setContentDescription("Required words");
++            required.setBackground(BibleReaderChrome.panel(context, surface(), 8, BibleReaderChrome.border()));
++            required.setPadding(dp(12), 0, dp(12), 0);
++            required.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
++            required.setText(draft.mustInclude);
++            required.addTextChangedListener(new android.text.TextWatcher() {
++                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
++                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
++                    draft.mustInclude = s.toString();
++                }
++                @Override public void afterTextChanged(android.text.Editable s) {}
++            });
++            body.addView(required, new LinearLayout.LayoutParams(-1, dp(48)));
++            body.addView(label("Optional. Each word must be in the same verse. The other wording can vary.", 12, false));
++            toggle("Each required word appears once", draft.once, checked -> draft.once = checked);
++            if (editions.size() > 1) {
++                toggle("Search all available editions", draft.across, checked -> {
++                    draft.across = checked; expanded = -1; render();
++                });
++            }
++        }
+         field(1, "Bible section", SECTIONS[draft.section], SECTIONS, draft.section, i -> draft.section = i);
+-        field(2, "Edition", draft.edition, editions.toArray(new String[0]), editions.indexOf(draft.edition),
++        if (draft.match != org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()
++                || !draft.across || editions.size() <= 1) field(2, "Edition", draft.edition, editions.toArray(new String[0]), editions.indexOf(draft.edition),
+                 i -> draft.edition = editions.get(i));
+-        if (!guest) {
++        if (!guest && draft.match != org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()) {
+             Switch overview = new Switch(context);
+             overview.setText("Show sourced overview");
+             overview.setTextColor(BibleReaderChrome.ink());
+@@ -101,9 +132,24 @@
+         reset.setOnClickListener(v -> {
+             draft.match = 0; draft.section = 0; draft.minimum = 2;
+             if (editions.contains(defaultEdition)) draft.edition = defaultEdition;
+-            draft.overview = false; expanded = -1; render();
++            draft.overview = false; draft.mustInclude = ""; draft.once = false; draft.across = true;
++            expanded = -1; render();
+         });
+         body.addView(reset, new LinearLayout.LayoutParams(-1, -2));
++    }
++
++    private void toggle(String caption, boolean checked, Consumer<Boolean> onChange) {
++        Switch control = new Switch(context);
++        control.setText(caption);
++        control.setTextSize(13);
++        control.setTextColor(BibleReaderChrome.ink());
++        control.setMinHeight(dp(48));
++        control.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
++                new int[]{BibleReaderChrome.hot(), BibleReaderChrome.quiet()}));
++        control.setTrackTintList(ColorStateList.valueOf(BibleReaderChrome.border()));
++        control.setChecked(checked);
++        control.setOnCheckedChangeListener((button, value) -> onChange.accept(value));
++        body.addView(control, new LinearLayout.LayoutParams(-1, -2));
+     }
+ 
+     private void field(int index, String title, String value, String[] options, int selected, IntConsumer onPick) {
+--- /dev/null
++++ b/scripts/bible/ReaderSearchStress.java
+@@ -0,0 +1,121 @@
++import org.perazimchurch.app.bible.ReaderSearchFilter;
++
++import java.io.*;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.*;
++import java.util.*;
++import java.util.zip.GZIPInputStream;
++
++/** Host-only audit over the app's existing Bible corpus. No database or network writes. */
++public final class ReaderSearchStress {
++    private record Verse(String edition, int key, String text, String lower, boolean wide) {}
++    private record Probe(int key, String query, String required, boolean once) {}
++    private record Hit(Verse verse, int score) {}
++
++    public static void main(String[] args) throws IOException {
++        List<Verse> corpus = new ArrayList<>();
++        for (String edition : List.of("KJV", "ASV", "WEB", "BSB")) {
++            Path input = Path.of("src/main/assets/bible/text", edition + ".tsv.gz");
++            try (BufferedReader lines = new BufferedReader(new InputStreamReader(
++                    new GZIPInputStream(Files.newInputStream(input)), StandardCharsets.UTF_8))) {
++                for (String line; (line = lines.readLine()) != null;) {
++                    String[] cells = line.split("\t", 4);
++                    int key = (Integer.parseInt(cells[0]) * 1000 + Integer.parseInt(cells[1])) * 1000
++                            + Integer.parseInt(cells[2]);
++                    String text = cells[3];
++                    boolean wide = text.chars().anyMatch(c -> (c < 32 || c > 126) && "‘’“”—– ".indexOf(c) < 0);
++                    corpus.add(new Verse(edition, key, text, text.toLowerCase(Locale.ROOT), wide));
++                }
++            }
++        }
++        List<Probe> curated = List.of(
++                new Probe(44013036, "David served God's purpose in his generation", "David generation", true),
++                new Probe(44013036, "David served God's purpose in his generation", "David God purpose generation", false),
++                new Probe(44013036, "David served God's purpose in his generation", "", false),
++                new Probe(19023001, "The Lord is my shepherd I lack nothing", "shepherd", false),
++                new Probe(43003016, "God loved the world and gave his only son", "world son", false),
++                new Probe(23041010, "Do not be afraid I am with you I will strengthen you", "", false),
++                new Probe(50004013, "I can do all things through Christ who gives me strength", "Christ things", false),
++                new Probe(20003005, "Trust in the Lord with all your heart", "", false),
++                new Probe(46013004, "Love is patient and kind", "patient kind", false),
++                new Probe(43008032, "You will know the truth and truth will set you free", "truth free", false),
++                new Probe(59001005, "If anyone lacks wisdom ask God", "wisdom", false),
++                new Probe(40022039, "Love your neighbour as yourself", "yourself", false),
++                new Probe(40006011, "Give us today our daily bread", "bread", false),
++                new Probe(19046010, "Be still and know that I am God", "", false),
++                new Probe(45008028, "All things work together for good", "things together good", false),
++                new Probe(24029011, "plans for a future and a hope", "hope", false),
++                new Probe(43014006, "I am the way the truth and the life", "way truth life", false),
++                new Probe(51003013, "Forgive each other just as the Lord forgave you", "lord", false)
++        );
++        int top1 = 0, top10 = 0, legacy = 0;
++        for (Probe probe : curated) {
++            ReaderSearchFilter exact = new ReaderSearchFilter(probe.query, ReaderSearchFilter.Mode.EXACT, 1);
++            if (corpus.stream().anyMatch(v -> v.key == probe.key && v.edition.equals("KJV") && exact.matches(v.text))) legacy++;
++            List<Hit> results = run(probe, corpus, true);
++            List<Hit> unfiltered = run(probe, corpus, false);
++            if (!results.equals(unfiltered)) throw new AssertionError("Candidate prefilter dropped a match: " + probe.query);
++            int rank = 0;
++            for (int i = 0; i < results.size(); i++) if (results.get(i).verse.key == probe.key) { rank = i + 1; break; }
++            if (rank == 1) top1++;
++            if (rank > 0 && rank <= 10) top10++;
++            if (probe.key == 44013036 && rank != 1) throw new AssertionError("Acts 13:36 rank: " + rank);
++            System.out.printf("curated key=%d rank=%d rows=%d best=%s%n", probe.key, rank, results.size(),
++                    results.isEmpty() ? "-" : results.get(0).verse.edition + ":" + results.get(0).verse.key);
++        }
++        System.out.printf("corpus=%d curated=%d exactKjv=%d top1=%d top10=%d%n",
++                corpus.size(), curated.size(), legacy, top1, top10);
++        // Fixed seed, distinct known references. Reverse two uncommon words to break literal phrase matching.
++        Random random = new Random(20261218);
++        Set<Integer> sampled = new HashSet<>();
++        List<Double> elapsed = new ArrayList<>();
++        int found = 0, top = 0;
++        while (sampled.size() < 100) {
++            Verse sample = corpus.get(random.nextInt(corpus.size()));
++            // Start from real lexical tokens, including possessives, not splits inside contractions.
++            var matcher = java.util.regex.Pattern.compile("[a-z]+(?:['’][a-z]+)*").matcher(sample.lower);
++            List<String> words = new ArrayList<>();
++            while (matcher.find()) {
++                String t = matcher.group().replace('’', (char) 39);
++                words.add(t.endsWith("'s") ? t.substring(0, t.length() - 2) : t);
++            }
++            List<String> unique = new ArrayList<>(new LinkedHashSet<>(words));
++            unique.removeIf(v -> v.length() < 5 || v.indexOf(39) >= 0 || Collections.frequency(words, v) != 1);
++            if (unique.size() < 4 || !sampled.add(sample.key)) continue;
++            Collections.reverse(unique);
++            Probe probe = new Probe(sample.key, String.join(" ", unique.subList(0, 4)),
++                    unique.get(0) + " " + unique.get(1), true);
++            long clock = System.nanoTime();
++            List<Hit> hits = run(probe, corpus, true);
++            elapsed.add((System.nanoTime() - clock) / 1e6);
++            if (!hits.isEmpty() && hits.get(0).verse.key == probe.key) top++;
++            if (hits.stream().anyMatch(h -> h.verse.key == probe.key)) found++;
++            else System.out.println("seeded miss: " + probe + " edition=" + sample.edition);
++        }
++        if (found != 100) throw new AssertionError("A remembered literal pair was missed: " + found);
++        Collections.sort(elapsed);
++        System.out.printf(Locale.ROOT, "seeded=%d found=%d top1=%d desktop_p50_ms=%.1f p95_ms=%.1f max_ms=%.1f%n",
++                elapsed.size(), found, top, elapsed.get(49), elapsed.get(94), elapsed.get(99));
++    }
++
++    static List<Hit> run(Probe probe, List<Verse> corpus, boolean filterFirst) {
++        ReaderSearchFilter search = new ReaderSearchFilter(probe.query, ReaderSearchFilter.Mode.FORGIVING,
++                1, probe.required, probe.once);
++        List<String> anchors = search.asciiCandidateAnchors();
++        Map<Integer, Hit> best = new HashMap<>();
++        for (Verse verse : corpus) {
++            if (filterFirst && !anchors.isEmpty() && !verse.wide) {
++                boolean include = false;
++                for (String anchor : anchors) if (verse.lower.contains(anchor)) { include = true; break; }
++                if (!include) continue;
++            }
++            int score = search.score(verse.text);
++            if (score < 0) continue;
++            Hit earlier = best.get(verse.key);
++            if (earlier == null || score > earlier.score) best.put(verse.key, new Hit(verse, score));
++        }
++        List<Hit> sorted = new ArrayList<>(best.values());
++        sorted.sort(Comparator.comparingInt(Hit::score).reversed().thenComparingInt(h -> h.verse.key));
++        return sorted;
++    }
++}
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/bible/ForgivingBibleSearchTest.java
+@@ -0,0 +1,50 @@
++package org.perazimchurch.app.bible;
++
++import org.junit.Test;
++import java.util.List;
++import static org.junit.Assert.*;
++
++public class ForgivingBibleSearchTest {
++    private ReaderSearchFilter filter(String wording, String required, boolean once) {
++        return new ReaderSearchFilter(wording, ReaderSearchFilter.Mode.FORGIVING, 2, required, once);
++    }
++
++    @Test public void findsAlternateWordingButNeverRelaxesRequiredWords() {
++        ReaderSearchFilter clues = filter("David served God's purpose in his generation", "David generation", true);
++        String exact = "David served God’s purpose in his generation.";
++        String related = "David had served his own generation by the will of God.";
++        assertTrue(clues.score(exact) > clues.score(related));
++        assertTrue(clues.matches(related));
++        assertFalse(clues.matches("David’s son served the will of God."));
++        assertFalse(clues.matches("David David served his own generation."));
++        assertFalse(filter("David served", "David purpose generation", false).matches(related));
++        assertTrue(filter("", "David God", false).matches("David did God’s will."));
++        assertFalse(filter("", "David God", false).matches("David saw other gods."));
++    }
++
++    @Test public void originalOffsetAndWordBoundarySurviveNormalization() {
++        String verse = "🕊 𝐃𝐚𝐯𝐢𝐝 lived in that generation.";
++        ReaderSearchFilter clues = filter("", "David generation", true);
++        List<int[]> highlights = clues.highlights(verse);
++        assertEquals(2, highlights.size());
++        assertEquals("𝐃𝐚𝐯𝐢𝐝", verse.substring(highlights.get(0)[0], highlights.get(0)[1]));
++        assertEquals("generation", verse.substring(highlights.get(1)[0], highlights.get(1)[1]));
++        assertFalse(clues.matches("Davidson lived in that generation."));
++    }
++
++    @Test public void oneCommonClueCannotMatchALongQuery() {
++        ReaderSearchFilter clues = filter("David served God's purpose in his generation", "", false);
++        assertFalse(clues.matches("God shepherds his people."));
++        assertTrue(clues.matches("His generation David served by the will of God."));
++        assertFalse(filter("in his own", "", false).isValid());
++        assertFalse(filter("", "a b c d e f g h i", false).isValid());
++        assertFalse(filter("David", "!!!", false).isValid());
++    }
++
++    @Test public void strictModesStillRequireLiteralPhrases() {
++        ReaderSearchFilter exact = new ReaderSearchFilter("David served", ReaderSearchFilter.Mode.EXACT, 1);
++        assertFalse(exact.matches("David had served."));
++        assertTrue(exact.matches("David served."));
++        assertTrue(filter("David served", "", false).matches("David had served."));
++    }
++}
