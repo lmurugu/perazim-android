@@ -1,0 +1,67 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -1391,6 +1391,7 @@
+         if (catalog == null) return;
+         loadReading();
+         if (readingState == null) return;
++        String owner = readingOwner;
+         LinearLayout options = new LinearLayout(context);
+         options.setOrientation(LinearLayout.VERTICAL);
+         options.setPadding(dp(20), dp(4), dp(20), dp(12));
+@@ -1404,6 +1405,9 @@
+         searchRow.setGravity(Gravity.CENTER_VERTICAL);
+         EditText query = new EditText(context);
+         query.setHint("Search topics");
++        query.setTextColor(GlassKit.text());
++        query.setHintTextColor(GlassKit.body());
++        query.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassKit.muted()));
+         query.setSingleLine(true);
+         query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+         query.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
+@@ -1425,18 +1429,18 @@
+         android.widget.ImageButton guided = GlassKit.plainAction(context, R.drawable.gl_plus, "Create");
+         guided.setContentDescription("Build my plan");
+         topicHeader.addView(guided);
++        android.widget.ImageButton history = GlassKit.plainAction(context, R.drawable.gl_bookmark, "Plans");
++        history.setContentDescription("My reading plans");
++        topicHeader.addView(history);
+         options.addView(topicHeader, GlassKit.matchWrap(context, 6));
+ 
+         LinearLayout topics = GlassKit.card(context, 16, 12);
+         options.addView(topics, GlassKit.matchWrap(context, 4));
+         ScrollView scroll = new ScrollView(context);
+         scroll.addView(options);
+-        String owner = readingOwner;
+         AlertDialog.Builder chooserBuilder = AppDialogs.builder(context)
+                 .setTitle("Reading plans")
+-                .setView(scroll)
+-                .setNegativeButton("Done", null)
+-                .setPositiveButton("My plans", (d, which) -> showPlanHistory(owner));
++                .setView(scroll);
+         if (readingState.isPlan()) {
+             chooserBuilder.setNeutralButton("Daily verse", (d, which) -> {
+                 if (!owner.equals(resolveUserId()) || readingState == null || !readingState.isPlan()) return;
+@@ -1444,6 +1448,10 @@
+             });
+         }
+         AlertDialog chooser = chooserBuilder.create();
++        history.setOnClickListener(v -> {
++            chooser.dismiss();
++            showPlanHistory(owner);
++        });
+         guided.setOnClickListener(v -> {
+             if (!owner.equals(resolveUserId())) return;
+             chooser.dismiss();
+@@ -1556,10 +1564,11 @@
+     private void appendReadingTopics(LinearLayout options, List<ReadingCatalog.Topic> topics,
+                                      String query, AlertDialog dialog, String owner) {
+         for (ReadingCatalog.Topic topic : topics) {
+-            addJourneyRow(options, R.drawable.gl_book, topic.title, "Reading plan", () -> {
++            TextView subtitle = addJourneyRow(options, R.drawable.gl_book, topic.title, "", () -> {
+                 dialog.dismiss();
+                 chooseReadingLength(topic, query, owner);
+             });
++            subtitle.setVisibility(View.GONE);
+         }
+     }
+ 
