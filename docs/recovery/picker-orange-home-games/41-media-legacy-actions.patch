@@ -1,0 +1,48 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
+@@ -927,16 +927,16 @@
+         btn.setMinimumHeight(0);
+         if ("DOWNLOADED".equals(status)) {
+             btn.setText("Downloaded");
+-            btn.setTextColor(Color.WHITE);
+-            btn.setBackground(GlassKit.purple(activity, 999));
++            btn.setTextColor(GlassKit.light() ? GlassKit.accent() : GlassKit.PICKER_ORANGE);
++            btn.setBackground(GlassKit.navigationPill(activity, false));
+         } else if ("DOWNLOADING".equals(status)) {
+             btn.setText("Downloading…");
+             btn.setTextColor(GlassKit.accent());
+-            btn.setBackground(GlassKit.glassControl(activity, 999));
++            btn.setBackground(GlassKit.navigationPill(activity, false));
+         } else {
+             btn.setText("Download");
+             btn.setTextColor(GlassKit.text());
+-            btn.setBackground(GlassKit.glassControl(activity, 999));
++            btn.setBackground(GlassKit.navigationPill(activity, false));
+         }
+         btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+         btn.setTypeface(Typeface.DEFAULT_BOLD);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/ReadingSpeechStrip.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/ReadingSpeechStrip.java
+@@ -181,19 +181,18 @@
+         controls.setGravity(Gravity.CENTER);
+         controls.setPadding(0, 0, 0, 0);
+         rewindButton = GlassKit.glassButton(context, "−5s", 11);
+-        playButton = GlassKit.text(context, "▶", 15, true, android.graphics.Color.WHITE);
++        playButton = GlassKit.text(context, "▶", 18, true, GlassKit.light() ? GlassKit.accent() : GlassKit.PICKER_ORANGE);
+         playButton.setGravity(Gravity.CENTER);
+-        playButton.setBackground(GlassKit.orange(context, 999));
++        playButton.setBackground(null);
+         playButton.setClickable(true);
+         playButton.setFocusable(true);
+-        GlassKit.glow(playButton, GlassKit.ORANGE, 5);
+         forwardButton = GlassKit.glassButton(context, "+5s", 11);
+         for (TextView control : new TextView[]{rewindButton, forwardButton}) {
+             control.setMinHeight(44 * dp);
+             control.setMinWidth(50 * dp);
+         }
+         controls.addView(rewindButton, new LayoutParams(50 * dp, 44 * dp));
+-        LayoutParams playLp = new LayoutParams(40 * dp, 40 * dp);
++        LayoutParams playLp = new LayoutParams(48 * dp, 48 * dp);
+         playLp.setMargins(4 * dp, 0, 4 * dp, 0);
+         controls.addView(playButton, playLp);
+         controls.addView(forwardButton, new LayoutParams(50 * dp, 44 * dp));
