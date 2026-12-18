@@ -1,0 +1,197 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -75,6 +75,7 @@
+ import org.perazimchurch.app.presentation.viewmodel.WorshipViewModel;
+ import org.perazimchurch.app.sync.SheetSyncManager;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ 
+ import java.io.InputStream;
+@@ -2274,12 +2275,12 @@
+         page.setClipToPadding(false);
+         LinearLayout content = new LinearLayout(this);
+         content.setOrientation(LinearLayout.VERTICAL);
+-        content.setPadding(dp(16), dp(9), dp(16), dp(12));
++        content.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(9), dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(12));
+         page.addView(content);
+ 
+-        content.addView(GlassKit.text(this, "Listen", 29, true, GlassKit.text()));
++        content.addView(GlassKit.text(this, "Listen", PerazimUiScale.SCREEN_TITLE_SP, true, GlassKit.text()));
+         content.addView(GlassKit.text(this, "Scripture, sermons and worship",
+-                13, false, GlassKit.muted()));
++                PerazimUiScale.SUPPORT_SP, false, GlassKit.muted()));
+         LinearLayout sections = new LinearLayout(this);
+         sections.setPadding(0, dp(10), 0, dp(12));
+         addListenChip(sections, R.drawable.gl_mic, "Sermons", sermonsSelected, () -> switchTab(1));
+@@ -2327,7 +2328,7 @@
+ 
+         LinearLayout sectionTitle = new LinearLayout(this);
+         sectionTitle.setGravity(Gravity.CENTER_VERTICAL);
+-        sectionTitle.addView(GlassKit.text(this, sermonsSelected ? "Recent messages" : "Worship library", 17, true, GlassKit.text()),
++        sectionTitle.addView(GlassKit.text(this, sermonsSelected ? "Recent messages" : "Worship library", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text()),
+                 new LinearLayout.LayoutParams(0, -2, 1));
+         ImageView all = listenGlyph(R.drawable.ic_chevron_right, GlassKit.text());
+         all.setContentDescription(sermonsSelected ? "View all recent messages" : "View all worship");
+@@ -2618,15 +2619,15 @@
+         LinearLayout action = new LinearLayout(this);
+         action.setGravity(Gravity.CENTER);
+         action.setOrientation(LinearLayout.HORIZONTAL);
+-        action.setMinimumHeight(dp(48));
++        action.setMinimumHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
+         action.setSelected(selected);
+         action.setContentDescription(label);
+         action.setFocusable(true);
+         ImageView symbol = listenGlyph(icon, selected ? GlassKit.PICKER_ORANGE : GlassKit.text());
+         symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-        action.addView(symbol, new LinearLayout.LayoutParams(dp(28), dp(28)));
++        action.addView(symbol, new LinearLayout.LayoutParams(dp(PerazimUiScale.SELECTOR_ICON_DP), dp(PerazimUiScale.SELECTOR_ICON_DP)));
+         if (selected) {
+-            TextView name = GlassKit.text(this, label, 12, true, GlassKit.text());
++            TextView name = GlassKit.text(this, label, PerazimUiScale.TAB_LABEL_SP, true, GlassKit.text());
+             name.setSingleLine(true);
+             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+             name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -74,6 +74,7 @@
+ import org.perazimchurch.app.R;
+ import org.perazimchurch.app.ui.theme.FrostPane;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ 
+ import java.io.InputStream;
+@@ -315,9 +316,9 @@
+         homeRoot.setOrientation(LinearLayout.VERTICAL);
+         homeRoot.setBackground(PerazimTheme.createBackgroundGradient());
+         LinearLayout header = journeyColumn();
+-        header.setPadding(dp(16), dp(6), dp(16), 0);
+-        header.addView(GlassKit.text(context, "Daily Journey", 29, true, GlassKit.text()));
+-        journeyHeadingDetail = GlassKit.text(context, "", 13, false, GlassKit.muted());
++        header.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(6), dp(PerazimUiScale.CONTENT_GUTTER_DP), 0);
++        header.addView(GlassKit.text(context, "Daily Journey", PerazimUiScale.SCREEN_TITLE_SP, true, GlassKit.text()));
++        journeyHeadingDetail = GlassKit.text(context, "", PerazimUiScale.SUPPORT_SP, false, GlassKit.muted());
+         header.addView(journeyHeadingDetail, GlassKit.matchWrap(context, 3));
+         header.addView(buildJourneyTabStrip(), GlassKit.matchWrap(context, 4));
+         homeRoot.addView(header, new LinearLayout.LayoutParams(-1, -2));
+@@ -540,7 +541,7 @@
+                 super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+             }
+         };
+-        frame.setBackground(GlassKit.glass(context, 22));
++        frame.setBackground(GlassKit.glass(context, PerazimUiScale.HERO_RADIUS_DP));
+         frame.setClipToOutline(true);
+         ImageView art = new ImageView(context);
+         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+@@ -580,8 +581,8 @@
+     }
+ 
+     private View createDailyJourneyCard() {
+-        LinearLayout card = GlassKit.card(context, 16, 14);
+-        TextView title = GlassKit.text(context, "Today’s Path", 19, true, GlassKit.text());
++        LinearLayout card = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
++        TextView title = GlassKit.text(context, "Today’s Path", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text());
+         if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+         card.addView(title);
+         int[] marks = {R.drawable.gl_book, R.drawable.gl_bookmark, R.drawable.gl_prayer};
+@@ -1395,7 +1396,7 @@
+         LinearLayout options = new LinearLayout(context);
+         options.setOrientation(LinearLayout.VERTICAL);
+         options.setPadding(dp(20), dp(4), dp(20), dp(12));
+-        LinearLayout current = GlassKit.card(context, 18, 14);
++        LinearLayout current = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         current.addView(GlassKit.text(context, "YOUR READING", 11, true, GlassKit.accent()));
+         current.addView(GlassKit.text(context, planSummary(), 15, true, GlassKit.text()),
+                 GlassKit.matchWrap(context, 5));
+@@ -1423,7 +1424,7 @@
+ 
+         LinearLayout topicHeader = new LinearLayout(context);
+         topicHeader.setGravity(Gravity.CENTER_VERTICAL);
+-        TextView topicHeading = GlassKit.text(context, "Choose a topic", 17, true, GlassKit.text());
++        TextView topicHeading = GlassKit.text(context, "Choose a topic", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text());
+         if (android.os.Build.VERSION.SDK_INT >= 28) topicHeading.setAccessibilityHeading(true);
+         topicHeader.addView(topicHeading, new LinearLayout.LayoutParams(0, -2, 1f));
+         android.widget.ImageButton guided = GlassKit.plainAction(context, R.drawable.gl_plus, "Create");
+@@ -1434,7 +1435,7 @@
+         topicHeader.addView(history);
+         options.addView(topicHeader, GlassKit.matchWrap(context, 6));
+ 
+-        LinearLayout topics = GlassKit.card(context, 16, 12);
++        LinearLayout topics = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         options.addView(topics, GlassKit.matchWrap(context, 4));
+         ScrollView scroll = new ScrollView(context);
+         scroll.addView(options);
+@@ -1611,7 +1612,7 @@
+             }
+             @Override public void onNothingSelected(AdapterView<?> parent) { }
+         });
+-        LinearLayout duration = GlassKit.card(context, 16, 12);
++        LinearLayout duration = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         duration.addView(GlassKit.text(context, "PLAN LENGTH", 11, true, GlassKit.accent()));
+         duration.addView(unit, GlassKit.matchHeight(context, 48, 5));
+         duration.addView(length, GlassKit.matchHeight(context, 48, 4));
+--- a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+@@ -285,13 +285,14 @@
+     public static android.widget.ImageButton plainAction(Context c, int iconRes, CharSequence description) {
+         android.widget.ImageButton action = new android.widget.ImageButton(c);
+         action.setBackground(null);
+-        action.setMinimumWidth(px(c, 48));
+-        action.setMinimumHeight(px(c, 48));
+-        action.setPadding(px(c, 12), px(c, 12), px(c, 12), px(c, 12));
++        action.setMinimumWidth(px(c, PerazimUiScale.TOUCH_TARGET_DP));
++        action.setMinimumHeight(px(c, PerazimUiScale.TOUCH_TARGET_DP));
++        int inset = px(c, (PerazimUiScale.TOUCH_TARGET_DP - PerazimUiScale.ACTION_ICON_DP) / 2f);
++        action.setPadding(inset, inset, inset, inset);
+         action.setScaleType(ImageView.ScaleType.FIT_CENTER);
+         action.setImageResource(iconRes);
+         action.setImageTintList(pickerActionTint(false, text()));
+-        action.setLayoutParams(new LinearLayout.LayoutParams(px(c, 48), px(c, 48)));
++        action.setLayoutParams(new LinearLayout.LayoutParams(px(c, PerazimUiScale.TOUCH_TARGET_DP), px(c, PerazimUiScale.TOUCH_TARGET_DP)));
+         action.setFocusable(true);
+         describeAction(action, description);
+         return action;
+--- a/src/main/java/org/perazimchurch/app/ui/theme/PerazimAlertDialogBuilder.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/PerazimAlertDialogBuilder.java
+@@ -126,7 +126,7 @@
+         TextView title = titleId == 0 ? null : dialog.findViewById(titleId);
+         if (title != null) {
+             title.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-            title.setTextSize(22);
++            title.setTextSize(PerazimUiScale.SHEET_TITLE_SP);
+             title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+             title.setIncludeFontPadding(false);
+             title.setPadding(0, dp(6, density), 0, dp(6, density));
+@@ -137,7 +137,7 @@
+         TextView message = dialog.findViewById(android.R.id.message);
+         if (message != null) {
+             message.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
+-            message.setTextSize(14);
++            message.setTextSize(PerazimUiScale.BODY_SP);
+             message.setLineSpacing(dp(2, density), 1.12f);
+         }
+ 
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/ui/theme/PerazimUiScale.java
+@@ -0,0 +1,20 @@
++package org.perazimchurch.app.ui.theme;
++
++/** Shared roles measured from the approved Listen strip and native app sheets. */
++public final class PerazimUiScale {
++    public static final int SCREEN_TITLE_SP = 29;
++    public static final int SHEET_TITLE_SP = 22;
++    public static final int SECTION_TITLE_SP = 17;
++    public static final int BODY_SP = 14;
++    public static final int SUPPORT_SP = 13;
++    public static final int TAB_LABEL_SP = 12;
++    public static final int ACTION_ICON_DP = 24;
++    public static final int SELECTOR_ICON_DP = 28;
++    public static final int TOUCH_TARGET_DP = 48;
++    public static final int CONTENT_GUTTER_DP = 16;
++    public static final int CARD_RADIUS_DP = 16;
++    public static final int CARD_PADDING_DP = 14;
++    public static final int HERO_RADIUS_DP = 22;
++
++    private PerazimUiScale() {}
++}
