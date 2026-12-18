@@ -1,0 +1,107 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -1394,22 +1394,41 @@
+         LinearLayout options = new LinearLayout(context);
+         options.setOrientation(LinearLayout.VERTICAL);
+         options.setPadding(dp(20), dp(4), dp(20), dp(12));
+-        TextView status = GlassKit.text(context, planSummary(), 14, true, GlassKit.text());
+-        options.addView(status, GlassKit.matchWrap(context, 6));
++        LinearLayout current = GlassKit.card(context, 18, 14);
++        current.addView(GlassKit.text(context, "YOUR READING", 11, true, GlassKit.accent()));
++        current.addView(GlassKit.text(context, planSummary(), 15, true, GlassKit.text()),
++                GlassKit.matchWrap(context, 5));
++        options.addView(current, GlassKit.matchWrap(context, 4));
+ 
++        LinearLayout searchRow = new LinearLayout(context);
++        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+         EditText query = new EditText(context);
+-        query.setHint("Type a topic, such as worry");
++        query.setHint("Search topics");
+         query.setSingleLine(true);
++        query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+         query.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
+-        options.addView(query, GlassKit.matchWrap(context, 10));
+-        TextView search = GlassKit.orangeButton(context, "Find matching topics", 13);
+-        options.addView(search, GlassKit.matchHeight(context, 46, 8));
+-        TextView research = GlassKit.glassButton(context, "Research this exact topic", 13);
+-        options.addView(research, GlassKit.matchHeight(context, 46, 6));
+-
+-        LinearLayout topics = new LinearLayout(context);
+-        topics.setOrientation(LinearLayout.VERTICAL);
+-        options.addView(topics, GlassKit.matchWrap(context, 6));
++        searchRow.addView(query, new LinearLayout.LayoutParams(0, -2, 1f));
++        android.widget.ImageButton search = GlassKit.plainAction(context, R.drawable.gl_search, "Search");
++        searchRow.addView(search);
++        options.addView(searchRow, GlassKit.matchWrap(context, 8));
++        TextView research = GlassKit.text(context, "Research this exact topic", 14, true, GlassKit.text());
++        research.setGravity(Gravity.CENTER_VERTICAL);
++        research.setMinHeight(dp(48));
++        research.setFocusable(true);
++        options.addView(research, GlassKit.matchWrap(context, 2));
++
++        LinearLayout topicHeader = new LinearLayout(context);
++        topicHeader.setGravity(Gravity.CENTER_VERTICAL);
++        TextView topicHeading = GlassKit.text(context, "Choose a topic", 17, true, GlassKit.text());
++        if (android.os.Build.VERSION.SDK_INT >= 28) topicHeading.setAccessibilityHeading(true);
++        topicHeader.addView(topicHeading, new LinearLayout.LayoutParams(0, -2, 1f));
++        android.widget.ImageButton guided = GlassKit.plainAction(context, R.drawable.gl_plus, "Create");
++        guided.setContentDescription("Build my plan");
++        topicHeader.addView(guided);
++        options.addView(topicHeader, GlassKit.matchWrap(context, 6));
++
++        LinearLayout topics = GlassKit.card(context, 16, 12);
++        options.addView(topics, GlassKit.matchWrap(context, 4));
+         ScrollView scroll = new ScrollView(context);
+         scroll.addView(options);
+         String owner = readingOwner;
+@@ -1425,8 +1444,6 @@
+             });
+         }
+         AlertDialog chooser = chooserBuilder.create();
+-        TextView guided = GlassKit.orangeButton(context, "Build My Plan", 15);
+-        options.addView(guided, 1, GlassKit.matchHeight(context, 48, 8));
+         guided.setOnClickListener(v -> {
+             if (!owner.equals(resolveUserId())) return;
+             chooser.dismiss();
+@@ -1455,6 +1472,11 @@
+                 showReadingTopics(topics, words.isEmpty() ? catalog.topics : matches, words, chooser, owner);
+             }
+         });
++        query.setOnEditorActionListener((v, action, event) -> {
++            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
++            search.performClick();
++            return true;
++        });
+         chooser.show();
+         chooser.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+     }
+@@ -1534,14 +1556,10 @@
+     private void appendReadingTopics(LinearLayout options, List<ReadingCatalog.Topic> topics,
+                                      String query, AlertDialog dialog, String owner) {
+         for (ReadingCatalog.Topic topic : topics) {
+-            Button choice = new Button(context);
+-            choice.setAllCaps(false);
+-            choice.setText(topic.title);
+-            choice.setOnClickListener(v -> {
++            addJourneyRow(options, R.drawable.gl_book, topic.title, "Reading plan", () -> {
+                 dialog.dismiss();
+                 chooseReadingLength(topic, query, owner);
+             });
+-            options.addView(choice, GlassKit.matchWrap(context, 3));
+         }
+     }
+ 
+@@ -1584,8 +1602,11 @@
+             }
+             @Override public void onNothingSelected(AdapterView<?> parent) { }
+         });
+-        options.addView(unit, GlassKit.matchHeight(context, 48, 8));
+-        options.addView(length, GlassKit.matchHeight(context, 48, 6));
++        LinearLayout duration = GlassKit.card(context, 16, 12);
++        duration.addView(GlassKit.text(context, "PLAN LENGTH", 11, true, GlassKit.accent()));
++        duration.addView(unit, GlassKit.matchHeight(context, 48, 5));
++        duration.addView(length, GlassKit.matchHeight(context, 48, 4));
++        options.addView(duration, GlassKit.matchWrap(context, 10));
+         AppDialogs.builder(context).setTitle(title).setView(options)
+                 .setNegativeButton("Cancel", null)
+                 .setPositiveButton("Start plan", (dialog, which) -> {

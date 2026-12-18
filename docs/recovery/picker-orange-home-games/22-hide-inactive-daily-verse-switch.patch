@@ -1,0 +1,28 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -1413,16 +1413,18 @@
+         ScrollView scroll = new ScrollView(context);
+         scroll.addView(options);
+         String owner = readingOwner;
+-        AlertDialog chooser = AppDialogs.builder(context)
++        AlertDialog.Builder chooserBuilder = AppDialogs.builder(context)
+                 .setTitle("Reading plans")
+                 .setView(scroll)
+-                .setNeutralButton("Daily verse", (d, which) -> {
+-                    if (!owner.equals(resolveUserId()) || !readingState.isPlan()) return;
+-                    confirmReadingChange(() -> readingStore.useDaily(owner));
+-                })
+                 .setNegativeButton("Done", null)
+-                .setPositiveButton("My plans", (d, which) -> showPlanHistory(owner))
+-                .create();
++                .setPositiveButton("My plans", (d, which) -> showPlanHistory(owner));
++        if (readingState.isPlan()) {
++            chooserBuilder.setNeutralButton("Daily verse", (d, which) -> {
++                if (!owner.equals(resolveUserId()) || readingState == null || !readingState.isPlan()) return;
++                confirmReadingChange(() -> readingStore.useDaily(owner));
++            });
++        }
++        AlertDialog chooser = chooserBuilder.create();
+         TextView guided = GlassKit.orangeButton(context, "Build My Plan", 15);
+         options.addView(guided, 1, GlassKit.matchHeight(context, 48, 8));
+         guided.setOnClickListener(v -> {

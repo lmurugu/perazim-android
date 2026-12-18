@@ -8,3 +8,5 @@
 - Android Main build 89 assembled successfully.
 - Four inbox rules and three devotional fixture tests passed. Fixed a pre-existing fixture compile error by declaring Android JSON exceptions in test-only methods; no devotional behavior changed.
 - Candidate vs the previous Focused QA build changes only classes5.dex. Compared manifest semantics, signer, package and build against the original Infinix build using the prior reviewed patch 18 payload allowlist. Prior integrated changes 18 and 19 are already in the focused QA source baseline. In-place install and actual visuals are tracked separately.
+- Physical Infinix: installed SHA 35bca828de7d8d97eaee6b5e3bd314cf8ddba6a4faaef70c2e451a8f1de94715. UID, first install time and version unchanged. Empty Notifications opens, displays the message in a compact panel and header close returns Home in dark and light. Evidence: device/02, 03, 06, 07. Original system appearance restored at 09. Populated notification writes were intentionally not tested on the real account.
+- Source and tests staged in GitHub draft PR #128 at 0a16c9a0666f6bda9531f658b44e80446f2f688a; no APK published, no merge.
