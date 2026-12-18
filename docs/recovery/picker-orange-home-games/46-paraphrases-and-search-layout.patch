@@ -1,0 +1,520 @@
+--- a/src/main/java/org/perazimchurch/app/bible/ForgivingBibleSearch.java
++++ b/src/main/java/org/perazimchurch/app/bible/ForgivingBibleSearch.java
+@@ -21,29 +21,41 @@
+     private static final Set<String> COMMON = new HashSet<>(Arrays.asList(
+             "a","an","and","as","at","be","by","for","from","had","has","have","he","her","him","his",
+             "i","in","is","it","its","my","of","on","or","our","own","so","that","the","their","them",
+-            "they","this","to","unto","was","we","were","when","which","with","you","your"));
++            "they","this","to","unto","was","we","were","when","which","with","you","your",
++            "am","are","been","being","can","could","did","does","do","i'm","i'll","isn't","me","mine",
++            "ought","shall","should","thou","thy","thee","us","would","yet","ye"));
+     private static final Map<String, String[]> VARIANTS = new HashMap<>();
+     static {
+-        group("purpose","purposes","will","plan","plans","counsel","counsels","intention","intentions");
++        group("purpose","purposes","will","plan","plans","counsel","counsels","intention","intentions","intend","intended","design","designs");
+         group("serve","serves","served","serving","serveth");
+-        group("generation","generations");
++        group("generation","generations","lifetime","lifetimes");
+         group("love","loved","loves","loveth","loving");
+         group("charity","charitable");
+         group("neighbor","neighbors","neighbour","neighbours");
+         group("honor","honors","honour","honours");
+-        group("fear","fears","feared","fearful","afraid","frightened","dismayed");
++        group("fear","fears","feared","fearful","afraid","frightened","dismayed","anxious","anxiety","worry","worries","worried");
+         group("strength","strengthen","strengthens","strengthened","strong");
+         group("wait","waits","waited","waiting","hope","hopes","hoped");
+         group("word","words","saying","sayings");
+         group("abide","abides","abideth","remain","remains","remained","dwells","dwell");
+-        group("faith","believe","believes","believed","believeth","believing","trust","trusts","trusted");
++        group("faith","believe","believes","believed","believeth","believing","trust","trusts","trusted","confidence","rely","relies","relying");
+         group("mercy","mercies","compassion","compassionate");
+         group("steadfast","faithful","unfailing");
+-        group("forgive","forgives","forgiven","forgave","forgiveness","pardon","pardoned");
++        group("forgive","forgives","forgiven","forgave","forgiveness","pardon","pardoned","pardons","pardoning");
+         group("peace","peaceful");
+         group("seek","seeks","seeketh","seeking","sought");
+         group("heart","hearts");
+         group("pray","prays","prayed","praying","prayer","prayers");
++        group("liberty","freedom","free","freed");
++        group("know","knows","knowing","knoweth","knew","recognize","recognise","recognized","understand","understanding");
++        group("want","wants","wanteth","need","needs","needed","lack","lacks","lacking");
++        group("provide","provides","providing","provided","supply","supplies","supplied");
++        group("true","truth","truthful");
++        group("way","ways","path","paths");
++        group("food","meal","meals","bread","provision","sustenance");
++        group("daily","day");
++        group("patience","patient","patiently","longsuffering");
++        group("kind","kindness","kindly");
+     }
+     private static void group(String... words) {
+         for (String word : words) VARIANTS.put(word, words);
+@@ -117,7 +129,11 @@
+         return anchors.size() <= 12 ? anchors : Collections.emptyList();
+     }
+ 
+-    private int minimumClues() { return Math.max(1, (3 * clues.size() + 4) / 5); }
++    private int minimumClues() {
++        // Extra remembered words are weak constraints; once a query has more than one clue
++        // never return a verse that happens to share only one.
++        return clues.size() <= 1 ? 1 : Math.max(2, (clues.size() + 1) / 2);
++    }
+ 
+     int score(String verse) {
+         if (!valid || verse == null) return -1;
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderDialog.java
+@@ -170,6 +170,7 @@
+     private Button btnExecuteSearch;
+     private Button btnClearSearch;
+     private TextView searchFilterSummary;
++    private LinearLayout searchSuggestionControls;
+     /** 0 = all books, 1 = Old Testament, 2 = New Testament. */
+     private int searchTestamentFilter;
+     private LinearLayout chapterNavBar;
+@@ -802,13 +803,18 @@
+         panelParams.setMargins(dp(16), dp(8), dp(16), 0);
+         panel.setLayoutParams(panelParams);
+         GlassKit.keep(panel);
++        LinearLayout searchCard = GlassKit.card(getContext(), 14, 10);
++        TextView heading = BibleReaderChrome.label(getContext(), "Search Scripture", 15, true, BibleReaderChrome.ink());
++        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
++        searchCard.addView(heading, GlassKit.matchWrap(getContext(), 2));
++        panel.addView(searchCard);
+ 
+         // Match the Reading Plans search field and use one unboxed search action.
+         LinearLayout layout = new LinearLayout(getContext());
+         layout.setOrientation(LinearLayout.HORIZONTAL);
+         layout.setGravity(Gravity.CENTER_VERTICAL);
+         int searchHit = dp(PerazimUiScale.TOUCH_TARGET_DP);
+-        panel.addView(layout, new LinearLayout.LayoutParams(-1, searchHit));
++        searchCard.addView(layout, new LinearLayout.LayoutParams(-1, searchHit));
+         GlassKit.keep(layout);
+         LinearLayout field = new LinearLayout(getContext());
+         field.setGravity(Gravity.CENTER_VERTICAL);
+@@ -879,7 +885,7 @@
+         tools.setGravity(Gravity.CENTER_VERTICAL);
+         LinearLayout.LayoutParams toolsParams = new LinearLayout.LayoutParams(-1, searchHit);
+         toolsParams.topMargin = dp(5);
+-        panel.addView(tools, toolsParams);
++        searchCard.addView(tools, toolsParams);
+ 
+         tools.addView(searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_notes,
+                 "Notes", "Open saved notes", v -> showNotesDialog()));
+@@ -910,14 +916,15 @@
+         searchFilterSummary.setGravity(Gravity.CENTER_VERTICAL);
+         BibleReaderChrome.fitOneLine(searchFilterSummary,9,11);
+         searchFilterSummary.setPadding(dp(12), 0, dp(12), 0);
+-        searchFilterSummary.setBackground(GlassKit.glassControl(getContext(), 18));
++        // Read-only summary; the unboxed Filter icon above is the only control.
+         searchFilterSummary.setMinHeight(dp(32));
+-        searchFilterSummary.setOnClickListener(v -> showSearchFilterOptions());
+-        searchFilterSummary.setContentDescription("Search settings: match style, Bible edition, and testament");
+         LinearLayout.LayoutParams summaryParams = new LinearLayout.LayoutParams(-1, dp(32));
+         summaryParams.topMargin = dp(4);
+-        panel.addView(searchFilterSummary, summaryParams);
++        searchCard.addView(searchFilterSummary, summaryParams);
++        searchSuggestionControls = null;
+         if (canOfferRelatedPassages()) {
++            searchSuggestionControls = new LinearLayout(getContext());
++            searchSuggestionControls.setGravity(Gravity.CENTER_VERTICAL);
+             android.widget.Switch suggestions = new android.widget.Switch(getContext());
+             suggestions.setText("Related passages");
+             suggestions.setTextColor(BibleReaderChrome.ink());
+@@ -929,10 +936,11 @@
+                 readerPreferences().edit().putBoolean(relatedPassagesPreferenceKey(), on).apply();
+                 if (isSearchMode) renderVerseList(searchResults, true);
+             });
+-            panel.addView(suggestions, new LinearLayout.LayoutParams(-1, -2));
+-            TextView order = searchToolChip("Related passage order", "Choose how to order related passages",
+-                    v -> chooseRelatedPassageOrder());
+-            panel.addView(order, new LinearLayout.LayoutParams(-1, dp(44)));
++            searchSuggestionControls.addView(suggestions, new LinearLayout.LayoutParams(0, -2, 1f));
++            View order = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_study,
++                    "Order", "Choose how to order related passages", v -> chooseRelatedPassageOrder());
++            searchSuggestionControls.addView(order);
++            searchCard.addView(searchSuggestionControls, new LinearLayout.LayoutParams(-1, -2));
+         }
+         refreshSearchFilterSummary();
+         return panel;
+@@ -1038,14 +1046,16 @@
+ 
+     private void refreshSearchFilterSummary() {
+         if (searchFilterSummary == null) return;
++        if (searchSuggestionControls != null) searchSuggestionControls.setVisibility(
++                searchMatchMode == ReaderSearchFilter.Mode.FORGIVING.ordinal() ? View.GONE : View.VISIBLE);
+         String edition = readerBibleEdition(currentTranslation);
+         String editionLabel = searchMatchMode == ReaderSearchFilter.Mode.FORGIVING.ordinal()
+                 && searchAcrossEditions && !publicGuestBible() ? "All available"
+                 : publicBiblePayload() && publicGuestBible() ? edition + " (guest)" : edition;
+         searchFilterSummary.setText("Match: " + matchFilterLabel() + "  ·  Edition: " + editionLabel
+-                + "  ·  " + testamentFilterLabel() + "  ▾");
++                + "  ·  " + testamentFilterLabel());
+         searchFilterSummary.setContentDescription("Current Bible search filters: " + matchFilterLabel()
+-                + ", edition " + editionLabel + ", " + testamentFilterLabel() + ". Tap to change filters.");
++                + ", edition " + editionLabel + ", " + testamentFilterLabel() + ".");
+         if (searchMatchButton != null) {
+             searchMatchButton.setContentDescription("Choose search filters. Current match style: "
+                     + matchFilterLabel() + "; edition: " + editionLabel + "; " + testamentFilterLabel() + ".");
+@@ -2160,7 +2170,10 @@
+ 
+     private void openSearchResultVerse(BibleVerse verse, ReaderSearchMatch match) {
+         if (verse == null || !permittedBibleEdition(verse.getTranslationId())) return;
+-        if (activeSearchFilter != null && activeSearchFilter.isForgiving()) currentTranslation = verse.getTranslationId();
++        if (activeSearchFilter != null && activeSearchFilter.isForgiving()) {
++            currentTranslation = verse.getTranslationId();
++            updateTranslationBadge();
++        }
+         transientSearchMatch = match;
+         pendingScrollVerse = verse.getVerseNumber();
+         loadChapterVerses(verse.getBookId(), verse.getChapterNumber());
+@@ -2292,40 +2305,27 @@
+                 TextView searchSummary = BibleReaderChrome.label(getContext(), countLabel, 10, false, BibleReaderChrome.quiet());
+                 BibleReaderChrome.fitOneLine(searchSummary,8,10);
+                 resultMeta.addView(searchSummary, new LinearLayout.LayoutParams(0, -2, 1.24f));
+-                if (!guestBible) {
+-                    if (canShowSearchOverview()) {
+-                        TextView overview = searchToolChip(searchOverviewVisible ? "Overview ✓" : "Overview",
++                if (!guestBible && !showSearchPrompt) {
++                    if (canShowSearchOverview() && (activeSearchFilter == null || !activeSearchFilter.isForgiving())) {
++                        android.widget.ImageButton overview = searchResultAction(
++                                org.perazimchurch.app.R.drawable.ic_bar_study, "Overview",
+                                 searchOverviewVisible ? "Hide the sourced search overview" : "Show the sourced search overview",
+                                 v -> toggleSearchOverview());
+-                        overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+-                        BibleReaderChrome.fitOneLine(overview,8,10);
+-                        overview.setPadding(dp(6), 0, dp(6), 0);
+-                        LinearLayout.LayoutParams overviewParams = new LinearLayout.LayoutParams(0, dp(30), 0.78f);
+-                        overviewParams.leftMargin = dp(5);
+-                        resultMeta.addView(overview, overviewParams);
++                        overview.setSelected(searchOverviewVisible);
++                        overview.setImageTintList(GlassKit.pickerActionTint(searchOverviewVisible, GlassKit.text()));
++                        resultMeta.addView(overview);
+                     }
+-
+-                    TextView saveSearch = searchToolChip("Save search as note", "Save this search to Notes",
+-                            v -> saveSearchAsNote());
+-                    saveSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+-                    BibleReaderChrome.fitOneLine(saveSearch,8,10);
+-                    saveSearch.setPadding(dp(8), 0, dp(8), 0);
+-                    LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(0, dp(30), 1f);
+-                    saveParams.leftMargin = dp(5);
+-                    resultMeta.addView(saveSearch, saveParams);
++                    View save = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_edit,
++                            "Note", "Save this search to Notes", v -> saveSearchAsNote());
++                    if (!TextUtils.isEmpty(lastQuery)) resultMeta.addView(save);
+                 }
+                 if (!verses.isEmpty()) {
+-                    TextView saveAll = searchToolChip("Save all " + verses.size() + " to topic",
+-                            "Save all " + verses.size() + " matching verses to a topic",
++                    View saveAll = searchResultAction(org.perazimchurch.app.R.drawable.ic_bar_topic,
++                            "Topic", "Save all " + verses.size() + " matching verses to a topic",
+                             v -> showSaveAllToTopic(new ArrayList<>(verses)));
+-                    saveAll.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+-                    BibleReaderChrome.fitOneLine(saveAll,8,10);
+-                    saveAll.setPadding(dp(6),0,dp(6),0);
+-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,dp(32),1.08f);
+-                    lp.leftMargin=dp(5);
+-                    resultMeta.addView(saveAll,lp);
++                    resultMeta.addView(saveAll);
+                 }
+-                LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(-1,dp(40));
++                LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(-1,dp(PerazimUiScale.TOUCH_TARGET_DP));
+                 metaParams.bottomMargin=dp(4);
+                 versesContainer.addView(resultMeta,metaParams);
+             }
+@@ -2339,13 +2339,13 @@
+         }
+         if (isSearchResult && rowLimit < verses.size()) {
+             int next = Math.min(SEARCH_PAGE, verses.size() - rowLimit);
+-            TextView more = GlassKit.orangeButton(getContext(),
+-                    "Show " + next + " more (" + rowLimit + " of " + verses.size() + " shown)", 12);
++            android.widget.ImageButton more = GlassKit.plainAction(getContext(), org.perazimchurch.app.R.drawable.gl_plus, "More");
++            more.setContentDescription("Show " + next + " more verses (" + rowLimit + " of " + verses.size() + " shown)");
+             more.setOnClickListener(v -> {
+                 searchVisibleCount += SEARCH_PAGE;
+                 renderVerseList(searchResults, true);
+             });
+-            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(36));
++            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+             moreParams.setMargins(0, 0, 0, dp(12));
+             versesContainer.addView(more, moreParams);
+         }
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleSearchFilterSheet.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleSearchFilterSheet.java
+@@ -2,9 +2,9 @@
+ 
+ import android.content.Context;
+ import android.content.res.ColorStateList;
+-import android.graphics.Color;
+ import android.view.Gravity;
+ import android.view.View;
++import org.perazimchurch.app.R;
+ import android.widget.LinearLayout;
+ import android.widget.Switch;
+ import android.widget.TextView;
+@@ -40,6 +40,7 @@
+     private final boolean guest;
+     private final String defaultEdition;
+     private int expanded = -1;
++    private LinearLayout section;
+ 
+     static void show(Context c, Selection draft, String[] matches, List<String> editions,
+                      String defaultEdition, int termCount, boolean guest, Consumer<Selection> apply) {
+@@ -61,6 +62,17 @@
+ 
+     private void render() {
+         body.removeAllViews();
++        LinearLayout match = group("Match", R.drawable.gl_search);
++        View reset = GlassKit.plainAction(context, R.drawable.ic_refresh, "Reset");
++        reset.setContentDescription("Reset search filters");
++        reset.setOnClickListener(v -> {
++            draft.match = 0; draft.section = 0; draft.minimum = 2;
++            if (editions.contains(defaultEdition)) draft.edition = defaultEdition;
++            draft.overview = false; draft.mustInclude = ""; draft.once = false; draft.across = true;
++            expanded = -1; render();
++        });
++        ((LinearLayout) match.getChildAt(0)).addView(reset, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        boolean remembered = draft.match == org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal();
+         field(0, "Match style", matches[draft.match], matches, draft.match, i -> {
+             draft.match = i;
+             draft.minimum = Math.max(2, Math.min(draft.minimum, termCount));
+@@ -74,11 +86,13 @@
+                 line.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+                 step(line, "−", "Fewer minimum terms", draft.minimum > 2, () -> --draft.minimum);
+                 step(line, "+", "More minimum terms", draft.minimum < termCount, () -> ++draft.minimum);
+-                body.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
+-            } else body.addView(label("Enter at least two distinct terms to use this match style.", 12, false));
+-        }
+-        if (draft.match == org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()) {
+-            body.addView(label("Words that must appear", 13, true), new LinearLayout.LayoutParams(-1, -2));
++                section.addView(line, new LinearLayout.LayoutParams(-1, dp(36)));
++            } else section.addView(label("Enter at least two distinct terms to use this match style.", 12, false));
++        }
++        if (remembered) {
++            section.addView(hint("Matches similar wording and skips common filler words."));
++            group("Required words", R.drawable.ic_hl_check);
++            section.addView(hint("Optional. Each word must appear in the same verse."));
+             android.widget.EditText required = new android.widget.EditText(context);
+             required.setSingleLine(true);
+             required.setTextSize(14);
+@@ -97,45 +111,51 @@
+                 }
+                 @Override public void afterTextChanged(android.text.Editable s) {}
+             });
+-            body.addView(required, new LinearLayout.LayoutParams(-1, dp(48)));
+-            body.addView(label("Optional. Each word must be in the same verse. The other wording can vary.", 12, false));
++            section.addView(required, GlassKit.matchWrap(context, 6));
++            required.setMinimumHeight(dp(48));
++
+             toggle("Each required word appears once", draft.once, checked -> draft.once = checked);
+-            if (editions.size() > 1) {
+-                toggle("Search all available editions", draft.across, checked -> {
+-                    draft.across = checked; expanded = -1; render();
+-                });
+-            }
++        }
++        group("Where to search", R.drawable.gl_book);
++        if (remembered && editions.size() > 1) {
++            toggle("Search all available editions", draft.across, checked -> {
++                draft.across = checked; expanded = -1; render();
++            });
+         }
+         field(1, "Bible section", SECTIONS[draft.section], SECTIONS, draft.section, i -> draft.section = i);
+         if (draft.match != org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()
+                 || !draft.across || editions.size() <= 1) field(2, "Edition", draft.edition, editions.toArray(new String[0]), editions.indexOf(draft.edition),
+                 i -> draft.edition = editions.get(i));
+-        if (!guest && draft.match != org.perazimchurch.app.bible.ReaderSearchFilter.Mode.FORGIVING.ordinal()) {
+-            Switch overview = new Switch(context);
+-            overview.setText("Show sourced overview");
+-            overview.setTextColor(BibleReaderChrome.ink());
+-            overview.setTextSize(13);
+-            overview.setChecked(draft.overview);
+-            ColorStateList accent = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+-                    new int[]{BibleReaderChrome.hot(), BibleReaderChrome.quiet()});
+-            overview.setThumbTintList(accent);
+-            overview.setTrackTintList(ColorStateList.valueOf(BibleReaderChrome.border()));
+-            overview.setMinHeight(dp(40));
+-            overview.setOnCheckedChangeListener((v, checked) -> draft.overview = checked);
+-            body.addView(overview, new LinearLayout.LayoutParams(-1, -2));
+-        }
+-        TextView reset = label("Reset", 13, true);
+-        reset.setTextColor(BibleReaderChrome.hot());
+-        reset.setGravity(Gravity.CENTER);
+-        reset.setMinimumHeight(dp(42));
+-        reset.setFocusable(true);
+-        reset.setOnClickListener(v -> {
+-            draft.match = 0; draft.section = 0; draft.minimum = 2;
+-            if (editions.contains(defaultEdition)) draft.edition = defaultEdition;
+-            draft.overview = false; draft.mustInclude = ""; draft.once = false; draft.across = true;
+-            expanded = -1; render();
+-        });
+-        body.addView(reset, new LinearLayout.LayoutParams(-1, -2));
++        if (!guest && !remembered) {
++            group("Extras", R.drawable.ic_bar_notes);
++            toggle("Show sourced overview", draft.overview, checked -> draft.overview = checked);
++        }
++    }
++
++    private LinearLayout group(String title, int glyph) {
++        LinearLayout card = GlassKit.card(context, 14, 12);
++        LinearLayout heading = new LinearLayout(context);
++        heading.setGravity(Gravity.CENTER_VERTICAL);
++        android.widget.ImageView icon = new android.widget.ImageView(context);
++        icon.setImageResource(glyph);
++        icon.setColorFilter(BibleReaderChrome.hot());
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        heading.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
++        TextView text = label(title, 15, true);
++        text.setPaddingRelative(dp(8), 0, 0, 0);
++        if (android.os.Build.VERSION.SDK_INT >= 28) text.setAccessibilityHeading(true);
++        heading.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
++        heading.setMinimumHeight(dp(33));
++        card.addView(heading);
++        body.addView(card, GlassKit.matchWrap(context, 8));
++        section = card;
++        return card;
++    }
++
++    private TextView hint(String value) {
++        TextView label = BibleReaderChrome.label(context, value, 12, false, BibleReaderChrome.quiet());
++        label.setPadding(0, dp(4), 0, dp(5));
++        return label;
+     }
+ 
+     private void toggle(String caption, boolean checked, Consumer<Boolean> onChange) {
+@@ -149,16 +169,16 @@
+         control.setTrackTintList(ColorStateList.valueOf(BibleReaderChrome.border()));
+         control.setChecked(checked);
+         control.setOnCheckedChangeListener((button, value) -> onChange.accept(value));
+-        body.addView(control, new LinearLayout.LayoutParams(-1, -2));
++        section.addView(control, new LinearLayout.LayoutParams(-1, -2));
+     }
+ 
+     private void field(int index, String title, String value, String[] options, int selected, IntConsumer onPick) {
+         TextView header = label(title, 12, true);
+         header.setPadding(0, dp(8), 0, dp(4));
+-        body.addView(header);
++        section.addView(header);
+         TextView valueView = label(value + (options.length > 1 ? (expanded == index ? "  ▴" : "  ▾") : "  ·  Only available edition"), 13, false);
+         valueView.setContentDescription(title + ": " + value);
+-        valueView.setMinHeight(dp(40));
++        valueView.setMinHeight(dp(48));
+         valueView.setGravity(Gravity.CENTER_VERTICAL);
+         valueView.setPadding(dp(11), dp(6), dp(11), dp(6));
+         valueView.setBackground(BibleReaderChrome.panel(context, surface(), 8, BibleReaderChrome.border()));
+@@ -166,19 +186,20 @@
+             valueView.setFocusable(true);
+             valueView.setOnClickListener(v -> { expanded = expanded == index ? -1 : index; render(); });
+         }
+-        body.addView(valueView, new LinearLayout.LayoutParams(-1, -2));
++        section.addView(valueView, new LinearLayout.LayoutParams(-1, -2));
+         if (expanded == index) {
+             for (int i = 0; i < options.length; i++) {
+                 final int choice = i;
+                 TextView item = label((i == selected ? "✓  " : "     ") + options[i], 13, i == selected);
+                 item.setContentDescription(options[i]);
+                 item.setSelected(i == selected);
+-                item.setMinHeight(dp(38));
++                item.setMinHeight(dp(48));
++                if (i == selected) item.setTextColor(BibleReaderChrome.hot());
+                 item.setGravity(Gravity.CENTER_VERTICAL);
+                 item.setPadding(dp(9), 0, dp(9), 0);
+                 item.setFocusable(true);
+                 item.setOnClickListener(v -> { onPick.accept(choice); expanded = -1; render(); });
+-                body.addView(item, new LinearLayout.LayoutParams(-1, -2));
++                section.addView(item, new LinearLayout.LayoutParams(-1, -2));
+             }
+         }
+     }
+@@ -187,7 +208,6 @@
+         TextView button = label(text, 16, true);
+         button.setContentDescription(description);
+         button.setGravity(Gravity.CENTER);
+-        button.setBackground(BibleReaderChrome.panel(context, surface(), 8, Color.TRANSPARENT));
+         button.setEnabled(enabled);
+         button.setAlpha(enabled ? 1f : .45f);
+         button.setOnClickListener(v -> { if (enabled) { act.run(); render(); } });
+--- a/src/test/java/org/perazimchurch/app/bible/ForgivingBibleSearchTest.java
++++ b/src/test/java/org/perazimchurch/app/bible/ForgivingBibleSearchTest.java
+@@ -41,6 +41,17 @@
+         assertFalse(filter("David", "!!!", false).isValid());
+     }
+ 
++    @Test public void ignoresFunctionWordsUnlessExplicitlyRequiredOrExact() {
++        String verse = "David served by the will of God in his generation.";
++        ReaderSearchFilter filler = filter("David and the served or a purpose of God and generation", "", false);
++        ReaderSearchFilter concise = filter("David served purpose God generation", "", false);
++        assertEquals(concise.score(verse), filler.score(verse));
++        assertTrue(filter("David served", "the", true).matches(verse));
++        assertFalse(filter("David served", "or", false).matches(verse));
++        assertTrue(new ReaderSearchFilter("the will of God", ReaderSearchFilter.Mode.EXACT, 1).matches(verse));
++        assertFalse(new ReaderSearchFilter("the will God", ReaderSearchFilter.Mode.EXACT, 1).matches(verse));
++    }
++
+     @Test public void strictModesStillRequireLiteralPhrases() {
+         ReaderSearchFilter exact = new ReaderSearchFilter("David served", ReaderSearchFilter.Mode.EXACT, 1);
+         assertFalse(exact.matches("David had served."));
+--- a/scripts/bible/ReaderSearchStress.java
++++ b/scripts/bible/ReaderSearchStress.java
+@@ -27,6 +27,10 @@
+                     corpus.add(new Verse(edition, key, text, text.toLowerCase(Locale.ROOT), wide));
+                 }
+             }
++        }
++        if (args.length > 0 && "--paraphrases".equals(args[0])) {
++            paraphrases(corpus);
++            return;
+         }
+         List<Probe> curated = List.of(
+                 new Probe(44013036, "David served God's purpose in his generation", "David generation", true),
+@@ -98,6 +102,50 @@
+                 elapsed.size(), found, top, elapsed.get(49), elapsed.get(94), elapsed.get(99));
+     }
+ 
++    private static void paraphrases(List<Verse> corpus) {
++        List<Probe> probes = List.of(
++            new Probe(44013036, "David fulfilled the divine plan in his lifetime", "", false),
++            new Probe(19023001, "My shepherd provides everything I need", "", false),
++            new Probe(23041010, "Don't be frightened; I'll make you strong and help you", "", false),
++            new Probe(20003005, "Put your confidence in God instead of relying on your own judgment", "", false),
++            new Probe(43008032, "Knowing what is true gives you liberty", "", false),
++            new Probe(40022039, "Care for other people as much as you care for yourself", "", false),
++            new Probe(40006011, "Supply the food we need each day", "", false),
++            new Probe(19046010, "Stop struggling and recognize that I am God", "", false),
++            new Probe(45008028, "God brings good out of every circumstance for those who love him", "", false),
++            new Probe(24029011, "I intend to give you a hopeful future, not harm you", "", false),
++            new Probe(43014006, "The path to the Father is through me", "", false),
++            new Probe(51003013, "Pardon each other the same way Christ pardoned you", "", false),
++            new Probe(19034018, "God stays close to people crushed by grief", "", false),
++            new Probe(40005009, "Those who bring reconciliation will be named God's children", "", false),
++            new Probe(59001019, "Listen quickly but take your time before speaking or getting angry", "", false),
++            new Probe(46013004, "Charity shows patience and kindness", "", false),
++            new Probe(40007007, "Request help and you will receive it; look and you will discover it", "", false),
++            new Probe(60005007, "Hand over your worries to him because you matter to him", "", false),
++            new Probe(50004006, "Do not be anxious; instead pray and give thanks", "", false),
++            new Probe(62001009, "When we admit our sins God forgives and cleanses us", "", false),
++            new Probe(45012002, "Don't imitate this age; let God change how you think", "", false),
++            new Probe(38004006, "Success comes through my Spirit rather than military power", "", false),
++            new Probe(40011028, "If you are worn out and carrying heavy burdens, come to me for rest", "", false),
++            new Probe(58011001, "Trust means being sure of what we hope for and what we cannot see", "", false)
++        );
++        int top = 0, ten = 0, found = 0, exact = 0;
++        for (Probe probe : probes) {
++            List<Hit> hits = run(probe, corpus, true);
++            int rank = 0;
++            for (int i = 0; i < hits.size(); i++) {
++                if (hits.get(i).verse.key == probe.key) { rank = i + 1; break; }
++            }
++            if (rank == 1) top++;
++            if (rank > 0) found++;
++            if (rank > 0 && rank <= 10) ten++;
++            ReaderSearchFilter literal = new ReaderSearchFilter(probe.query, ReaderSearchFilter.Mode.EXACT, 1);
++            if (corpus.stream().anyMatch(v -> v.key == probe.key && literal.matches(v.text))) exact++;
++            System.out.printf("paraphrase key=%d rank=%d rows=%d  %s%n", probe.key, rank, hits.size(), probe.query);
++        }
++        System.out.printf("paraphrase cases=%d exact=%d found=%d top10=%d top1=%d%n", probes.size(), exact, found, ten, top);
++    }
++
+     static List<Hit> run(Probe probe, List<Verse> corpus, boolean filterFirst) {
+         ReaderSearchFilter search = new ReaderSearchFilter(probe.query, ReaderSearchFilter.Mode.FORGIVING,
+                 1, probe.required, probe.once);
