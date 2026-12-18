@@ -1,0 +1,90 @@
+--- a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+@@ -214,9 +214,18 @@
+         TextView chip = flatTextAction(c, s, PerazimUiScale.TAB_LABEL_SP,
+                 selected ? (light() ? accent() : PICKER_ORANGE) : text());
+         chip.setPadding(px(c, 12), px(c, 4), px(c, 12), px(c, 4));
+-        chip.setSelected(selected);
+-        if (selected) chip.setPaintFlags(chip.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
++        applyPlainFilter(chip, selected);
+         return chip;
++    }
++
++    public static void applyPlainFilter(TextView label, boolean selected) {
++        Context context = label.getContext();
++        label.setSelected(selected);
++        label.setTextColor(selected ? (light() ? accent() : PICKER_ORANGE) : text());
++        label.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
++        int underline = android.graphics.Paint.UNDERLINE_TEXT_FLAG;
++        label.setPaintFlags(selected ? label.getPaintFlags() | underline : label.getPaintFlags() & ~underline);
++        label.setBackground(ripple(context, null, 8, light() ? 0x29681A7D : 0x33FFFFFF));
+     }
+ 
+     /** Three-part progress bar: 4dp tall, 6dp gaps, orange for done steps. */
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
+@@ -137,9 +137,7 @@
+                 filter = filterKeys[index];
+                 for (int k = 0; k < filterChips.length; k++) {
+                     boolean on = k == index;
+-                    filterChips[k].setBackground(on ? GlassKit.purple(activity, 999) : GlassKit.glass(activity, 999));
+-                    filterChips[k].setTextColor(on ? Color.WHITE : GlassKit.text());
+-                    filterChips[k].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
++                    GlassKit.applyPlainFilter(filterChips[k], on);
+                 }
+                 refresh();
+             });
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
+@@ -752,9 +752,7 @@
+     private void updateChipStyles() {
+         for (Button btn : chipButtons) {
+             boolean isSelected = btn.getText().toString().equalsIgnoreCase(selectedChip);
+-            btn.setTextColor(isSelected ? Color.WHITE : GlassKit.text());
+-            btn.setTypeface(isSelected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+-            btn.setBackground(isSelected ? GlassKit.purple(activity, 999) : GlassKit.glass(activity, 999));
++            GlassKit.applyPlainFilter(btn, isSelected);
+         }
+     }
+ 
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/WorshipUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/WorshipUiBinder.java
+@@ -365,9 +365,7 @@
+     private void updateChipStyles() {
+         for (Button btn : chipButtons) {
+             boolean isSelected = btn.getText().toString().equalsIgnoreCase(selectedCategory);
+-            btn.setTextColor(isSelected ? Color.WHITE : GlassKit.text());
+-            btn.setTypeface(isSelected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+-            btn.setBackground(isSelected ? GlassKit.purple(activity, 999) : GlassKit.glass(activity, 999));
++            GlassKit.applyPlainFilter(btn, isSelected);
+         }
+     }
+ 
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/AuthDialog.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/AuthDialog.java
+@@ -285,10 +285,8 @@
+         // Tab Switching Logic
+         final Runnable updateTabs = () -> {
+             if (isRegisterMode[0]) {
+-                btnTabRegister.setBackground(PerazimTheme.createActivePillGradient(dp(context, 8)));
+-                btnTabRegister.setTextColor(Color.WHITE);
+-                btnTabLogin.setBackgroundColor(Color.TRANSPARENT);
+-                btnTabLogin.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
++                org.perazimchurch.app.ui.theme.GlassKit.applyPlainFilter(btnTabRegister, true);
++                org.perazimchurch.app.ui.theme.GlassKit.applyPlainFilter(btnTabLogin, false);
+                 layoutName.setVisibility(View.VISIBLE);
+                 privacyContainer.setVisibility(View.VISIBLE);
+                 btnSubmit.setText("Join with an invite");
+@@ -324,10 +322,8 @@
+                     });
+                 }
+             } else {
+-                btnTabLogin.setBackground(PerazimTheme.createActivePillGradient(dp(context, 8)));
+-                btnTabLogin.setTextColor(Color.WHITE);
+-                btnTabRegister.setBackgroundColor(Color.TRANSPARENT);
+-                btnTabRegister.setTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
++                org.perazimchurch.app.ui.theme.GlassKit.applyPlainFilter(btnTabLogin, true);
++                org.perazimchurch.app.ui.theme.GlassKit.applyPlainFilter(btnTabRegister, false);
+                 layoutName.setVisibility(View.GONE);
+                 privacyContainer.setVisibility(View.GONE);
+                 etInvitation.setText("");

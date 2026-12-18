@@ -1,0 +1,55 @@
+--- a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+@@ -191,33 +191,31 @@
+ 
+     /** Full-width orange pill button with the mockup's orange glow. */
+     public static TextView orangeButton(Context c, CharSequence s, float textSp) {
+-        TextView b = text(c, s, textSp, true, 0xFF2A0F33);
+-        b.setLetterSpacing(0.04f);
+-        b.setGravity(Gravity.CENTER);
+-        b.setBackground(ripple(c, orange(c, 999), 999, 0x292A0F33));
+-        b.setClickable(true);
+-        b.setFocusable(true);
+-        return b;
++        return flatTextAction(c, s, textSp, light() ? accent() : PICKER_ORANGE);
+     }
+ 
+-    /** Glass pill button. */
++    /** Shared legacy text actions have no resting fill; call sites can choose a plain icon. */
+     public static TextView glassButton(Context c, CharSequence s, float textSp) {
+-        TextView b = text(c, s, textSp, true, text());
+-        b.setLetterSpacing(0.04f);
+-        b.setGravity(Gravity.CENTER);
+-        b.setBackground(ripple(c, glassControl(c, 999), 999, light() ? 0x29681A7D : 0x33FFFFFF));
+-        b.setClickable(true);
+-        b.setFocusable(true);
+-        return b;
++        return flatTextAction(c, s, textSp, text());
+     }
+ 
+-    /** Filter chip: selected is the purple pill, others are glass. padding 9/16, 12sp. */
++    private static TextView flatTextAction(Context c, CharSequence label, float textSp, int ink) {
++        TextView action = text(c, label, textSp, true, ink);
++        action.setGravity(Gravity.CENTER);
++        action.setMinHeight(px(c, PerazimUiScale.TOUCH_TARGET_DP));
++        action.setBackground(ripple(c, null, 8, light() ? 0x29681A7D : 0x33FFFFFF));
++        action.setClickable(true);
++        action.setFocusable(true);
++        return action;
++    }
++
++    /** Filter names remain visible; orange and an underline mark the active category. */
+     public static TextView chip(Context c, CharSequence s, boolean selected) {
+-        TextView chip = text(c, s, 12, selected, selected ? Color.WHITE : text());
+-        chip.setGravity(Gravity.CENTER);
+-        chip.setPadding(px(c, 16), px(c, 9), px(c, 16), px(c, 9));
+-        chip.setBackground(selected ? purple(c, 999) : glass(c, 999));
+-        chip.setClickable(true);
++        TextView chip = flatTextAction(c, s, PerazimUiScale.TAB_LABEL_SP,
++                selected ? (light() ? accent() : PICKER_ORANGE) : text());
++        chip.setPadding(px(c, 12), px(c, 4), px(c, 12), px(c, 4));
++        chip.setSelected(selected);
++        if (selected) chip.setPaintFlags(chip.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+         return chip;
+     }
+ 

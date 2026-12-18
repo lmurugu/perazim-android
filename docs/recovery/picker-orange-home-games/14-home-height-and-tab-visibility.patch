@@ -1,0 +1,80 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -323,7 +323,7 @@
+         homeRoot.addView(header, new LinearLayout.LayoutParams(-1, -2));
+ 
+         rootScrollView = new ScrollView(context);
+-        rootScrollView.setFillViewport(true);
++        rootScrollView.setFillViewport(false);
+         contentContainer = journeyColumn();
+         contentContainer.setPadding(dp(16), dp(2), dp(16), dp(20));
+         // The reading hero belongs to Home, not to an individual tab.
+@@ -393,23 +393,12 @@
+ 
+     private void showJourneySection(int section) {
+         if (section < 0 || section >= journeyPanels.length || section == journeySection) return;
+-        int oldY = rootScrollView.getScrollY();
+-        int oldLowerTop = journeyCommonLower.getTop();
+-        boolean anchoredInLower = oldLowerTop > 0 && oldY >= oldLowerTop;
+-        int lowerOffset = oldY - oldLowerTop;
+         journeySection = section;
+         renderJourneySection();
+-        // Wait for the middle slot to be measured before anchoring the shared lower rows.
+-        contentContainer.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+-            @Override public void onLayoutChange(View view, int l, int t, int r, int b,
+-                                                int oldL, int oldT, int oldR, int oldB) {
+-                view.removeOnLayoutChangeListener(this);
+-                if (journeySection == section) {
+-                    int newLowerTop = journeyCommonLower.getTop();
+-                    int y = anchoredInLower ? newLowerTop + lowerOffset : Math.min(oldY, newLowerTop);
+-                    rootScrollView.scrollTo(0, Math.max(0, y));
+-                }
+-            }
++        // A tap on the strip should reveal the change, even when the previous panel
++        // was scrolled to announcements. Shared content stays attached, not erased.
++        rootScrollView.post(() -> {
++            if (journeySection == section) rootScrollView.scrollTo(0, 0);
+         });
+     }
+ 
+@@ -539,19 +528,21 @@
+     private final android.widget.ProgressBar[] journeyPathBars = new android.widget.ProgressBar[3];
+ 
+     private View createTodayCard() {
+-        FrameLayout frame = new FrameLayout(context);
++        final LinearLayout card = new LinearLayout(context);
++        FrameLayout frame = new FrameLayout(context) {
++            @Override protected void onMeasure(int widthSpec, int heightSpec) {
++                // Only the caption determines the hero height. MATCH_PARENT art and
++                // scrim otherwise inherit the entire ScrollView viewport on some phones.
++                int width = MeasureSpec.getSize(widthSpec);
++                card.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
++                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
++                int height = Math.max(dp(158), card.getMeasuredHeight());
++                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
++            }
++        };
+         frame.setBackground(GlassKit.glass(context, 22));
+         frame.setClipToOutline(true);
+-        ImageView art = new ImageView(context) {
+-            @Override protected void onMeasure(int width, int height) {
+-                if (MeasureSpec.getMode(height) != MeasureSpec.EXACTLY) {
+-                    setMeasuredDimension(MeasureSpec.getMode(width) == MeasureSpec.EXACTLY
+-                            ? MeasureSpec.getSize(width) : 0, 0);
+-                    return;
+-                }
+-                super.onMeasure(width, height);
+-            }
+-        };
++        ImageView art = new ImageView(context);
+         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+         art.setImageResource(R.drawable.approved_home_hero);
+         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+@@ -561,7 +552,6 @@
+                 android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                 new int[]{0xF427122F, 0xCF291739, 0x261A132F}));
+         frame.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+-        LinearLayout card = new LinearLayout(context);
+         card.setOrientation(LinearLayout.VERTICAL);
+         card.setGravity(Gravity.BOTTOM | Gravity.START);
+         card.setPadding(dp(15), dp(14), dp(15), dp(8));

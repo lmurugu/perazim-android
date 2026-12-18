@@ -1,0 +1,28 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -337,16 +337,20 @@
+         addJourneyRow(today, R.drawable.ic_hl_check, "Today’s Path", "Read, Reflect and Pray",
+                 () -> showJourneySection(JOURNEY_PATH));
+         journeyPanels[JOURNEY_PATH].addView(createDailyJourneyCard(), GlassKit.matchWrap(context, 10));
++        buildJourneyActionPanels();
++
++        // Switch only the upper panels. These lower rows are never detached,
++        // duplicated or rebuilt by selecting another Home view.
++        LinearLayout commonLower = journeyColumn();
++        commonLower.addView(createPlayAndLearnRow(), GlassKit.matchWrap(context, 14));
+         if (!USE_PUBLIC_BIBLE) {
+             discoveryCard = createDiscoveryCard();
+-            today.addView(discoveryCard, GlassKit.matchWrap(context, 12));
++            commonLower.addView(discoveryCard, GlassKit.matchWrap(context, 12));
+             refreshDiscoveryVisibility();
+         }
+-        today.addView(createPlayAndLearnRow(), GlassKit.matchWrap(context, 14));
+         announcementsContainer = journeyColumn();
+-        today.addView(announcementsContainer, GlassKit.matchWrap(context, 14));
+-
+-        buildJourneyActionPanels();
++        commonLower.addView(announcementsContainer, GlassKit.matchWrap(context, 14));
++        contentContainer.addView(commonLower, new LinearLayout.LayoutParams(-1, -2));
+         rootScrollView.addView(contentContainer);
+         homeRoot.addView(rootScrollView, new LinearLayout.LayoutParams(-1, 0, 1f));
+         renderJourneySection();

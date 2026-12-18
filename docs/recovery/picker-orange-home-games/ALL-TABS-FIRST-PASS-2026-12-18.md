@@ -1,0 +1,12 @@
+# Approved Reading Plans visual language: first all-tab batch
+- 6 root areas have scoped source changes (Home, Bible, Listen, Games, Community, Give). This is a first pass, not proof of every native/web child. Shared sizing uses the Listen reference. Existing reading, playback, permissions, private community and payment handlers remain.
+- Home: shared selector size, Prayer sheet card and unboxed advance/back, Journey summary status and real Reading Plans route.
+- Bible: visible destination rows and consistent overview typography; relevant search header/result controls are bare icons with meaningful text and screen-reader descriptions retained.
+- Listen: native Now Playing and local/Bible audio transport, card and text scale; source/permissions and current seek values unchanged.
+- Games: WebView overview and native launcher/card/dialog styling; exact Main/Guest protected route restrictions and gameplay preserved.
+- Community: inbox navigation and feed action presentation, no server/data/auth edits. Give: rounded payment cards and plain Copy, unchanged amounts, payees and opening/confirmation routes.
+- Device acceptance order: Home read-only summary and Prayer; Bible overview/search & child actions; Listen overview and available media player; Games overview/one safe game; Community list/inbox only without writes; Give details without opening or triggering real payments. Pair both themes per changed surface, preserve System theme, add responsive/tablet proof separately. Keep incomplete/unsafe-to-test paths listed.
+
+The staged full source compiled. Initial host run: 37 passes, 6 ReaderHighlightFlow cases stopped at Android's SQLCipher loading before UI assertions. This is missing host coverage, not a passed highlight test; retain the suite and test on the phone or an appropriate Android fixture. The final packaging run includes the separately verified Games leaderboard footer restoration and re-runs the other checks. Games fixture verification includes 14 unchanged routes, narrow/light/dark layout, working category filter and different member/nonmember leaderboard visibility. The browser fixture is not an APK/device test.
+
+Final Android assembly succeeded with 37 targeted tests passing. The six SQLCipher-dependent host tests are separately recorded as not run through assertions. The build evidence does not establish accuracy of all screens or authorize public release.

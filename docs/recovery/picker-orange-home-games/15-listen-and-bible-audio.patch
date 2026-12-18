@@ -1,0 +1,208 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -2329,9 +2329,11 @@
+         sectionTitle.setGravity(Gravity.CENTER_VERTICAL);
+         sectionTitle.addView(GlassKit.text(this, sermonsSelected ? "Recent messages" : "Worship library", 17, true, GlassKit.text()),
+                 new LinearLayout.LayoutParams(0, -2, 1));
+-        TextView all = GlassKit.glassButton(this, "View all  ›", 12);
++        ImageView all = listenGlyph(R.drawable.ic_chevron_right, GlassKit.text());
++        all.setContentDescription(sermonsSelected ? "View all recent messages" : "View all worship");
++        all.setFocusable(true);
+         all.setOnClickListener(v -> showArchive.run());
+-        sectionTitle.addView(all, new LinearLayout.LayoutParams(-2, dp(44)));
++        sectionTitle.addView(all, new LinearLayout.LayoutParams(dp(48), dp(48)));
+         content.addView(sectionTitle);
+         LinearLayout rows = new LinearLayout(this);
+         rows.setOrientation(LinearLayout.VERTICAL);
+@@ -2543,7 +2545,7 @@
+         row.setOrientation(LinearLayout.HORIZONTAL);
+         row.setGravity(Gravity.CENTER_VERTICAL);
+         row.setMinimumHeight(dp(55));
+-        row.addView(listenGlyph(icon, GlassKit.text()),
++        row.addView(listenGlyph(icon, GlassKit.PICKER_ORANGE),
+                 new LinearLayout.LayoutParams(dp(36), dp(36)));
+         LinearLayout text = new LinearLayout(this);
+         text.setOrientation(LinearLayout.VERTICAL);
+--- a/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
++++ b/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
+@@ -204,28 +204,24 @@
+         LinearLayout root = new LinearLayout(this);
+         root.setOrientation(LinearLayout.VERTICAL);
+         root.setPadding(dp(20), dp(18), dp(20), dp(24));
+-        if (listenMode) root.setBackground(org.perazimchurch.app.ui.theme.PerazimTheme.createBackgroundGradient());
+-        else root.setBackgroundColor(0xFF2A0F33);
++        root.setBackground(org.perazimchurch.app.ui.theme.PerazimTheme.createBackgroundGradient());
+ 
+         TextView title = new TextView(this);
+         title.setText(listenMode ? "Listen · My Audio" : "Bible audio on this phone");
+         title.setTextSize(22);
+-        title.setTextColor(listenMode ? org.perazimchurch.app.ui.theme.GlassKit.text() : 0xFFF5F0F7);
++        title.setTextColor(GlassKit.text());
+         title.setTypeface(null, android.graphics.Typeface.BOLD);
+-        if (listenMode) {
+-            LinearLayout header = new LinearLayout(this);
+-            header.setGravity(Gravity.CENTER_VERTICAL);
+-            ImageButton back = audioIcon(R.drawable.gl_back, "Back to Listen", false, this::finish);
+-            back.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+-            header.addView(back);
+-            title.setPadding(dp(12), 0, 0, 0);
+-            header.addView(title);
+-            root.addView(header);
+-        } else root.addView(title);
++        LinearLayout header = new LinearLayout(this);
++        header.setGravity(Gravity.CENTER_VERTICAL);
++        ImageButton back = audioIcon(R.drawable.gl_back, "Back", false, this::finish);
++        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        title.setPadding(dp(8), 0, 0, 0);
++        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
++        root.addView(header);
+ 
+         TextView intro = new TextView(this);
+         intro.setText(listenMode ? "Play your own music or church audio without leaving Perazim." : "Choose an audio file already on your phone and save it under a Bible book.");
+-        intro.setTextColor(listenMode ? org.perazimchurch.app.ui.theme.GlassKit.muted() : 0xFFB9A8C0);
++        intro.setTextColor(GlassKit.muted());
+         intro.setPadding(0, dp(6), 0, dp(14));
+         root.addView(intro);
+ 
+@@ -238,21 +234,16 @@
+                 if (list != null) list.requestRectangleOnScreen(new android.graphics.Rect(0, 0, list.getWidth(), dp(60)), true);
+             });
+         } else {
+-            Button add = new Button(this);
+-            add.setText("Add Bible audio from this phone");
+-            add.setOnClickListener(v -> chooseBook());
+-            root.addView(add);
+-        }
+-        LinearLayout playerPanel = listenMode ? GlassKit.card(this, 22, 14) : root;
+-        if (listenMode) {
+-            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+-            pp.topMargin = dp(6);
+-            root.addView(playerPanel, pp);
+-            playerPanel.addView(GlassKit.text(this, "NOW PLAYING", 10, true, GlassKit.muted()));
++            addSourceCard(root, R.drawable.gl_plus, "Add Bible audio", "Choose a book and a recording on this phone", this::chooseBook);
+         }
++        LinearLayout playerPanel = GlassKit.card(this, 22, 14);
++        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
++        pp.topMargin = dp(6);
++        root.addView(playerPanel, pp);
++        playerPanel.addView(GlassKit.text(this, "NOW PLAYING", 10, true, GlassKit.muted()));
+         nowPlaying = new TextView(this);
+         nowPlaying.setText("Nothing playing");
+-        nowPlaying.setTextColor(listenMode ? org.perazimchurch.app.ui.theme.GlassKit.text() : 0xFFF5F0F7);
++        nowPlaying.setTextColor(GlassKit.text());
+         nowPlaying.setPadding(0, dp(listenMode ? 5 : 20), 0, dp(4));
+         if (listenMode) {
+             nowPlaying.setTextSize(17);
+@@ -262,7 +253,7 @@
+ 
+         timeLabel = new TextView(this);
+         timeLabel.setText("0:00 / 0:00");
+-        timeLabel.setTextColor(listenMode ? org.perazimchurch.app.ui.theme.GlassKit.muted() : 0xFFB9A8C0);
++        timeLabel.setTextColor(GlassKit.muted());
+         playerPanel.addView(timeLabel);
+ 
+         seekBar = new SeekBar(this);
+@@ -286,22 +277,10 @@
+ 
+         LinearLayout controls = new LinearLayout(this);
+         controls.setGravity(Gravity.CENTER_VERTICAL);
+-        if (listenMode) {
+-            playPause = audioIcon(R.drawable.gl_play, "Play", true, this::togglePlayback);
+-            controls.addView(playPause, new LinearLayout.LayoutParams(dp(48), dp(48)));
+-            controls.addView(audioIcon(R.drawable.my_audio_stop, "Stop", false, this::stopPlayback),
+-                    new LinearLayout.LayoutParams(dp(48), dp(48)));
+-        } else {
+-            Button legacyPlay = new Button(this);
+-            legacyPlay.setText("Play");
+-            legacyPlay.setOnClickListener(v -> togglePlayback());
+-            playPause = legacyPlay;
+-            controls.addView(legacyPlay);
+-            Button stop = new Button(this);
+-            stop.setText("Stop");
+-            stop.setOnClickListener(v -> stopPlayback());
+-            controls.addView(stop);
+-        }
++        playPause = audioIcon(R.drawable.gl_play, "Play", true, this::togglePlayback);
++        controls.addView(playPause, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        controls.addView(audioIcon(R.drawable.my_audio_stop, "Stop", false, this::stopPlayback),
++                new LinearLayout.LayoutParams(dp(48), dp(48)));
+         playerPanel.addView(controls);
+         if (listenMode) {
+             LinearLayout extras = new LinearLayout(this);
+@@ -332,20 +311,12 @@
+ 
+         list = new LinearLayout(this);
+         list.setOrientation(LinearLayout.VERTICAL);
+-        android.widget.ScrollView savedScroll = new android.widget.ScrollView(this);
+-        savedScroll.setFillViewport(false);
+-        if (listenMode) {
+-            root.addView(list);
+-            android.widget.ScrollView page = new android.widget.ScrollView(this);
+-            page.setFillViewport(true);
+-            page.setBackground(org.perazimchurch.app.ui.theme.PerazimTheme.createBackgroundGradient());
+-            page.addView(root);
+-            setContentView(page);
+-        } else {
+-            savedScroll.addView(list);
+-            root.addView(savedScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+-            setContentView(root);
+-        }
++        root.addView(list);
++        android.widget.ScrollView page = new android.widget.ScrollView(this);
++        page.setFillViewport(true);
++        page.setBackground(org.perazimchurch.app.ui.theme.PerazimTheme.createBackgroundGradient());
++        page.addView(root);
++        setContentView(page);
+         renderItems();
+     }
+ 
+@@ -730,7 +701,7 @@
+         if (shown.isEmpty()) {
+             TextView empty = new TextView(this);
+             empty.setText(offlineOnly ? "No offline audio has been added yet." : "No audio saved yet.");
+-            empty.setTextColor(listenMode ? org.perazimchurch.app.ui.theme.GlassKit.muted() : 0xFFB9A8C0);
++            empty.setTextColor(GlassKit.muted());
+             list.addView(empty);
+             return;
+         }
+@@ -738,34 +709,22 @@
+             LinearLayout row = new LinearLayout(this);
+             row.setOrientation(LinearLayout.VERTICAL);
+             row.setPadding(dp(12), dp(10), dp(12), dp(10));
+-            if (listenMode) row.setBackground(GlassKit.glass(this, 14));
+-            else row.setBackgroundColor(0xFF3D1749);
++            row.setBackground(GlassKit.glass(this, 14));
+             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+             rowLp.bottomMargin = dp(8);
+             row.setLayoutParams(rowLp);
+             TextView label = new TextView(this);
+             label.setText(item.book + "  ·  " + item.name);
+-            label.setTextColor(listenMode ? GlassKit.text() : 0xFFF5F0F7);
++            label.setTextColor(GlassKit.text());
+             label.setTextSize(15);
+             row.addView(label);
+             LinearLayout buttons = new LinearLayout(this);
+             boolean active = playingUri != null && playingUri.toString().equals(item.uri)
+                     && player != null && prepared && player.isPlaying();
+-            if (listenMode) {
+-                buttons.addView(audioIcon(R.drawable.gl_play, active ? "Playing" : "Play " + item.name,
+-                        active, () -> startFromLibrary(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+-                buttons.addView(audioIcon(R.drawable.my_audio_remove, "Remove " + item.name,
+-                        false, () -> remove(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+-            } else {
+-                Button play = new Button(this);
+-                play.setText(active ? "Playing" : "Play");
+-                play.setOnClickListener(v -> startFromLibrary(item));
+-                buttons.addView(play);
+-                Button remove = new Button(this);
+-                remove.setText("Remove");
+-                remove.setOnClickListener(v -> remove(item));
+-                buttons.addView(remove);
+-            }
++            buttons.addView(audioIcon(R.drawable.gl_play, active ? "Playing" : "Play " + item.name,
++                    active, () -> startFromLibrary(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
++            buttons.addView(audioIcon(R.drawable.my_audio_remove, "Remove " + item.name,
++                    false, () -> remove(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
+             row.addView(buttons);
+             list.addView(row);
+         }

@@ -1,0 +1,191 @@
+diff --git a/src/main/java/org/perazimchurch/app/ReflectionsActivity.java b/src/main/java/org/perazimchurch/app/ReflectionsActivity.java
+--- a/src/main/java/org/perazimchurch/app/ReflectionsActivity.java
++++ b/src/main/java/org/perazimchurch/app/ReflectionsActivity.java
+@@ -10,8 +10,10 @@
+ import android.util.AtomicFile;
+ import android.view.Gravity;
+ import android.view.View;
++import android.view.WindowManager;
+ import android.view.inputmethod.InputMethodManager;
+-import android.widget.Button;
++import android.widget.FrameLayout;
++import android.widget.ImageButton;
+ import android.widget.EditText;
+ import android.widget.LinearLayout;
+ import android.widget.ScrollView;
+@@ -21,6 +23,7 @@
+ import org.json.JSONObject;
+ import org.perazimchurch.app.data.local.session.SessionManager;
+ import org.perazimchurch.app.ui.theme.AppDialogs;
++import org.perazimchurch.app.ui.theme.GlassKit;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ import org.perazimchurch.app.ui.theme.UiScale;
+ 
+@@ -81,16 +84,34 @@
+         }
+ 
+         ScrollView scroll = new ScrollView(this);
+-        scroll.setFillViewport(true);
+-        scroll.setBackgroundColor(PerazimTheme.COLOR_BG_DEEP);
++        scroll.setFillViewport(false);
++        scroll.setClipToPadding(false);
++        scroll.setBackground(PerazimTheme.createBackgroundGradient());
++        getWindow().setStatusBarColor(PerazimTheme.COLOR_BG_DEEP);
++        getWindow().setNavigationBarColor(PerazimTheme.COLOR_BG_DEEP);
++        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
++        int bars = getWindow().getDecorView().getSystemUiVisibility();
++        int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
++                | (android.os.Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
++        getWindow().getDecorView().setSystemUiVisibility(GlassKit.light() ? bars | lightBars : bars & ~lightBars);
++
+         LinearLayout content = column();
+         content.setPadding(dp(16), dp(12), dp(16), dp(32));
+-        scroll.addView(content);
++        int contentWidth = Math.min(getResources().getDisplayMetrics().widthPixels, dp(620));
++        scroll.addView(content, new FrameLayout.LayoutParams(contentWidth, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+         setContentView(scroll);
+ 
+-        button(content, "Back to Daily Journey", this::onBackPressed);
+-        heading(content, "Daily Reflection");
+-        text(content, "A quiet moment with today’s reading. No points, no right answers.", 15, false);
++        LinearLayout toolbar = new LinearLayout(this);
++        toolbar.setGravity(Gravity.CENTER_VERTICAL);
++        ImageButton back = GlassKit.plainAction(this, R.drawable.gl_back, "Back");
++        back.setContentDescription("Back to Daily Journey");
++        back.setOnClickListener(v -> onBackPressed());
++        toolbar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        TextView screenTitle = GlassKit.text(this, "Daily Reflection", 23, true, GlassKit.text());
++        if (android.os.Build.VERSION.SDK_INT >= 28) screenTitle.setAccessibilityHeading(true);
++        toolbar.addView(screenTitle, new LinearLayout.LayoutParams(0, -2, 1f));
++        content.addView(toolbar);
++        text(content, "A quiet moment with today’s reading. No points, no right answers.", 14, false);
+ 
+         LinearLayout writing = card(content);
+         heading(writing, reference);
+@@ -101,8 +122,10 @@
+         }
+         String focus = getIntent().getStringExtra("focus");
+         if (focus != null && !focus.isEmpty()) text(writing, focus, 15, true);
+-        text(writing, "What stood out in this passage? What is one way you could live it out today?", 16, true);
+-        text(writing, "Optional: Your notes stay in this app on this device. They aren’t posted or synced.", 14, false);
++        LinearLayout journal = card(content);
++        heading(journal, "Private journal");
++        text(journal, "What stood out, and how could you live it out today?", 16, true);
++        text(journal, "Optional. Notes stay on this device and aren’t shared or synced.", 13, false);
+ 
+         editor = new EditText(this);
+         editor.setSaveEnabled(false); // Do not put unsaved private notes in Activity instance state.
+@@ -115,15 +138,25 @@
+         editor.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_NOTE)});
+         editor.setHint("Write a few words, or leave it blank");
+         editor.setTextSize(16);
+-        editor.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        editor.setHintTextColor(PerazimTheme.COLOR_TEXT_SECONDARY);
++        editor.setTextColor(GlassKit.text());
++        editor.setHintTextColor(GlassKit.muted());
+         editor.setPadding(dp(12), dp(12), dp(12), dp(12));
+         editor.setBackground(surface(PerazimTheme.COLOR_BG_DEEP));
+-        writing.addView(editor);
+-        status = text(writing, "", 14, false);
++        journal.addView(editor, new LinearLayout.LayoutParams(-1, -2));
++        status = text(journal, "", 14, false);
+         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+-        Button save = button(writing, "Save private note", this::save);
+-        button(writing, "Continue without a note", this::onBackPressed);
++        LinearLayout actions = new LinearLayout(this);
++        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
++
++        ImageButton skip = GlassKit.plainAction(this, R.drawable.ic_chevron_right, "Skip");
++        skip.setContentDescription("Continue without a note");
++        skip.setOnClickListener(v -> onBackPressed());
++        actions.addView(skip, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        ImageButton save = GlassKit.plainAction(this, R.drawable.ic_bar_saveplus, "Save");
++        save.setContentDescription("Save private note");
++        save.setOnClickListener(v -> save());
++        actions.addView(save, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        journal.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+ 
+         history = card(content);
+         try {
+@@ -198,14 +231,50 @@
+             if (note == null || isCurrent(note, date, reference)) continue;
+             displayed++;
+             String label = note.optString("date") + " · " + note.optString("reference");
+-            button(history, label, () -> AppDialogs.builder(this)
+-                    .setTitle(label)
+-                    .setMessage(note.optString("text") + "\n\nOptional: What has changed since you wrote this?")
+-                    .setNegativeButton("Close", null)
+-                    .setPositiveButton("Delete note", (dialog, which) -> confirmDeletePast(note))
+-                    .show());
++            LinearLayout row = new LinearLayout(this);
++            row.setGravity(Gravity.CENTER_VERTICAL);
++            row.setMinimumHeight(dp(48));
++            TextView title = GlassKit.text(this, label, 14, true, GlassKit.text());
++            title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            row.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
++            ImageButton open = GlassKit.plainAction(this, R.drawable.ic_chevron_right, "Open");
++            open.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            open.setFocusable(false);
++            open.setClickable(false);
++            row.addView(open, new LinearLayout.LayoutParams(dp(48), dp(48)));
++            row.setContentDescription("Open note from " + label);
++            row.setFocusable(true);
++            row.setOnClickListener(v -> showPastNote(note, label));
++            history.addView(row, new LinearLayout.LayoutParams(-1, -2));
+         }
+         if (displayed == 0) text(history, "Notes from earlier readings will appear here.", 14, false);
++    }
++
++    private void showPastNote(JSONObject note, String label) {
++        if (!isActiveOwner()) { finish(); return; }
++        LinearLayout panel = column();
++        panel.setPadding(dp(20), dp(12), dp(20), dp(12));
++        LinearLayout header = new LinearLayout(this);
++        header.setGravity(Gravity.CENTER_VERTICAL);
++        ImageButton back = GlassKit.plainAction(this, R.drawable.gl_back, "Back");
++        back.setContentDescription("Close past note");
++        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        TextView title = GlassKit.text(this, label, 17, true, GlassKit.text());
++        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
++        panel.addView(header);
++        text(panel, note.optString("text"), 16, false);
++        text(panel, "What has changed since you wrote this?", 14, false);
++        ImageButton delete = GlassKit.plainAction(this, R.drawable.my_audio_remove, "Delete");
++        delete.setContentDescription("Delete this saved note");
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
++        lp.gravity = Gravity.END;
++        panel.addView(delete, lp);
++        ScrollView scroll = new ScrollView(this);
++        scroll.addView(panel);
++        android.app.AlertDialog detail = AppDialogs.builder(this).setView(scroll).create();
++        back.setOnClickListener(v -> detail.dismiss());
++        delete.setOnClickListener(v -> { detail.dismiss(); confirmDeletePast(note); });
++        detail.show();
+     }
+ 
+     private void confirmDeletePast(JSONObject note) {
+@@ -312,23 +381,13 @@
+         TextView view = new TextView(this);
+         view.setText(label);
+         view.setTextSize(sp);
+-        view.setTextColor(key ? PerazimTheme.COLOR_TEXT_PRIMARY : PerazimTheme.COLOR_TEXT_SECONDARY);
++        view.setTextColor(key ? GlassKit.text() : GlassKit.body());
+         if (key) view.setTypeface(Typeface.DEFAULT_BOLD);
+         view.setPadding(0, 0, 0, dp(8));
+         parent.addView(view);
+         return view;
+     }
+ 
+-    private Button button(LinearLayout parent, String label, Runnable action) {
+-        Button button = new Button(this);
+-        button.setText(label);
+-        button.setAllCaps(false);
+-        button.setMinHeight(dp(48));
+-        button.setOnClickListener(view -> action.run());
+-        parent.addView(button);
+-        return button;
+-    }
+-
+     private int dp(int value) {
+         return Math.round(value * getResources().getDisplayMetrics().density);
+     }

@@ -1,0 +1,164 @@
+--- a/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
++++ b/src/main/java/org/perazimchurch/app/LocalBibleAudioActivity.java
+@@ -4,6 +4,7 @@
+ 
+ import android.app.Activity;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import android.app.AlertDialog;
+ import android.Manifest;
+ import android.content.pm.PackageManager;
+@@ -203,24 +204,26 @@
+     private void buildUi() {
+         LinearLayout root = new LinearLayout(this);
+         root.setOrientation(LinearLayout.VERTICAL);
+-        root.setPadding(dp(20), dp(18), dp(20), dp(24));
++        root.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(18),
++                dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(24));
+         root.setBackground(org.perazimchurch.app.ui.theme.PerazimTheme.createBackgroundGradient());
+ 
+         TextView title = new TextView(this);
+         title.setText(listenMode ? "Listen · My Audio" : "Bible audio on this phone");
+-        title.setTextSize(22);
++        title.setTextSize(PerazimUiScale.SHEET_TITLE_SP);
+         title.setTextColor(GlassKit.text());
+         title.setTypeface(null, android.graphics.Typeface.BOLD);
+         LinearLayout header = new LinearLayout(this);
+         header.setGravity(Gravity.CENTER_VERTICAL);
+         ImageButton back = audioIcon(R.drawable.gl_back, "Back", false, this::finish);
+-        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        header.addView(back, new LinearLayout.LayoutParams(dp(PerazimUiScale.TOUCH_TARGET_DP), dp(PerazimUiScale.TOUCH_TARGET_DP)));
+         title.setPadding(dp(8), 0, 0, 0);
+         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+         root.addView(header);
+ 
+         TextView intro = new TextView(this);
+         intro.setText(listenMode ? "Play your own music or church audio without leaving Perazim." : "Choose an audio file already on your phone and save it under a Bible book.");
++        intro.setTextSize(PerazimUiScale.BODY_SP);
+         intro.setTextColor(GlassKit.muted());
+         intro.setPadding(0, dp(6), 0, dp(14));
+         root.addView(intro);
+@@ -236,7 +239,7 @@
+         } else {
+             addSourceCard(root, R.drawable.gl_plus, "Add Bible audio", "Choose a book and a recording on this phone", this::chooseBook);
+         }
+-        LinearLayout playerPanel = GlassKit.card(this, 22, 14);
++        LinearLayout playerPanel = GlassKit.card(this, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+         pp.topMargin = dp(6);
+         root.addView(playerPanel, pp);
+@@ -246,7 +249,7 @@
+         nowPlaying.setTextColor(GlassKit.text());
+         nowPlaying.setPadding(0, dp(listenMode ? 5 : 20), 0, dp(4));
+         if (listenMode) {
+-            nowPlaying.setTextSize(17);
++            nowPlaying.setTextSize(PerazimUiScale.SECTION_TITLE_SP);
+             nowPlaying.setTypeface(null, android.graphics.Typeface.BOLD);
+         }
+         playerPanel.addView(nowPlaying);
+@@ -278,15 +281,15 @@
+         LinearLayout controls = new LinearLayout(this);
+         controls.setGravity(Gravity.CENTER_VERTICAL);
+         playPause = audioIcon(R.drawable.gl_play, "Play", true, this::togglePlayback);
+-        controls.addView(playPause, new LinearLayout.LayoutParams(dp(48), dp(48)));
++        controls.addView(playPause, new LinearLayout.LayoutParams(dp(PerazimUiScale.TOUCH_TARGET_DP), dp(PerazimUiScale.TOUCH_TARGET_DP)));
+         controls.addView(audioIcon(R.drawable.my_audio_stop, "Stop", false, this::stopPlayback),
+-                new LinearLayout.LayoutParams(dp(48), dp(48)));
++                new LinearLayout.LayoutParams(dp(PerazimUiScale.TOUCH_TARGET_DP), dp(PerazimUiScale.TOUCH_TARGET_DP)));
+         playerPanel.addView(controls);
+         if (listenMode) {
+             LinearLayout extras = new LinearLayout(this);
+             extras.setGravity(Gravity.CENTER);
+-            addControl(extras, "−15s", () -> skip(-15000));
+-            addControl(extras, "+30s", () -> skip(30000));
++            addIconControl(extras, R.drawable.listen_rewind, "Back 15 seconds", () -> skip(-15000));
++            addIconControl(extras, R.drawable.listen_forward, "Forward 30 seconds", () -> skip(30000));
+             addIconControl(extras, R.drawable.my_audio_speed, "Playback speed", () -> AppDialogs.builder(this).setTitle("Playback speed")
+                 .setItems(new String[]{"0.75×", "1×", "1.25×", "1.5×", "2×"}, (dialog, which) -> {
+                     speed = new float[]{.75f, 1f, 1.25f, 1.5f, 2f}[which];
+@@ -304,7 +307,8 @@
+         TextView savedTitle = new TextView(this);
+         savedTitle.setText(listenMode ? "Your audio" : "SAVED AUDIO");
+         if (listenMode) libraryHeading = savedTitle;
+-        savedTitle.setTextColor(0xFFE17D2F);
++        savedTitle.setTextColor(GlassKit.text());
++        savedTitle.setTextSize(PerazimUiScale.SECTION_TITLE_SP);
+         savedTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+         savedTitle.setPadding(0, dp(20), 0, dp(8));
+         root.addView(savedTitle);
+@@ -321,7 +325,7 @@
+     }
+ 
+     private void addSourceCard(LinearLayout parent, int icon, String title, String subtitle, Runnable action) {
+-        LinearLayout card = GlassKit.card(this, 19, 11);
++        LinearLayout card = GlassKit.card(this, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         card.setOrientation(LinearLayout.HORIZONTAL);
+         card.setGravity(Gravity.CENTER_VERTICAL);
+         card.setMinimumHeight(dp(62));
+@@ -330,12 +334,12 @@
+         mark.setColorFilter(GlassKit.text());
+         mark.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-        card.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
++        card.addView(mark, new LinearLayout.LayoutParams(dp(PerazimUiScale.ACTION_ICON_DP), dp(PerazimUiScale.ACTION_ICON_DP)));
+         LinearLayout labels = new LinearLayout(this);
+         labels.setOrientation(LinearLayout.VERTICAL);
+         labels.setPadding(dp(11), 0, dp(7), 0);
+-        labels.addView(GlassKit.text(this, title, 15, true, GlassKit.text()));
+-        labels.addView(GlassKit.text(this, subtitle, 12, false, GlassKit.muted()));
++        labels.addView(GlassKit.text(this, title, PerazimUiScale.BODY_SP, true, GlassKit.text()));
++        labels.addView(GlassKit.text(this, subtitle, PerazimUiScale.SUPPORT_SP, false, GlassKit.muted()));
+         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+         card.addView(GlassKit.text(this, "›", 22, true, GlassKit.text()));
+         card.setOnClickListener(v -> action.run());
+@@ -345,19 +349,8 @@
+     }
+ 
+     private ImageButton audioIcon(int icon, String label, boolean active, Runnable run) {
+-        ImageButton view = new ImageButton(this);
+-        android.graphics.drawable.ColorDrawable clear =
+-                new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT);
+-        android.graphics.drawable.ColorDrawable mask =
+-                new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);
+-        view.setBackground(new android.graphics.drawable.RippleDrawable(
+-                android.content.res.ColorStateList.valueOf(0x33681A7D), clear, mask));
+-        view.setImageResource(icon);
++        ImageButton view = GlassKit.plainAction(this, icon, label);
+         view.setImageTintList(GlassKit.pickerActionTint(active, GlassKit.text()));
+-        view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+-        view.setContentDescription(label);
+-        if (Build.VERSION.SDK_INT >= 26) view.setTooltipText(label);
+-        view.setFocusable(true);
+         view.setOnClickListener(v -> run.run());
+         return view;
+     }
+@@ -375,16 +368,7 @@
+     }
+ 
+     private void addIconControl(LinearLayout row, int icon, String label, Runnable run) {
+-        row.addView(audioIcon(icon, label, false, run), new LinearLayout.LayoutParams(0, dp(48), 1f));
+-    }
+-
+-    private void addControl(LinearLayout row, String label, Runnable run) {
+-        TextView control = GlassKit.text(this, label, 12, true, GlassKit.text());
+-        control.setGravity(Gravity.CENTER);
+-        control.setContentDescription(label.startsWith("−") ? "Back 15 seconds" : "Forward 30 seconds");
+-        control.setFocusable(true);
+-        control.setOnClickListener(v -> run.run());
+-        row.addView(control, new LinearLayout.LayoutParams(0, dp(48), 1f));
++        row.addView(audioIcon(icon, label, false, run));
+     }
+ 
+     private void skip(int milliseconds) {
+@@ -722,9 +706,9 @@
+             boolean active = playingUri != null && playingUri.toString().equals(item.uri)
+                     && player != null && prepared && player.isPlaying();
+             buttons.addView(audioIcon(R.drawable.gl_play, active ? "Playing" : "Play " + item.name,
+-                    active, () -> startFromLibrary(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
++                    active, () -> startFromLibrary(item)), new LinearLayout.LayoutParams(dp(PerazimUiScale.TOUCH_TARGET_DP), dp(PerazimUiScale.TOUCH_TARGET_DP)));
+             buttons.addView(audioIcon(R.drawable.my_audio_remove, "Remove " + item.name,
+-                    false, () -> remove(item)), new LinearLayout.LayoutParams(dp(48), dp(48)));
++                    false, () -> remove(item)), new LinearLayout.LayoutParams(dp(PerazimUiScale.TOUCH_TARGET_DP), dp(PerazimUiScale.TOUCH_TARGET_DP)));
+             row.addView(buttons);
+             list.addView(row);
+         }

@@ -1,0 +1,67 @@
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/navigation/CommunityDeviceLockPolicy.java
+@@ -0,0 +1,28 @@
++package org.perazimchurch.app.navigation;
++
++/** Pure specification; membership never comes from local device authentication. */
++final class CommunityDeviceLockPolicy {
++    enum Area { COMMUNITY, LISTEN, PUBLIC, AI, ADMIN }
++    enum Edition { MAIN, CONNECTED_GUEST, OFFLINE_GUEST }
++    enum Access { ALLOW, MEMBER_GATE, DEVICE_GATE, OFFLINE_GATE, DENY }
++
++    static Access access(Area area, Edition edition, boolean activeMember, boolean lockEnabled,
++                         boolean validForegroundCommunityUnlock) {
++        if (area == null || edition == null) return Access.DENY;
++        if ((area == Area.AI || area == Area.ADMIN) && edition != Edition.MAIN) return Access.DENY;
++        if (area == Area.PUBLIC) return Access.ALLOW;
++        if (edition == Edition.OFFLINE_GUEST) return Access.OFFLINE_GATE;
++        if (!activeMember) return Access.MEMBER_GATE;
++        return area == Area.COMMUNITY && lockEnabled && !validForegroundCommunityUnlock
++                ? Access.DEVICE_GATE : Access.ALLOW;
++    }
++
++    /** Re-authenticate for each toggle change; require a fresh success bound to this operation. */
++    static boolean canChangeLock(boolean activeMember, boolean freshToggleReauthentication,
++                                 boolean targetEnabled, boolean secureDeviceCredentialAvailable) {
++        return activeMember && freshToggleReauthentication
++                && (!targetEnabled || secureDeviceCredentialAvailable);
++    }
++
++    private CommunityDeviceLockPolicy() {}
++}
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/navigation/CommunityDeviceLockCases.java
+@@ -0,0 +1,33 @@
++package org.perazimchurch.app.navigation;
++
++import static org.perazimchurch.app.navigation.CommunityDeviceLockPolicy.*;
++
++public final class CommunityDeviceLockCases {
++    public static void main(String[] args) {
++        int n = 0;
++        for (Edition e : Edition.values()) for (boolean member : new boolean[]{false, true})
++            for (boolean lock : new boolean[]{false, true}) for (boolean proof : new boolean[]{false, true})
++                for (Area a : Area.values()) {
++                    Access expected;
++                    if ((a == Area.AI || a == Area.ADMIN) && e != Edition.MAIN) expected = Access.DENY;
++                    else if (a == Area.PUBLIC) expected = Access.ALLOW;
++                    else if (e == Edition.OFFLINE_GUEST) expected = Access.OFFLINE_GATE;
++                    else if (!member) expected = Access.MEMBER_GATE;
++                    else if (a == Area.COMMUNITY && lock && !proof) expected = Access.DEVICE_GATE;
++                    else expected = Access.ALLOW;
++                    if (access(a,e,member,lock,proof) != expected)
++                        throw new AssertionError(a + ":" + e + ":" + member + ":" + lock + ":" + proof);
++                    n++;
++                }
++        for (boolean member : new boolean[]{false, true}) for (boolean proof : new boolean[]{false, true})
++            for (boolean enabled : new boolean[]{false, true}) for (boolean available : new boolean[]{false, true}) {
++                if (canChangeLock(member,proof,enabled,available) != (member && proof && (!enabled || available)))
++                    throw new AssertionError("toggle requirement");
++                n++;
++            }
++        if (access(null, Edition.MAIN, true, false, true) != Access.DENY
++                || access(Area.PUBLIC, null, true, false, true) != Access.DENY)
++            throw new AssertionError("missing context must deny");
++        System.out.println((n + 2) + " Community lock contract cases pass; no app/device authentication exercised.");
++    }
++}

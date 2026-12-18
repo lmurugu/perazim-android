@@ -1,0 +1,2 @@
+# December 18 Main repair evidence
+These are incremental patches on the recovered build-89 workspace, not a replacement for GitHub main. Preserve the Home/Listen/Games repairs (14–17), plain actions (18), and journal change (19). Apply repairs 20–24 in order on that compatible baseline and check the actual APK hash and tests. The older READ-LATEST stop at 13 does not describe the newer validation builds. These patches do not change the build number, publish an APK, or implement live Firebase push.

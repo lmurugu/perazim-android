@@ -1,0 +1,11 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
+@@ -1130,7 +1130,7 @@
+         AppDialogs.builder(activity).setTitle("Leave " + group.optString("name") + "?")
+                 .setNegativeButton("Stay", null)
+                 .setPositiveButton("Leave", (d, w) -> request("DELETE", "api/community/groups/" + encode(group.optString("id")) + "/members/" + encode(owner), null,
+-                        r -> { toast("You left the group"); refreshGroupShortcuts(); }, this::showError))
++                        r -> { toast("You left the group"); refresh(); }, this::showError))
+                 .show();
+     }
+     private void blockMember(String memberId, String memberName) {

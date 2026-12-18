@@ -1,0 +1,394 @@
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java b/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/games/common/GameAudioSettings.java
+@@ -4,8 +4,7 @@
+ import android.app.AlertDialog;
+ import android.content.Context;
+ import android.content.SharedPreferences;
+-import android.graphics.drawable.GradientDrawable;
+-import android.widget.Button;
++import android.widget.ImageButton;
+ import android.widget.LinearLayout;
+ import android.widget.ScrollView;
+ import android.widget.Switch;
+@@ -13,29 +12,17 @@
+ 
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ import org.perazimchurch.app.ui.theme.AppDialogs;
++import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.R;
+ 
+ public final class GameAudioSettings {
+     private GameAudioSettings() {}
+ 
+     /** The same control in every game header. */
+-    public static Button button(Context context) {
+-        Button button = new Button(context);
+-        button.setText("Sound");
+-        button.setAllCaps(false);
++    public static ImageButton button(Context context) {
++        ImageButton button = GlassKit.plainAction(context, R.drawable.gl_music, "Sound");
++        button.setContentDescription("Game sound settings");
+         button.setSoundEffectsEnabled(false);
+-        button.setContentDescription("Game sound settings");
+-        button.setTextColor(PerazimTheme.COLOR_TEXT_PRIMARY);
+-        button.setTextSize(12);
+-        button.setMinWidth(0);
+-        button.setMinimumWidth(0);
+-        button.setMinHeight(dp(context, 48));
+-        button.setPadding(dp(context, 11), 0, dp(context, 11), 0);
+-        GradientDrawable fill = new GradientDrawable();
+-        fill.setColor(PerazimTheme.COLOR_SURFACE_SOLID);
+-        fill.setCornerRadius(dp(context, 13));
+-        fill.setStroke(dp(context, 1), PerazimTheme.COLOR_STROKE);
+-        button.setBackground(fill);
+-        button.setStateListAnimator(null);
+         button.setOnClickListener(v -> show(context));
+         return button;
+     }
+@@ -73,21 +60,29 @@
+         addVolume(box, "Effects volume", audio.sfxVolume(), audio::setSfxVolume);
+         LinearLayout previews = iconRow(box);
+         TextView previewLabel = hint(box);
+-        iconAction(previews, previewLabel, org.perazimchurch.app.R.drawable.gl_play, "Preview round start", audio::previewStart);
+-        action(box, "Preview correct answer", () -> audio.previewAnswer(true));
+-        action(box, "Preview incorrect answer", () -> audio.previewAnswer(false));
+-        iconAction(previews, previewLabel, org.perazimchurch.app.R.drawable.gl_headphones, "Preview mix", audio::previewMix);
++        iconAction(previews, previewLabel, R.drawable.gl_play, "Start", audio::previewStart)
++                .setContentDescription("Preview round start");
++        iconAction(previews, previewLabel, R.drawable.ic_hl_check, "Correct", () -> audio.previewAnswer(true))
++                .setContentDescription("Preview correct answer");
++        iconAction(previews, previewLabel, R.drawable.ic_bar_close, "Incorrect", () -> audio.previewAnswer(false))
++                .setContentDescription("Preview incorrect answer");
++        iconAction(previews, previewLabel, R.drawable.gl_headphones, "Mix", audio::previewMix)
++                .setContentDescription("Preview mix");
++        ImageButton done = GlassKit.plainAction(context, R.drawable.ic_hl_check, "Done");
++        done.setSoundEffectsEnabled(false);
++        LinearLayout.LayoutParams doneSpace = new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48));
++        doneSpace.gravity = android.view.Gravity.END;
++        box.addView(done, doneSpace);
+ 
+         ScrollView scroller = new ScrollView(context);
+         scroller.addView(box);
+         AlertDialog dialog = AppDialogs.builder(context)
+                 .setTitle("Game sound")
+                 .setView(scroller)
+-                .setPositiveButton("Done", null)
+                 .create();
++        done.setOnClickListener(v -> dialog.dismiss());
+         dialog.setOnDismissListener(d -> audio.stopAnnouncer());
+         dialog.show();
+-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setSoundEffectsEnabled(false);
+     }
+ 
+     private static void mix(Switch music, Switch voice, Switch effects, boolean hearVoice, boolean hearEffects) {
+@@ -121,7 +116,7 @@
+         return text;
+     }
+ 
+-    private static void iconAction(LinearLayout row, TextView hint, int icon, String label, Runnable action) {
++    private static ImageButton iconAction(LinearLayout row, TextView hint, int icon, String label, Runnable action) {
+         Context context = row.getContext();
+         android.widget.ImageButton button = new android.widget.ImageButton(context);
+         button.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+@@ -149,15 +144,7 @@
+             }, 1500L);
+         });
+         row.addView(button, new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)));
+-    }
+-
+-    private static void action(LinearLayout box, String label, Runnable action) {
+-        Button button = new Button(box.getContext());
+-        button.setText(label);
+-        button.setAllCaps(false);
+-        button.setSoundEffectsEnabled(false);
+-        button.setOnClickListener(v -> action.run());
+-        box.addView(button, new LinearLayout.LayoutParams(-1, -2));
++        return button;
+     }
+ 
+     private static void addVolume(LinearLayout box, String name, int volume, java.util.function.IntConsumer apply) {
+diff --git a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+--- a/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/GlassKit.java
+@@ -281,6 +281,27 @@
+         return keep(f);
+     }
+ 
++    /** Standalone 48dp action, styled after the Listen shortcuts. No rest-state plate. */
++    public static android.widget.ImageButton plainAction(Context c, int iconRes, CharSequence description) {
++        android.widget.ImageButton action = new android.widget.ImageButton(c);
++        action.setBackground(null);
++        action.setMinimumWidth(px(c, 48));
++        action.setMinimumHeight(px(c, 48));
++        action.setPadding(px(c, 12), px(c, 12), px(c, 12), px(c, 12));
++        action.setScaleType(ImageView.ScaleType.FIT_CENTER);
++        action.setImageResource(iconRes);
++        action.setImageTintList(pickerActionTint(false, text()));
++        action.setLayoutParams(new LinearLayout.LayoutParams(px(c, 48), px(c, 48)));
++        action.setFocusable(true);
++        describeAction(action, description);
++        return action;
++    }
++
++    public static void describeAction(View action, CharSequence description) {
++        action.setContentDescription(description);
++        if (android.os.Build.VERSION.SDK_INT >= 26) action.setTooltipText(description);
++    }
++
+     /** A line icon tinted white, sitting in a coloured square or circle. */
+     public static FrameLayout iconBadge(Context c, int iconRes, Drawable bg, int sizeDp, int iconDp) {
+         FrameLayout f = new FrameLayout(c);
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -156,7 +156,7 @@
+     private TextView stepIndicatorPray;
+     private TextView tvRoutineStepTitle;
+     private TextView tvRoutineStepContent;
+-    private TextView btnRoutineNext;
++    private android.widget.ImageButton btnRoutineNext;
+     private LinearLayout routineInlineContainer;
+     private ImageView btnBeginRoutine;
+     private TextView tvGreeting;
+@@ -627,12 +627,12 @@
+         }
+         journeyStreak = GlassKit.text(context, "", 12, true, GlassKit.accent());
+         card.addView(journeyStreak, GlassKit.matchWrap(context, 5));
+-        TextView progress = GlassKit.text(context, "View full progress  ›", 13, true, GlassKit.accent());
+-        progress.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+-        progress.setMinHeight(dp(48));
+-        progress.setFocusable(true);
++        View progress = GlassKit.plainAction(context, R.drawable.ic_chevron_right, "Progress");
++        progress.setContentDescription("View full progress");
+         progress.setOnClickListener(v -> showJourneyProgress());
+-        card.addView(progress);
++        LinearLayout.LayoutParams progressSpace = new LinearLayout.LayoutParams(dp(48), dp(48));
++        progressSpace.gravity = Gravity.END;
++        card.addView(progress, progressSpace);
+ 
+         return card;
+     }
+@@ -848,25 +848,12 @@
+         card.addView(GlassKit.text(context, "Explore Scripture with the Perazim Assistant.",
+                 13, false, GlassKit.body()), GlassKit.matchWrap(context, 5));
+ 
+-        TextView action = GlassKit.text(context, "Open the assistant  ›", 13, true, GlassKit.text());
+-        action.setGravity(Gravity.CENTER_VERTICAL);
+-        action.setMinHeight(dp(48));
+-        action.setPadding(dp(12), dp(6), dp(12), dp(6));
+-        action.setBackground(new android.graphics.drawable.RippleDrawable(
+-                android.content.res.ColorStateList.valueOf(PerazimTheme.isLight() ? 0x18681A7D : 0x24FFFFFF),
+-                PerazimTheme.createSurface2Gradient(dp(12), dp(1)), null));
++        View action = GlassKit.plainAction(context, R.drawable.gl_chat, "Ask");
++        action.setContentDescription("Open Ask Perazim");
+         action.setOnClickListener(v -> {
+             if (listener != null && listener.canOpenAiGuide()) listener.onOpenAiGuide();
+         });
+-        action.setFocusable(true);
+-        action.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+-            @Override public void onInitializeAccessibilityNodeInfo(View host,
+-                    android.view.accessibility.AccessibilityNodeInfo info) {
+-                super.onInitializeAccessibilityNodeInfo(host, info);
+-                info.setClassName(Button.class.getName());
+-            }
+-        });
+-        card.addView(GlassKit.keep(action), GlassKit.matchWrap(context, 12));
++        card.addView(action);
+         return card;
+     }
+ 
+@@ -1110,10 +1097,10 @@
+     private TextView tvReadingPrayer;
+     private TextView tvReadingPlan;
+     private LinearLayout readingPassageSection, readingReflectionSection, readingPrayerSection;
+-    private TextView openJourneyChapter, journeyFinishNote;
+-    private TextView openPrivateReflection, openDevotionalDiscussion;
+-
+-    private TextView devotionalReviewButton;
++    private TextView journeyFinishNote;
++    private View openPrivateReflection, openDevotionalDiscussion;
++
++    private View devotionalReviewButton;
+     private TextView recentReviewDetail;
+     private static final String REVIEW_BOOKMARKS = "perazim_local_devotional_review_v1";
+ 
+@@ -1275,13 +1262,13 @@
+         bar.setOrientation(LinearLayout.HORIZONTAL);
+         bar.setGravity(Gravity.CENTER_VERTICAL);
+         bar.setPadding(dp(20), dp(16), dp(20), 0);
+-        FrameLayout back = GlassKit.circleIcon(context, R.drawable.gl_back, 40, 20, "Back");
++        View back = GlassKit.plainAction(context, R.drawable.gl_back, "Back");
+         back.setOnClickListener(v -> dialog.dismiss());
+         bar.addView(back);
+         TextView title = GlassKit.text(context, "Daily reading", 15, true, GlassKit.text());
+         title.setGravity(Gravity.CENTER);
+         bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+-        bar.addView(new View(context), new LinearLayout.LayoutParams(dp(40), dp(40)));
++        bar.addView(new View(context), new LinearLayout.LayoutParams(dp(48), dp(48)));
+         col.addView(GlassKit.keep(bar));
+ 
+         LinearLayout intro = new LinearLayout(context);
+@@ -1306,7 +1293,8 @@
+         LinearLayout card = GlassKit.card(context, 28, 16);
+         readingPassageSection = journeySection(card);
+         tvReadingPassage = addReadingSection(readingPassageSection, "SCRIPTURE PASSAGE", true);
+-        openJourneyChapter = GlassKit.glassButton(context, "Open this chapter in Bible", 13);
++        View openJourneyChapter = GlassKit.plainAction(context, R.drawable.gl_book, "Bible");
++        openJourneyChapter.setContentDescription("Open this chapter in Bible");
+         openJourneyChapter.setOnClickListener(v -> {
+             ReadingCatalog.Reading entry = selectedReading;
+             if (entry == null || !resolveUserId().equals(readingOwner)
+@@ -1320,7 +1308,7 @@
+                         if (readingDialog == dialog && dialog.isShowing()) updateRoutineView();
+                     });
+         });
+-        readingPassageSection.addView(openJourneyChapter, GlassKit.matchHeight(context, 46, 10));
++        readingPassageSection.addView(openJourneyChapter);
+         readingReflectionSection = journeySection(card);
+         tvReadingReflection = addReadingSection(readingReflectionSection, "REFLECTION", true);
+         readingPrayerSection = journeySection(card);
+@@ -1328,12 +1316,15 @@
+         journeyFinishNote = GlassKit.text(context, "Come back tomorrow for the next reading. If you miss a day, carry on when you’re ready.",
+                 13, false, GlassKit.text());
+         card.addView(journeyFinishNote, GlassKit.matchWrap(context, 12));
+-        openPrivateReflection = GlassKit.text(context, "Write or revisit a private reflection", 14, true, GlassKit.accent());
+-        openPrivateReflection.setMinHeight(dp(48));
+-        openPrivateReflection.setGravity(Gravity.CENTER_VERTICAL);
++        LinearLayout readingActions = new LinearLayout(context);
++        readingActions.setGravity(Gravity.CENTER_VERTICAL);
++        readingActions.setOrientation(LinearLayout.HORIZONTAL);
++        openPrivateReflection = GlassKit.plainAction(context, R.drawable.ic_bar_edit, "Reflect");
++        openPrivateReflection.setContentDescription("Write or revisit a private reflection");
+         openPrivateReflection.setOnClickListener(v -> openTodayReflection());
+-        card.addView(openPrivateReflection, GlassKit.matchWrap(context, 8));
+-        openDevotionalDiscussion = GlassKit.glassButton(context, "Start a group discussion", 13);
++        readingActions.addView(openPrivateReflection);
++        openDevotionalDiscussion = GlassKit.plainAction(context, R.drawable.gl_people, "Discuss");
++        openDevotionalDiscussion.setContentDescription("Start a group discussion");
+         openDevotionalDiscussion.setVisibility(View.GONE);
+         openDevotionalDiscussion.setOnClickListener(v -> {
+             if (listener == null || !listener.canStartGroupDiscussion() || routineStep < 4
+@@ -1347,17 +1338,18 @@
+             listener.onStartGroupDiscussion(readingOwner, readingDate, reading.reference,
+                     () -> { if (readingDialog != null) readingDialog.dismiss(); });
+         });
+-        card.addView(openDevotionalDiscussion, GlassKit.matchHeight(context, 48, 8));
+-        TextView review = GlassKit.glassButton(context, "Try the Scripture review", 13);
++        readingActions.addView(openDevotionalDiscussion);
++        View review = GlassKit.plainAction(context, R.drawable.ic_hl_check, "Review");
++        review.setContentDescription("Try the Scripture review");
+         review.setOnClickListener(v -> openDevotionalReview());
+-        card.addView(review, GlassKit.matchHeight(context, 46, 8));
++        readingActions.addView(review);
+         // Visibility follows the completion note, including when a saved day is reopened.
+         devotionalReviewButton = review;
+-        TextView plans = GlassKit.text(context, "Reading plans", 14, true, GlassKit.accent());
+-        plans.setMinHeight(dp(44));
+-        plans.setGravity(Gravity.CENTER_VERTICAL);
++        View plans = GlassKit.plainAction(context, R.drawable.gl_calendar, "Plans");
++        plans.setContentDescription("Reading plans");
+         plans.setOnClickListener(v -> showReadingPlans());
+-        card.addView(plans, GlassKit.matchWrap(context, 8));
++        readingActions.addView(plans);
++        card.addView(readingActions, GlassKit.matchWrap(context, 8));
+         LinearLayout.LayoutParams lpCard = GlassKit.matchWrap(context, 14);
+         lpCard.leftMargin = dp(16);
+         lpCard.rightMargin = dp(16);
+@@ -1367,7 +1359,7 @@
+         root.addView(scroll, new FrameLayout.LayoutParams(
+                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+ 
+-        TextView next = GlassKit.orangeButton(context, "PROCEED", 13);
++        android.widget.ImageButton next = GlassKit.plainAction(context, R.drawable.ic_chevron_right, "Next");
+         next.setOnClickListener(v -> {
+             if (routineStep >= 4) {
+                 dialog.dismiss();
+@@ -1377,8 +1369,8 @@
+         });
+         btnRoutineNext = next;
+         FrameLayout.LayoutParams lpNext = new FrameLayout.LayoutParams(
+-                ViewGroup.LayoutParams.MATCH_PARENT, dp(50), Gravity.BOTTOM);
+-        lpNext.setMargins(dp(16), 0, dp(16), dp(24));
++                dp(48), dp(48), Gravity.BOTTOM | Gravity.END);
++        lpNext.setMargins(dp(16), 0, dp(16), dp(20));
+         root.addView(next, lpNext);
+ 
+         dialog.setContentView(root);
+@@ -1780,15 +1772,11 @@
+                     : STEP_NAMES[step - 1]);
+         }
+         if (btnRoutineNext != null) {
+-            if (step == 1) {
+-                btnRoutineNext.setText("PROCEED TO REFLECTION");
+-            } else if (step == 2) {
+-                btnRoutineNext.setText("PROCEED TO PRAYER");
+-            } else if (step == 3) {
+-                btnRoutineNext.setText("COMPLETE ROUTINE");
+-            } else {
+-                btnRoutineNext.setText("DONE FOR TODAY");
+-            }
++            btnRoutineNext.setImageResource(step < 3 ? R.drawable.ic_chevron_right : R.drawable.ic_hl_check);
++            String label = step == 1 ? "Reflect" : step == 2 ? "Pray" : step == 3 ? "Complete" : "Done";
++            GlassKit.describeAction(btnRoutineNext, label);
++            btnRoutineNext.setContentDescription(step == 1 ? "Proceed to reflection" : step == 2
++                    ? "Proceed to prayer" : step == 3 ? "Complete routine" : "Done for today");
+         }
+     }
+ 
+diff --git a/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java b/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/SermonsUiBinder.java
+@@ -1035,16 +1035,19 @@
+         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+         status.setPadding(0, dp(5), 0, dp(5));
+         panel.addView(status);
++        LinearLayout controls = new LinearLayout(activity);
++        panel.addView(controls);
++        ImageView external = GlassKit.plainAction(activity, org.perazimchurch.app.R.drawable.gl_external, "Open");
++        external.setContentDescription(videoId == null ? "Open video in browser" : "Open on YouTube");
+         ScrollView scroll = new ScrollView(activity);
+         scroll.addView(panel);
+-        AlertDialog dialog = AppDialogs.builder(activity).setView(scroll)
+-                .setPositiveButton(videoId == null ? "Open video" : "Open on YouTube", null).create();
++        AlertDialog dialog = AppDialogs.builder(activity).setView(scroll).create();
+         back.setOnClickListener(v -> dialog.dismiss());
+ 
+         final android.webkit.WebView[] activePlayer = new android.webkit.WebView[1];
+         if (videoId != null) {
+             ImageView play = videoAction(org.perazimchurch.app.R.drawable.gl_play, "Load in-app video player");
+-            panel.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
++            controls.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
+             play.setOnClickListener(v -> {
+                 String html;
+                 try (InputStream in = activity.getAssets().open("player/church_video_player.html")) {
+@@ -1096,7 +1099,8 @@
+             player.stopLoading();
+             player.destroy();
+         });
+-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
++        controls.addView(external);
++        external.setOnClickListener(v -> {
+             Uri destination = videoId != null ? Uri.parse("https://www.youtube.com/watch?v=" + videoId) : source;
+             try {
+                 activity.startActivity(new Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE));
+@@ -1111,7 +1115,7 @@
+                                     "Sermon video", destination.toString()));
+                         }).setNegativeButton("Back", null).show();
+             }
+-        }));
++        });
+         dialog.show();
+     }
+ 
+diff --git a/src/main/res/drawable/gl_external.xml b/src/main/res/drawable/gl_external.xml
+new file mode 100644
+--- /dev/null
++++ b/src/main/res/drawable/gl_external.xml
+@@ -0,0 +1,6 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
++        android:strokeLineCap="round" android:strokeLineJoin="round"
++        android:pathData="M13,5 H19 V11 M19,5 L10,14 M11,6 H6 Q5,6 5,7 V18 Q5,19 6,19 H17 Q18,19 18,18 V13" />
++</vector>

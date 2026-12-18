@@ -1,0 +1,163 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
+@@ -1276,26 +1276,89 @@
+         panel("Saved drafts · this account",body);
+     }
+     public void showNotifications() {
+-        if(!signedIn())return;LinearLayout body=column();panel("Notifications",body);getCached("notifications","api/community/notifications",r->{body.removeAllViews();JSONArray rows=r.optJSONArray("notifications");
+-            if(rows==null||rows.length()==0)body.addView(text("You're all caught up.",16));if(rows!=null)for(int i=0;i<rows.length();i++){JSONObject n=rows.optJSONObject(i);if(n==null)continue;LinearLayout card=card(body);card.addView(text((n.optBoolean("is_read")?"":"New · ")+n.optString("title"),18));card.addView(text(n.optString("body"),15));
+-                if("MESSAGE".equals(n.optString("type")))card.addView(button("Open chat",()->showConversation(n.optString("actor_id"),n.optString("actor_name"))));
+-                if("CONNECTION".equals(n.optString("type")))card.addView(button("Open connections",this::showConnection));}
+-            body.addView(button("Mark all as read",()->post("api/community/notifications/read",new JSONObject(),x->{
+-                toast("Notifications marked read");
+-                if(activity instanceof org.perazimchurch.app.MainActivity) {
+-                    ((org.perazimchurch.app.MainActivity)activity).refreshNotificationBadge();
+-                }
+-                for(int child=0;child<body.getChildCount();child++) {
+-                    View row=body.getChildAt(child);
+-                    if(row instanceof LinearLayout && ((LinearLayout)row).getChildCount()>0) {
+-                        View title=((LinearLayout)row).getChildAt(0);
+-                        if(title instanceof TextView) {
+-                            String label=((TextView)title).getText().toString();
+-                            if(label.startsWith("New · ")) ((TextView)title).setText(label.substring(6));
+-                        }
++        if (!signedIn()) return;
++        LinearLayout body = column();
++        body.setPadding(dp(16), dp(8), dp(16), dp(16));
++        ScrollView scroll = scroll(body);
++        scroll.setFillViewport(false);
++        AlertDialog dialog = AppDialogs.builder(activity).setTitle("Notifications").setView(scroll).create();
++        body.addView(text("Checking notifications…", 16));
++        dialog.show();
++        final String endpoint = "api/community/notifications";
++        JSONArray cached = store.cached("notifications").optJSONArray("notifications");
++        if (cached != null && cached.length() > 0) renderNotifications(body, dialog, cached, false, 0);
++        get(endpoint, response -> {
++            if (!dialog.isShowing()) return;
++            JSONArray rows = response.optJSONArray("notifications");
++            if (rows != null) store.cache("notifications", response);
++            renderNotifications(body, dialog, rows, true, response.optInt("unreadCount", 0));
++        }, (code, message) -> {
++            if (!dialog.isShowing()) return;
++            if (code == 401 || code == 403) store.cache("notifications", new JSONObject());
++            body.removeAllViews();
++            if (code != 401 && code != 403 && cached != null && cached.length() > 0) {
++                renderNotifications(body, dialog, cached, false, 0);
++            } else {
++                body.addView(text(error(code, message), 16));
++            }
++        });
++    }
++
++    private void renderNotifications(LinearLayout body, AlertDialog dialog, JSONArray rows, boolean live, int unreadCount) {
++        body.removeAllViews();
++        if (rows == null) {
++            body.addView(text("Notifications couldn't be loaded.", 16));
++            return;
++        }
++        if (!live) body.addView(text("Saved notifications · reconnect for updates", 14));
++        if (rows.length() == 0) body.addView(text("You're all caught up.", 16));
++        java.util.List<TextView> unreadTitles = new java.util.ArrayList<>();
++        for (int i = 0; i < rows.length(); i++) {
++            JSONObject n = rows.optJSONObject(i);
++            if (n == null) continue;
++            boolean unread = Boolean.FALSE.equals(n.opt("is_read"));
++            LinearLayout card = card(body);
++            TextView title = text((unread ? "New · " : "") + n.optString("title"), 18);
++            card.addView(title);
++            if (unread) unreadTitles.add(title);
++            card.addView(text(n.optString("body"), 15));
++            if (live && "MESSAGE".equals(n.optString("type"))) {
++                card.addView(button("Open chat", () -> showConversation(n.optString("actor_id"), n.optString("actor_name"))));
++            }
++            if (live && "CONNECTION".equals(n.optString("type"))) {
++                card.addView(button("Open connections", this::showConnection));
++            }
++        }
++        if (!NotificationInboxRows.canMarkAllRead(rows, live, unreadCount)) return;
++        android.widget.ImageButton mark = GlassKit.plainAction(activity,
++                org.perazimchurch.app.R.drawable.ic_hl_check, "Mark all notifications as read");
++        LinearLayout.LayoutParams actionSpace = new LinearLayout.LayoutParams(dp(48), dp(48));
++        actionSpace.gravity = Gravity.END;
++        body.addView(mark, 0, actionSpace);
++        mark.setOnClickListener(v -> {
++            if (!mark.isEnabled() || !dialog.isShowing()) return;
++            mark.setEnabled(false);
++            post("api/community/notifications/read", new JSONObject(), result -> {
++                if (!Boolean.TRUE.equals(result.opt("success"))) {
++                    if (dialog.isShowing()) {
++                        mark.setEnabled(true);
++                        showError(500, "The server did not confirm the update.");
+                     }
++                    return;
++                }
++                store.cache("notifications", new JSONObject());
++                if (activity instanceof org.perazimchurch.app.MainActivity) {
++                    ((org.perazimchurch.app.MainActivity) activity).refreshNotificationBadge();
+                 }
+-            },this::showError)));
++                if (!dialog.isShowing()) return;
++                for (TextView title : unreadTitles) title.setText(title.getText().subSequence(6, title.length()));
++                body.removeView(mark);
++                toast("Notifications marked read");
++            }, (code, message) -> {
++                if (!dialog.isShowing()) return;
++                mark.setEnabled(true);
++                showError(code, message);
++            });
+         });
+     }
+     private void showChallenge() {
+--- /dev/null
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/NotificationInboxRows.java
+@@ -0,0 +1,18 @@
++package org.perazimchurch.app.presentation.ui;
++
++import org.json.JSONArray;
++import org.json.JSONObject;
++
++final class NotificationInboxRows {
++    private NotificationInboxRows() {}
++
++    static boolean canMarkAllRead(JSONArray rows, boolean confirmedLive, int unreadCount) {
++        if (!confirmedLive || rows == null) return false;
++        if (unreadCount > 0) return true;
++        for (int i = 0; i < rows.length(); i++) {
++            JSONObject row = rows.optJSONObject(i);
++            if (row != null && Boolean.FALSE.equals(row.opt("is_read"))) return true;
++        }
++        return false;
++    }
++}
+--- /dev/null
++++ b/src/test/java/org/perazimchurch/app/presentation/ui/NotificationInboxRowsTest.java
+@@ -0,0 +1,29 @@
++package org.perazimchurch.app.presentation.ui;
++
++import org.json.JSONArray;
++import org.junit.Test;
++
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertTrue;
++
++public class NotificationInboxRowsTest {
++    @Test public void hidesActionWhenEmptyMissingOrAlreadyRead() throws Exception {
++        assertFalse(NotificationInboxRows.canMarkAllRead(null, true, 0));
++        assertFalse(NotificationInboxRows.canMarkAllRead(new JSONArray(), true, 0));
++        assertFalse(NotificationInboxRows.canMarkAllRead(new JSONArray("[{\"is_read\":true}]"), true, 0));
++    }
++
++    @Test public void staleCacheAndMalformedFlagsCannotEnableWrites() throws Exception {
++        assertFalse(NotificationInboxRows.canMarkAllRead(new JSONArray("[{\"is_read\":false}]"), false, 0));
++        assertFalse(NotificationInboxRows.canMarkAllRead(new JSONArray("[null,{}, {\"is_read\":\"false\"}]"), true, 0));
++    }
++
++    @Test public void showsActionWhenServerConfirmsAnyUnread() throws Exception {
++        assertTrue(NotificationInboxRows.canMarkAllRead(new JSONArray("[{\"is_read\":true},{\"is_read\":false}]"), true, 0));
++    }
++    @Test public void supportsUnreadOutsideTheFirstPageWithoutTrustingCache() throws Exception {
++        JSONArray firstPage = new JSONArray("[{\"is_read\":true}]");
++        assertTrue(NotificationInboxRows.canMarkAllRead(firstPage, true, 2));
++        assertFalse(NotificationInboxRows.canMarkAllRead(firstPage, false, 2));
++    }
++}

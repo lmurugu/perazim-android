@@ -1,0 +1,27 @@
+--- a/src/gameCheckpoint/assets/gamehub/assets/hub.css
++++ b/src/gameCheckpoint/assets/gamehub/assets/hub.css
+@@ -42,7 +42,7 @@
+ .overview-tech{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+ .overview-archive{display:flex;align-items:center;min-height:48px;margin-top:12px;color:var(--overview-ink)}
+ 
+-.overview-play:is(:hover,:focus-visible,:active),.overview-archive:is(:hover,:focus-visible,:active),.overview-all[open] summary>.overview-tech{color:#e17d2f}
++.overview-play:is(:hover,:focus-visible,:active),.overview-archive:is(:hover,:focus-visible,:active),.overview-all[open] summary>.overview-tech{color:#ff8a2b}
+ .overview-archive{display:grid;place-items:center;width:48px;height:48px;text-decoration:none}
+ .catalog-count{color:var(--overview-muted);font-size:.8rem;margin:8px 0}
+ 
+--- a/scripts/games/docked-overview.test.cjs
++++ b/scripts/games/docked-overview.test.cjs
+@@ -18,11 +18,11 @@
+   assert.doesNotMatch(markup,/overview-stroke|hub-filters|Browse illustrated Scripture|Meet the illustrated cast/);
+   assert.match(markup,/href="previous-scores" aria-label="Game scores"/);
+ });
+-test('standalone play icon has no filled backplate and engaged controls use Bible Search orange',()=>{
++test('standalone play icon has no filled backplate and engaged controls use Bible book and translation picker orange',()=>{
+   const rule=css.match(/\.overview-play\{([^}]+)\}/);
+   assert.ok(rule);
+   assert.doesNotMatch(rule[1],/background|border-radius/);
+-  assert.match(css,/\.overview-play:is\(:hover,:focus-visible,:active\)[^}]+color:#e17d2f/);
++  assert.match(css,/\.overview-play:is\(:hover,:focus-visible,:active\)[^}]+color:#ff8a2b/);
+ });
+ test('actual overview query filters local tiles and shows a useful no-match result',()=>{
+   const start=markup.indexOf("const input=document.querySelector('#game-filter')");

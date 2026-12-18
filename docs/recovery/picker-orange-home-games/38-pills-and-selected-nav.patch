@@ -1,0 +1,154 @@
+--- a/src/main/java/org/perazimchurch/app/MainActivity.java
++++ b/src/main/java/org/perazimchurch/app/MainActivity.java
+@@ -1159,7 +1159,7 @@
+     private void refreshTabStyles() {
+         final int chosen = currentTabIndex == NavigationContract.TAB_ID_WORSHIP
+                 ? NavigationContract.TAB_ID_SERMONS : currentTabIndex;
+-        int on = Color.parseColor("#F5F0F7");
++        int on = GlassKit.light() ? GlassKit.accent() : GlassKit.PICKER_ORANGE;
+         int off = GlassKit.muted();
+         boolean guest = publicGuest();
+         boolean compact = getResources().getConfiguration().screenWidthDp < 360;
+@@ -1172,10 +1172,10 @@
+             button.setLayoutParams(slot);
+             button.setSelected(selected);
+             button.setAlpha(guest && PublicGuestAccess.requiresMember(i) ? .65f : 1f);
+-            button.setBackground(GlassKit.navigationPill(this, selected));
++            button.setBackground(GlassKit.navigationPill(this, false));
+             TextView label = navTabLabels[i];
+             label.setVisibility(selected ? View.VISIBLE : View.GONE);
+-            label.setTextColor(on);
++            label.setTextColor(GlassKit.text());
+             if (Build.VERSION.SDK_INT >= 26) label.setAutoSizeTextTypeUniformWithConfiguration(8, 10, 1, TypedValue.COMPLEX_UNIT_DIP);
+             label.setTypeface(Typeface.DEFAULT_BOLD);
+             navTabIcons[i].setColorFilter(selected ? on : off, PorterDuff.Mode.SRC_IN);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderChrome.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleReaderChrome.java
+@@ -97,7 +97,7 @@
+         for (int i=0; i<names.length; i++) {
+             final int position=i;
+             boolean selected=i==1;
+-            int tint=selected ? 0xFFF5F0F7 : quiet();
++            int tint=selected ? (GlassKit.light() ? GlassKit.accent() : GlassKit.PICKER_ORANGE) : quiet();
+             LinearLayout cell = new LinearLayout(c);
+             cell.setGravity(Gravity.CENTER);
+             cell.setOrientation(LinearLayout.VERTICAL);
+@@ -108,10 +108,10 @@
+             glyph.setImageResource(images[i]);
+             glyph.setColorFilter(tint);
+             glyph.setPadding(dp(c,5),dp(c,5),dp(c,5),dp(c,5));
+-            cell.setBackground(GlassKit.navigationPill(c, selected));
++            cell.setBackground(GlassKit.navigationPill(c, false));
+             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+             cell.addView(glyph,new LinearLayout.LayoutParams(dp(c,28),dp(c,28)));
+-            TextView caption=label(c,names[i],9,selected,tint);
++            TextView caption=label(c,names[i],9,selected,ink());
+             fitOneLine(caption,8,9);
+             caption.setGravity(Gravity.CENTER);
+             caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -1645,13 +1645,39 @@
+         duration.addView(unit, GlassKit.matchHeight(context, 48, 5));
+         duration.addView(length, GlassKit.matchHeight(context, 48, 4));
+         options.addView(duration, GlassKit.matchWrap(context, 10));
+-        AppDialogs.builder(context).setTitle(title).setView(options)
+-                .setNegativeButton("Cancel", null)
+-                .setPositiveButton("Start plan", (dialog, which) -> {
+-                    Object amount = length.getSelectedItem();
+-                    if (!(amount instanceof Integer)) return;
+-                    createPlan.accept((Integer) amount * (unit.getSelectedItemPosition() == 0 ? 1 : 7));
+-                }).show();
++        LinearLayout actions = new LinearLayout(context);
++        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
++        LinearLayout start = new LinearLayout(context);
++        start.setGravity(Gravity.CENTER);
++        start.setMinimumHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
++        start.setPadding(dp(8), 0, dp(8), 0);
++        start.setFocusable(true);
++        GlassKit.describeAction(start, "Start");
++        start.setContentDescription("Start plan");
++        int actionInk = GlassKit.light() ? GlassKit.accent() : GlassKit.PICKER_ORANGE;
++        ImageView mark = new ImageView(context);
++        mark.setImageResource(R.drawable.ic_hl_check);
++        mark.setImageTintList(GlassKit.pickerActionTint(false, actionInk));
++        mark.setDuplicateParentStateEnabled(true);
++        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        start.addView(mark, new LinearLayout.LayoutParams(dp(PerazimUiScale.ACTION_ICON_DP), dp(PerazimUiScale.ACTION_ICON_DP)));
++        TextView startLabel = GlassKit.text(context, "Start", PerazimUiScale.BODY_SP, true, actionInk);
++        startLabel.setPadding(dp(6), 0, 0, 0);
++        startLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        start.addView(startLabel);
++        actions.addView(start);
++        options.addView(actions, GlassKit.matchWrap(context, 4));
++        ScrollView scroll = new ScrollView(context);
++        scroll.addView(options);
++        AlertDialog dialog = AppDialogs.builder(context).setTitle(title).setView(scroll).create();
++        start.setOnClickListener(v -> {
++            Object amount = length.getSelectedItem();
++            if (!(amount instanceof Integer) || !dialog.isShowing()) return;
++            int days = (Integer) amount * (unit.getSelectedItemPosition() == 0 ? 1 : 7);
++            dialog.dismiss();
++            createPlan.accept(days);
++        });
++        dialog.show();
+     }
+ 
+     private void showPlanHistory(String owner) {
+--- a/src/main/java/org/perazimchurch/app/ui/theme/PerazimAlertDialogBuilder.java
++++ b/src/main/java/org/perazimchurch/app/ui/theme/PerazimAlertDialogBuilder.java
+@@ -9,7 +9,6 @@
+ import android.graphics.drawable.ColorDrawable;
+ import android.graphics.drawable.GradientDrawable;
+ import android.graphics.drawable.RippleDrawable;
+-import android.graphics.drawable.StateListDrawable;
+ import android.text.method.TransformationMethod;
+ import android.view.Gravity;
+ import android.view.View;
+@@ -97,7 +96,7 @@
+         boolean light = PerazimTheme.isLight();
+         int surface = light ? 0xffffffff : 0xff3d1749;
+         int border = light ? 0xffcdbbd6 : 0xff6b4674;
+-        int accent = PerazimTheme.COLOR_ORANGE_BRAND;
++        int accent = light ? GlassKit.accent() : GlassKit.PICKER_ORANGE;
+ 
+         GradientDrawable sheet = new GradientDrawable();
+         sheet.setColor(surface);
+@@ -193,31 +192,12 @@
+         button.setMinHeight(dp(48, density));
+         button.setPadding(dp(14, density), dp(8, density), dp(14, density), dp(8, density));
+         button.setBackgroundTintList(null);
+-        if (primary) {
+-            StateListDrawable fills = new StateListDrawable();
+-            fills.addState(new int[]{-android.R.attr.state_enabled},
+-                    roundedFill(light ? 0xffeee7f0 : 0xff4a3554,
+-                            light ? 0xffcdbbd6 : 0xff6e5c78, dp(999, density), density));
+-            fills.addState(new int[]{}, roundedFill(accent, accent, dp(999, density), density));
+-            button.setBackground(new RippleDrawable(rippleColors(light, true), fills, null));
+-            button.setTextColor(new ColorStateList(
+-                    new int[][]{{-android.R.attr.state_enabled}, {}},
+-                    new int[]{light ? 0xff5a3a66 : 0xffcdbbd6, 0xff2a0f33}));
+-        } else {
+-            button.setBackground(new RippleDrawable(rippleColors(light, false),
+-                    new ColorDrawable(Color.TRANSPARENT), null));
+-            button.setTextColor(new ColorStateList(
+-                    new int[][]{{-android.R.attr.state_enabled}, {}},
+-                    new int[]{light ? 0xff7a687f : 0xffa996b0, PerazimTheme.COLOR_TEXT_PRIMARY}));
+-        }
+-    }
+-
+-    private static GradientDrawable roundedFill(int fill, int stroke, int radius, float density) {
+-        GradientDrawable shape = new GradientDrawable();
+-        shape.setColor(fill);
+-        shape.setCornerRadius(radius);
+-        shape.setStroke(dp(1, density), stroke);
+-        return shape;
++        int ink = primary ? accent : PerazimTheme.COLOR_TEXT_PRIMARY;
++        int disabled = light ? 0xff7a687f : 0xffa996b0;
++        button.setBackground(new RippleDrawable(rippleColors(light, false),
++                new ColorDrawable(Color.TRANSPARENT), null));
++        button.setTextColor(new ColorStateList(
++                new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{disabled, ink}));
+     }
+ 
+     private static ColorStateList rippleColors(boolean light, boolean primary) {

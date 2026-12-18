@@ -1,0 +1,228 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/CommunityUiBinder.java
+@@ -31,6 +31,7 @@
+ import org.perazimchurch.app.data.local.session.SessionManager;
+ import org.perazimchurch.app.data.remote.ApiClient;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ import org.perazimchurch.app.ui.theme.PerazimTheme;
+ import java.text.DateFormat;
+ import java.io.InputStream;
+@@ -83,34 +84,29 @@
+     }
+     public ScrollView bind() {
+         content.setBackground(null);
+-        content.setPadding(dp(16), dp(8), dp(16), dp(16));
+-        TextView title = GlassKit.text(activity, "Community", 28, false, GlassKit.text());
+-        title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
++        content.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(8),
++                dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(16));
++        TextView title = GlassKit.text(activity, "Community", PerazimUiScale.SCREEN_TITLE_SP, true, GlassKit.text());
+         content.addView(title);
+-        content.addView(GlassKit.text(activity, "Announcements, groups and messages", 13, false,
++        content.addView(GlassKit.text(activity, "Announcements, groups and messages", PerazimUiScale.SUPPORT_SP, false,
+                 GlassKit.muted()), GlassKit.matchWrap(activity, 4));
+ 
+         LinearLayout tools = new LinearLayout(activity);
+         tools.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+-        tools.addView(overviewIcon(org.perazimchurch.app.R.drawable.gl_chat, 48, 22, "Open Inbox",
+-                this::showInbox));
+-        tools.addView(overviewIcon(org.perazimchurch.app.R.drawable.gl_plus, 48, 22, "Create a community post",
++        tools.addView(quickAction(org.perazimchurch.app.R.drawable.gl_chat, "Inbox", this::showInbox));
++        tools.addView(quickAction(org.perazimchurch.app.R.drawable.gl_plus, "Create a community post",
+                 () -> composePost(null, null)));
+         View toolsSpacer = new View(activity);
+         tools.addView(toolsSpacer, new LinearLayout.LayoutParams(0, 0, 1));
+-        tools.addView(overviewIcon(org.perazimchurch.app.R.drawable.ic_refresh, 48, 21,
+-                "Refresh", this::refresh));
+-        ImageView more = overviewIcon(org.perazimchurch.app.R.drawable.gl_more, 48, 22, "More", null);
+-        more.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
++        tools.addView(quickAction(org.perazimchurch.app.R.drawable.ic_refresh, "Refresh", this::refresh));
++        ImageView more = GlassKit.plainAction(activity, org.perazimchurch.app.R.drawable.gl_more, "More");
+         more.setContentDescription("More community actions");
+-        more.setFocusable(true);
+-        more.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
+         more.setOnClickListener(v -> showOverviewActions(more));
+         tools.addView(more);
+         content.addView(tools, GlassKit.matchWrap(activity, 6));
+         content.addView(announcementsHero(), GlassKit.matchWrap(activity, 8));
+ 
+-        TextView groupsHeading = GlassKit.text(activity, "Groups & discussions", 16, true, GlassKit.text());
++        TextView groupsHeading = GlassKit.text(activity, "Groups & discussions", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text());
+         if (android.os.Build.VERSION.SDK_INT >= 28) groupsHeading.setAccessibilityHeading(true);
+         content.addView(groupsHeading, GlassKit.matchWrap(activity, 12));
+         content.addView(overviewRow(org.perazimchurch.app.R.drawable.gl_people, "My groups",
+@@ -122,7 +118,7 @@
+ 
+         featuredEvent = column();
+         content.addView(featuredEvent, GlassKit.matchWrap(activity, 6));
+-        TextView postsHeading = GlassKit.text(activity, "Latest posts", 17, true, GlassKit.text());
++        TextView postsHeading = GlassKit.text(activity, "Latest posts", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text());
+         if (android.os.Build.VERSION.SDK_INT >= 28) postsHeading.setAccessibilityHeading(true);
+         content.addView(postsHeading, GlassKit.matchWrap(activity, 12));
+ 
+@@ -183,6 +179,12 @@
+         menu.show();
+     }
+ 
++    private ImageView quickAction(int resource, String description, Runnable action) {
++        ImageView icon = GlassKit.plainAction(activity, resource, description);
++        icon.setOnClickListener(v -> action.run());
++        return icon;
++    }
++
+     private ImageView overviewIcon(int resource, int size, int glyph, String label, Runnable action) {
+         ImageView icon = new ImageView(activity);
+         icon.setImageResource(resource);
+@@ -233,7 +235,7 @@
+     private View announcementsHero() {
+         android.widget.FrameLayout hero = new android.widget.FrameLayout(activity);
+         android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
+-        outline.setCornerRadius(dp(21));
++        outline.setCornerRadius(dp(PerazimUiScale.HERO_RADIUS_DP));
+         outline.setColor(0xff2a0f33);
+         hero.setBackground(outline);
+         hero.setClipToOutline(true);
+@@ -317,9 +319,16 @@
+     private void showInbox() {
+         if (!signedIn()) return;
+         LinearLayout body = column();
+-        body.addView(button("Activity", this::showNotifications));
+-        body.addView(button("Messages", this::showConversations));
+-        panel("Inbox", body);
++        LinearLayout destinations = GlassKit.card(activity, PerazimUiScale.CARD_RADIUS_DP,
++                PerazimUiScale.CARD_PADDING_DP);
++        destinations.addView(overviewRow(org.perazimchurch.app.R.drawable.gl_bell, "Activity",
++                "View notifications", this::showNotifications, true));
++        destinations.addView(overviewRow(org.perazimchurch.app.R.drawable.gl_chat, "Messages",
++                "Open your conversations", this::showConversations, false));
++        body.addView(destinations);
++        body.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(4),
++                dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(14));
++        AppDialogs.builder(activity).setTitle("Inbox").setView(body).show();
+     }
+ 
+     private LinearLayout tileRow(View a, View b) {
+@@ -399,7 +408,7 @@
+     private void renderPosts(LinearLayout target, JSONArray posts, String groupId) {
+         target.removeAllViews();
+         if (posts == null || posts.length() == 0) {
+-            LinearLayout empty = GlassKit.card(activity, 24, 14);
++            LinearLayout empty = GlassKit.card(activity, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+             empty.addView(GlassKit.text(activity, "No discussions here yet. Share a thought, prayer, or praise.", 13, false, GlassKit.body()));
+             target.addView(empty, GlassKit.matchWrap(activity, 10));
+             return;
+@@ -410,12 +419,10 @@
+             // Events are the deep purple card; everything else is a glass card (mockup "Recent activity")
+             LinearLayout card = new LinearLayout(activity);
+             card.setOrientation(LinearLayout.VERTICAL);
+-            card.setPadding(dp(14), dp(14), dp(14), dp(14));
+-            if (event) {
+-                card.setBackground(GlassKit.purple(activity, 24));
+-            } else {
+-                card.setBackground(GlassKit.glass(activity, 24));
+-            }
++            int inset = dp(PerazimUiScale.CARD_PADDING_DP);
++            card.setPadding(inset, inset, inset, inset);
++            card.setBackground(event ? GlassKit.purple(activity, PerazimUiScale.CARD_RADIUS_DP)
++                    : GlassKit.glass(activity, PerazimUiScale.CARD_RADIUS_DP));
+             GlassKit.keep(card);
+             int titleColor = event ? Color.parseColor("#F5F0F7") : GlassKit.text();
+             int bodyColor = event ? Color.parseColor("#E6D8EE") : GlassKit.body();
+@@ -426,8 +433,8 @@
+                     + date(post.optLong("created_at"))).toUpperCase(java.util.Locale.ROOT), 11, true, labelColor);
+             label.setLetterSpacing(0.06f);
+             card.addView(label);
+-            card.addView(GlassKit.text(activity, post.optString("title"), 16, true, titleColor), GlassKit.matchWrap(activity, 4));
+-            TextView body = GlassKit.text(activity, post.optString("content"), 12, false, bodyColor);
++            card.addView(GlassKit.text(activity, post.optString("title"), PerazimUiScale.SECTION_TITLE_SP, true, titleColor), GlassKit.matchWrap(activity, 4));
++            TextView body = GlassKit.text(activity, post.optString("content"), PerazimUiScale.BODY_SP, false, bodyColor);
+             body.setLineSpacing(0f, 1.35f);
+             card.addView(body, GlassKit.matchWrap(activity, 4));
+             String author = post.optString("author_name");
+@@ -439,24 +446,20 @@
+             if (post.optBoolean("is_answered")) card.addView(GlassKit.text(activity, "Prayer answered", 12, true, labelColor), GlassKit.matchWrap(activity, 6));
+             if (event) card.addView(GlassKit.text(activity, date(post.optLong("event_date")) + " · " + post.optString("event_location"), 12, false, bodyColor), GlassKit.matchWrap(activity, 6));
+ 
+-            LinearLayout pills = new LinearLayout(activity);
+-            pills.setOrientation(LinearLayout.HORIZONTAL);
++            LinearLayout actions = new LinearLayout(activity);
++            actions.setOrientation(LinearLayout.HORIZONTAL);
+             boolean amened = post.optBoolean("user_has_amened");
+-            TextView amen = postPill("Amen · " + post.optInt("amen_count"), event, amened);
+-            amen.setOnClickListener(v -> {
++            actions.addView(postAction(org.perazimchurch.app.R.drawable.ic_christian_praying_hands,
++                    "Amen", post.optInt("amen_count"), event, amened, () -> {
+                 if (!signedIn()) return;
+                 post("api/community/posts/" + encode(post.optString("id")) + "/amen", new JSONObject(), r -> {
+                     postSafe(post, "amen_count", r.optInt("amenCount")); postSafe(post, "user_has_amened", true);
+                     renderPosts(target, posts, groupId);
+                 }, this::showError);
+-            });
+-            pills.addView(amen);
+-            TextView comments = postPill("Comments · " + post.optInt("comment_count"), event, false);
+-            comments.setOnClickListener(v -> showPost(post, groupId));
+-            LinearLayout.LayoutParams lpC = new LinearLayout.LayoutParams(-2, -2);
+-            lpC.leftMargin = dp(8);
+-            pills.addView(comments, lpC);
+-            card.addView(GlassKit.keep(pills), GlassKit.matchWrap(activity, 10));
++            }));
++            actions.addView(postAction(org.perazimchurch.app.R.drawable.gl_chat, "Comments",
++                    post.optInt("comment_count"), event, false, () -> showPost(post, groupId)));
++            card.addView(actions, GlassKit.matchWrap(activity, 6));
+ 
+             card.setClickable(true);
+             card.setOnClickListener(v -> showPost(post, groupId));
+@@ -464,27 +467,31 @@
+         }
+     }
+ 
+-    /** Amen / Comments pills: 12sp bold, padding 9/16. Filled when the member has said Amen. */
+-    private TextView postPill(String text, boolean onDark, boolean filled) {
+-        boolean light = GlassKit.light() && !onDark;
+-        TextView pill = GlassKit.text(activity, text, 12, true,
+-                filled ? Color.WHITE : (light ? Color.parseColor("#3D1749") : Color.parseColor("#F5F0F7")));
+-        pill.setPadding(dp(16), dp(9), dp(16), dp(9));
+-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+-        bg.setCornerRadius(dp(999));
+-        if (filled) {
+-            bg.setColor(light ? Color.parseColor("#3D1749") : GlassKit.PURPLE_TOP);
+-            bg.setStroke(Math.max(1, dp(1)), Color.parseColor("#4DFFFFFF"));
+-        } else if (light) {
+-            bg.setColor(Color.parseColor("#143D1749"));
+-            bg.setStroke(Math.max(1, dp(1)), Color.parseColor("#333D1749"));
+-        } else {
+-            bg.setColor(Color.parseColor("#24FFFFFF"));
+-            bg.setStroke(Math.max(1, dp(1)), Color.parseColor("#40FFFFFF"));
+-        }
+-        pill.setBackground(bg);
+-        pill.setClickable(true);
+-        return pill;
++    private View postAction(int resource, String label, int count, boolean onDark, boolean selected, Runnable action) {
++        LinearLayout target = new LinearLayout(activity);
++        target.setGravity(Gravity.CENTER_VERTICAL);
++        int size = PerazimUiScale.TOUCH_TARGET_DP;
++        target.setMinimumHeight(dp(size));
++        target.setMinimumWidth(dp(size));
++        target.setPadding(dp(8), 0, dp(12), 0);
++        target.setFocusable(true);
++        target.setSelected(selected);
++        target.setContentDescription(label + ", " + count + (selected ? ", selected" : ""));
++        if (android.os.Build.VERSION.SDK_INT >= 26) target.setTooltipText(label);
++        int idle = onDark ? 0xfff5f0f7 : GlassKit.text();
++        ImageView icon = new ImageView(activity);
++        icon.setImageResource(resource);
++        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
++        icon.setImageTintList(GlassKit.pickerActionTint(selected, idle));
++        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        int glyph = dp(PerazimUiScale.ACTION_ICON_DP);
++        target.addView(icon, new LinearLayout.LayoutParams(glyph, glyph));
++        TextView number = GlassKit.text(activity, String.valueOf(count), PerazimUiScale.TAB_LABEL_SP, true, idle);
++        number.setPadding(dp(6), 0, 0, 0);
++        number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        target.addView(number);
++        target.setOnClickListener(v -> action.run());
++        return target;
+     }
+ 
+     private void showPost(JSONObject post, String groupId) {

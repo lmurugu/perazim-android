@@ -1,0 +1,120 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/BibleTabOverviewView.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/BibleTabOverviewView.java
+@@ -28,6 +28,7 @@
+ import org.perazimchurch.app.navigation.PublicGuestSession;
+ import org.perazimchurch.app.presentation.viewmodel.BibleViewModel;
+ import org.perazimchurch.app.ui.theme.GlassKit;
++import org.perazimchurch.app.ui.theme.PerazimUiScale;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -91,12 +92,14 @@
+ 
+         page = new LinearLayout(context);
+         page.setOrientation(LinearLayout.VERTICAL);
+-        page.setPadding(dp(18), dp(18), dp(18), dp(28));
++        page.setPadding(dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(18), dp(PerazimUiScale.CONTENT_GUTTER_DP), dp(28));
+         page.setClipChildren(false);
+         page.setClipToPadding(false);
+ 
+-        page.addView(GlassKit.text(context, "Bible", 26, true, GlassKit.text()));
+-        locationLine = GlassKit.text(context, "Loading your last reading…", 13, false, GlassKit.muted());
++        TextView screenTitle = GlassKit.text(context, "Bible", PerazimUiScale.SCREEN_TITLE_SP, true, GlassKit.text());
++        if (android.os.Build.VERSION.SDK_INT >= 28) screenTitle.setAccessibilityHeading(true);
++        page.addView(screenTitle);
++        locationLine = GlassKit.text(context, "Loading your last reading…", PerazimUiScale.SUPPORT_SP, false, GlassKit.muted());
+         page.addView(locationLine, margin(0, 5, 0, 0));
+ 
+         LinearLayout tools = new LinearLayout(context);
+@@ -111,7 +114,7 @@
+                 new LinearLayout.LayoutParams(0, dp(48), 1f));
+         page.addView(tools, margin(0, 12, 0, 0));
+ 
+-        LinearLayout bookCard = GlassKit.card(context, 20, 16);
++        LinearLayout bookCard = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
+         bookCard.setClipChildren(false);
+         bookCard.setClipToPadding(false);
+         LinearLayout chapterHeader = new LinearLayout(context);
+@@ -122,7 +125,7 @@
+         locationLine.setContentDescription("Current Bible book, chapter and translation");
+         bookCard.addView(chapterHeader);
+ 
+-        stateMessage = GlassKit.text(context, "Loading Scripture…", 14, false, GlassKit.muted());
++        stateMessage = GlassKit.text(context, "Loading Scripture…", PerazimUiScale.BODY_SP, false, GlassKit.muted());
+         stateMessage.setGravity(Gravity.CENTER_VERTICAL);
+         bookCard.addView(stateMessage, margin(0, 15, 0, 0));
+         chapterContent = new LinearLayout(context);
+@@ -132,9 +135,34 @@
+ 
+         page.addView(bookCard, margin(0, 14, 0, 0));
+ 
+-        TextView studyLibrary = GlassKit.glassButton(context, "Study Library   ·   Word study and related passages   ›", 12);
++        LinearLayout studyLibrary = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP,
++                PerazimUiScale.CARD_PADDING_DP);
++        studyLibrary.setOrientation(LinearLayout.HORIZONTAL);
+         studyLibrary.setGravity(Gravity.CENTER_VERTICAL);
+-        studyLibrary.setPadding(dp(16), dp(12), dp(16), dp(12));
++        studyLibrary.setMinimumHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
++        ImageView study = new ImageView(context);
++        study.setImageResource(R.drawable.ic_bar_study);
++        study.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
++        study.setDuplicateParentStateEnabled(true);
++        study.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        studyLibrary.addView(study, new LinearLayout.LayoutParams(dp(PerazimUiScale.ACTION_ICON_DP),
++                dp(PerazimUiScale.ACTION_ICON_DP)));
++
++        LinearLayout studyCopy = new LinearLayout(context);
++        studyCopy.setOrientation(LinearLayout.VERTICAL);
++        studyCopy.setPadding(dp(12), 0, dp(8), 0);
++        studyCopy.addView(GlassKit.text(context, "Study library", PerazimUiScale.BODY_SP, true, GlassKit.text()));
++        studyCopy.addView(GlassKit.text(context, "Word study and related passages", PerazimUiScale.SUPPORT_SP,
++                false, GlassKit.body()));
++        studyLibrary.addView(studyCopy, new LinearLayout.LayoutParams(0, -2, 1f));
++        ImageView go = new ImageView(context);
++        go.setImageResource(R.drawable.ic_chevron_right);
++        go.setColorFilter(GlassKit.muted());
++        go.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        studyLibrary.addView(go, new LinearLayout.LayoutParams(dp(16), dp(16)));
++        studyLibrary.setFocusable(true);
++        studyLibrary.setContentDescription("Study library. Word study and related passages");
++        studyCopy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+         studyLibrary.setOnClickListener(v -> this.actions.openStudyLibrary(currentBookId, currentChapter, currentEdition));
+         page.addView(studyLibrary, margin(0, 14, 0, 0));
+         addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+@@ -192,8 +220,8 @@
+         LinearLayout item = new LinearLayout(c);
+         item.setGravity(Gravity.CENTER);
+         item.setOrientation(LinearLayout.HORIZONTAL);
+-        item.setMinimumWidth(dp(48));
+-        item.setMinimumHeight(dp(48));
++        item.setMinimumWidth(dp(PerazimUiScale.TOUCH_TARGET_DP));
++        item.setMinimumHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
+         item.setSelected(selected);
+         item.setFocusable(true);
+         item.setContentDescription(label);
+@@ -202,20 +230,15 @@
+         ImageView icon = new ImageView(c);
+         icon.setImageResource(drawable);
+         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+-        icon.setImageTintList(new android.content.res.ColorStateList(
+-                new int[][]{
+-                    new int[]{android.R.attr.state_pressed},
+-                    new int[]{android.R.attr.state_focused},
+-                    new int[]{android.R.attr.state_selected},
+-                    new int[]{}
+-                },
+-                new int[]{GlassKit.ORANGE, GlassKit.ORANGE, GlassKit.ORANGE, GlassKit.text()}));
++        icon.setImageTintList(GlassKit.pickerActionTint(selected, GlassKit.text()));
+         icon.setDuplicateParentStateEnabled(true);
+         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-        item.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
++        int glyph = dp("Read".equals(label) || label.startsWith("Search the Bible") || label.startsWith("Listen to this chapter")
++                ? PerazimUiScale.SELECTOR_ICON_DP : PerazimUiScale.ACTION_ICON_DP);
++        item.addView(icon, new LinearLayout.LayoutParams(glyph, glyph));
+ 
+         if (selected && "Read".equals(label)) {
+-            TextView caption = GlassKit.text(c, label, 12, true, GlassKit.text());
++            TextView caption = GlassKit.text(c, label, PerazimUiScale.TAB_LABEL_SP, true, GlassKit.text());
+             caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+             LinearLayout.LayoutParams captionLp = new LinearLayout.LayoutParams(-2, -2);
+             captionLp.leftMargin = dp(6);

@@ -1,0 +1,131 @@
+--- a/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
++++ b/src/main/java/org/perazimchurch/app/presentation/ui/HomeUiBinder.java
+@@ -370,7 +370,7 @@
+             final int index = i;
+             LinearLayout action = new LinearLayout(context);
+             action.setGravity(Gravity.CENTER);
+-            action.setMinimumHeight(dp(48));
++            action.setMinimumHeight(dp(PerazimUiScale.TOUCH_TARGET_DP));
+             action.setContentDescription(names[i]);
+             action.setFocusable(true);
+             ImageView icon = new ImageView(context);
+@@ -378,8 +378,8 @@
+             icon.setImageTintList(GlassKit.pickerActionTint(false, GlassKit.text()));
+             icon.setDuplicateParentStateEnabled(true);
+             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+-            action.addView(icon, new LinearLayout.LayoutParams(dp(25), dp(25)));
+-            TextView label = GlassKit.text(context, shortNames[i], 12, true, GlassKit.text());
++            action.addView(icon, new LinearLayout.LayoutParams(dp(PerazimUiScale.SELECTOR_ICON_DP), dp(PerazimUiScale.SELECTOR_ICON_DP)));
++            TextView label = GlassKit.text(context, shortNames[i], PerazimUiScale.TAB_LABEL_SP, true, GlassKit.text());
+             label.setSingleLine(true);
+             label.setPadding(dp(4), 0, 0, 0);
+             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+@@ -763,30 +763,42 @@
+                 guide[2] + "\n\nLord Jesus, let what I have prayed shape how I love people today. Amen.",
+                 "You’ve completed today’s guided prayer. You can return to any of today’s steps without changing your progress."
+         };
+-        LinearLayout pane = new LinearLayout(context);
+-        pane.setOrientation(LinearLayout.VERTICAL);
+-        pane.setPadding(dp(22), dp(12), dp(22), dp(12));
+-        TextView position = GlassKit.text(context, "", 12, true, GlassKit.accent());
+-        TextView title = GlassKit.text(context, "", 18, true, GlassKit.text());
+-        TextView prayer = GlassKit.text(context, "", 15, false, GlassKit.text());
++        LinearLayout pane = journeyColumn();
++        int gutter = dp(PerazimUiScale.CONTENT_GUTTER_DP);
++        pane.setPadding(gutter, dp(8), gutter, dp(14));
++        LinearLayout content = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
++        TextView position = GlassKit.text(context, "", PerazimUiScale.TAB_LABEL_SP, true, GlassKit.accent());
++        TextView title = GlassKit.text(context, "", PerazimUiScale.SECTION_TITLE_SP, true, GlassKit.text());
++        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
++        TextView prayer = GlassKit.text(context, "", PerazimUiScale.BODY_SP, false, GlassKit.text());
+         prayer.setLineSpacing(0f, 1.35f);
+-        pane.addView(position);
+-        pane.addView(title, GlassKit.matchWrap(context, 10));
+-        pane.addView(prayer, GlassKit.matchWrap(context, 10));
++        content.addView(position);
++        content.addView(title, GlassKit.matchWrap(context, 8));
++        content.addView(prayer, GlassKit.matchWrap(context, 8));
++        pane.addView(content);
++        LinearLayout actions = new LinearLayout(context);
++        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
++        android.widget.ImageButton previous = GlassKit.plainAction(context, R.drawable.ic_chevron_right, "Previous");
++        previous.setContentDescription("Back a step");
++        previous.setRotation(180f);
++        android.widget.ImageButton advance = GlassKit.plainAction(context, R.drawable.ic_chevron_right, "Continue");
++        actions.addView(previous);
++        actions.addView(advance);
++        pane.addView(actions, GlassKit.matchWrap(context, 8));
+         ScrollView scroll = new ScrollView(context);
+         scroll.addView(pane);
+-        AlertDialog dialog = AppDialogs.builder(context).setTitle("Daily Prayer")
+-                .setView(scroll).setNegativeButton("Close", null)
+-                .setNeutralButton("Back a step", null).setPositiveButton("Continue", null).create();
++        AlertDialog dialog = AppDialogs.builder(context).setTitle("Daily Prayer").setView(scroll).create();
+         int[] showing = {loadPrayerStep(owner, date)};
+         Runnable paint = () -> {
+             int step = showing[0];
+             position.setText(step == 3 ? "Completed today" : "Step " + (step + 1) + " of 3");
+             title.setText(headings[step]);
+             prayer.setText(texts[step]);
+-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(step > 0);
+-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(
+-                    step == 3 ? "Done" : step == 2 ? "Complete prayer" : "Continue");
++            previous.setEnabled(step > 0);
++            previous.setAlpha(step > 0 ? 1f : 0.45f);
++            advance.setImageResource(step >= 2 ? R.drawable.ic_hl_check : R.drawable.ic_chevron_right);
++            GlassKit.describeAction(advance, step == 3 ? "Done" : step == 2 ? "Complete" : "Continue");
++            if (step == 2) advance.setContentDescription("Complete prayer");
+             scroll.scrollTo(0, 0);
+         };
+         dialog.setOnDismissListener(v -> {
+@@ -795,11 +807,11 @@
+         });
+         dailyPrayerDialog = dialog;
+         dialog.show();
+-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
++        previous.setOnClickListener(v -> {
+             if (showing[0] > 0) showing[0]--;
+             paint.run();
+         });
+-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
++        advance.setOnClickListener(v -> {
+             if (!owner.equals(resolveUserId()) || !date.equals(GamificationStore.getTodayDateNairobi())) {
+                 dialog.dismiss();
+                 Toast.makeText(context, "Open Daily Prayer again for the current day or profile.", Toast.LENGTH_SHORT).show();
+@@ -826,13 +838,29 @@
+     private void showJourneyProgress() {
+         loadReading();
+         refreshJourneyProgress();
+-        AppDialogs.builder(context).setTitle("Daily Journey")
+-                .setMessage(journeyStreak.getText() + "\n\n"
+-                        + "Daily Prayer: " + journeyPrayer.getText() + "\n"
+-                        + "Reading Plans: " + journeyPlans.getText() + "\n"
+-                        + "Daily Listen: " + journeyListen.getText())
+-                .setNeutralButton("Reading plans", (dialog, which) -> showReadingPlans())
+-                .setPositiveButton("Done", null).show();
++        LinearLayout body = journeyColumn();
++        int gutter = dp(PerazimUiScale.CONTENT_GUTTER_DP);
++        body.setPadding(gutter, dp(8), gutter, dp(14));
++        LinearLayout card = GlassKit.card(context, PerazimUiScale.CARD_RADIUS_DP, PerazimUiScale.CARD_PADDING_DP);
++        addJourneyGroupHeading(card, journeyStreak.getText().toString());
++        addProgressStatus(card, "Daily Prayer", journeyPrayer.getText());
++        ScrollView scroll = new ScrollView(context);
++        scroll.addView(body);
++        AlertDialog dialog = AppDialogs.builder(context).setTitle("Daily Journey").setView(scroll).create();
++        addJourneyRow(card, R.drawable.gl_book, "Reading plans", journeyPlans.getText().toString(), () -> {
++            dialog.dismiss();
++            showReadingPlans();
++        });
++        addProgressStatus(card, "Daily Listen", journeyListen.getText());
++        body.addView(card);
++        dialog.show();
++    }
++
++    private void addProgressStatus(LinearLayout card, String label, CharSequence status) {
++        TextView line = GlassKit.text(context, label + " · " + status, PerazimUiScale.BODY_SP,
++                false, GlassKit.text());
++        line.setPadding(0, dp(8), 0, dp(8));
++        card.addView(line);
+     }
+ 
+     private View createDiscoveryCard() {

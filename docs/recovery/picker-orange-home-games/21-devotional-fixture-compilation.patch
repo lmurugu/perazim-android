@@ -1,0 +1,27 @@
+--- a/src/test/java/org/perazimchurch/app/presentation/ui/DevotionalGroupDraftTest.java
++++ b/src/test/java/org/perazimchurch/app/presentation/ui/DevotionalGroupDraftTest.java
+@@ -15,13 +15,13 @@
+         assertNull(DevotionalGroupDraft.create("2026-12-14", ""));
+     }
+ 
+-    private JSONObject group(String type, boolean member, String role, String policy) {
++    private JSONObject group(String type, boolean member, String role, String policy) throws org.json.JSONException {
+         return new JSONObject().put("id", "choir").put("name", "Choir").put("is_active", true)
+                 .put("group_type", type).put("created_by", "creator")
+                 .put("is_member", member).put("my_role", role).put("post_policy", policy);
+     }
+ 
+-    @Test public void onlyActiveGroupsWithMembershipAndPostingAccessAppear() {
++    @Test public void onlyActiveGroupsWithMembershipAndPostingAccessAppear() throws org.json.JSONException {
+         assertTrue(DevotionalGroupDraft.mayChoose(group("DEPARTMENT", true, "MEMBER", "MEMBERS"), "user", false));
+         assertFalse(DevotionalGroupDraft.mayChoose(group("DEPARTMENT", true, "MEMBER", "ADMINS"), "user", false));
+         assertTrue(DevotionalGroupDraft.mayChoose(group("FELLOWSHIP", true, "CHAIR", "ADMINS"), "user", false));
+@@ -31,7 +31,7 @@
+                 .put("is_active", false), "user", false));
+     }
+ 
+-    @Test public void freshMembershipCanRevokePublishEligibility() {
++    @Test public void freshMembershipCanRevokePublishEligibility() throws org.json.JSONException {
+         JSONObject original = group("DEPARTMENT", true, "MEMBER", "MEMBERS");
+         JSONObject response = new JSONObject().put("groups", new JSONArray().put(original));
+         assertEquals(original, DevotionalGroupDraft.findEligible(response, "user", "choir"));
